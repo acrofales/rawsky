@@ -4,6 +4,7 @@
 
 import cv2
 import numpy as np
+import pytest
 
 from rawsky import pattern
 
@@ -76,3 +77,43 @@ def test_bad_mask_lev_is_a_level():
     flat = np.full((60, 60), 20, np.float32)
     assert not pattern.bad_mask(flat, 25.0).any()
     assert pattern.bad_mask(flat, 12.0).all()
+
+
+# sensor -> stack
+TOY_M = {
+    "shift": np.float32([[1, 0, 7], [0, 1, -5]]),
+    "turn": np.float32([[np.cos(0.05), -np.sin(0.05), 12], [np.sin(0.05), np.cos(0.05), 3]]),
+}
+OK_PX = [(35, 33), (75, 45), (70, 100), (50, 20), (109, 149), (2, 60)]
+# fmt: off
+OK = {  # count, rows, OK_PX
+    "shift": (11572, [0, 0, 0, 0, 0, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 135, 129, 128, 127, 127, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 126, 127, 127, 129, 135, 150, 150, 150, 150, 150, 150, 150, 126, 118, 109, 102, 99, 92, 89, 86, 83, 82, 80, 78, 78, 76, 76, 74, 74, 74, 74, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 73, 75, 76, 78, 80, 81, 83, 88, 89, 89, 91, 91, 91, 91, 93, 93, 95, 95, 97, 99, 99, 101, 103],
+              [False, False, False, True, True, False]),
+    "turn": (11882, [148, 148, 148, 148, 148, 148, 148, 148, 148, 148, 148, 148, 148, 132, 129, 126, 124, 124, 124, 123, 123, 123, 123, 123, 123, 123, 123, 123, 123, 123, 123, 123, 123, 123, 124, 125, 126, 127, 133, 150, 150, 138, 122, 116, 112, 108, 106, 104, 101, 100, 98, 96, 96, 94, 93, 92, 90, 84, 81, 79, 76, 75, 73, 72, 71, 71, 71, 71, 71, 71, 71, 71, 71, 71, 71, 71, 71, 70, 70, 71, 71, 71, 71, 72, 72, 72, 73, 75, 77, 79, 81, 84, 87, 90, 97, 100, 101, 104, 106, 108, 112, 116, 121, 139, 150, 150, 150, 150, 150, 150],
+             [False, False, False, True, True, True]),
+}
+# fmt: on
+
+
+@pytest.mark.parametrize("name", list(TOY_M))
+def test_ok_mask_toy(name):
+    bad = pattern.bad_mask(toy_bad(), 12.0)
+    before = bad.copy()
+    ok = pattern.ok_mask(bad, _h(TOY_M[name]), (110, 150), [[20, 60, 70, 90, 3]])
+    count, rows, px = OK[name]
+    assert ok.dtype == bool and ok.sum() == count
+    assert ok.sum(1).tolist() == rows
+    assert [bool(ok[p]) for p in OK_PX] == px
+    np.testing.assert_array_equal(bad, before)
+
+
+def test_ok_mask_lines_offset_and_mask_dtype():
+    bad, h = pattern.bad_mask(toy_bad(), 12.0), _h(TOY_M["turn"])
+    plain = pattern.ok_mask(bad, h, (110, 150))
+    assert plain[75, 45]  # only the streak covers this pixel
+    np.testing.assert_array_equal(pattern.ok_mask(bad, h, (110, 150), np.zeros((0, 5))), plain)
+    cut = pattern.ok_mask(bad, h, (110, 150), [[27, 64, 77, 94, 3]], offset=(7, 4))
+    np.testing.assert_array_equal(cut, pattern.ok_mask(bad, h, (110, 150), [[20, 60, 70, 90, 3]]))
+    # an integer mask would lose the interpolated edge (0.01 rounds to 0)
+    for dtype in (np.uint8, bool):
+        np.testing.assert_array_equal(pattern.ok_mask(bad.astype(dtype), h, (110, 150)), plain)
