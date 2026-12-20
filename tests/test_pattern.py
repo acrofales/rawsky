@@ -255,7 +255,7 @@ def test_combine_toy():
     A, B, na, nb = pattern.measure(*pattern.accumulate(enumerate(toy_measure())))
     args = A, B, na * 4, nb * 4  # counts x4 so that some pass 60
     before = [a.copy() for a in args]
-    use, k = pattern.combine(*args)
+    use, k = pattern.combine(*args, min_subs_strength=60)  # the frozen threshold
     for a, b in zip(args, before):
         np.testing.assert_array_equal(a, b)
     assert use.dtype == np.float32
@@ -267,7 +267,7 @@ def test_combine_toy():
 
 @pytest.mark.filterwarnings("error")
 def test_combine_without_data():
-    Z, few, many = (np.full((8, 8), v, np.float32) for v in (0, 60, 61))
+    Z, few, many = (np.full((8, 8), v, np.float32) for v in (0, 15, 16))
     one = np.ones((8, 8), np.float32)
     # no subs; too few in either half; nothing measured
     for args in ((Z, Z, Z, Z), (one, one, few, many), (one, one, many, few), (Z, Z, many, many)):
@@ -336,3 +336,75 @@ def test_corrected_dark():
     assert plain.tolist() == [[101, 99], [102, 107]]
     for a, b in zip((dark, pat, flat), before):
         np.testing.assert_array_equal(a, b)
+
+
+# keyword parameters: each overrides its default; the defaults are the frozen values (tests above)
+
+
+def test_bad_mask_parameters():
+    g, lev = toy_bad(), 12.0
+    base = pattern.bad_mask(g, lev)
+    assert pattern.bad_mask(g, lev, grow_px=1).sum() < base.sum()
+    assert pattern.bad_mask(g, lev, grow_px=31).sum() > base.sum()
+    assert pattern.bad_mask(g, lev, star_sigma=1e9).sum() < base.sum()  # stars no longer flagged, nebula still
+    assert pattern.bad_mask(g, lev, nebula_blur_px=1.0).sum() != base.sum()
+    assert pattern.bad_mask(g, lev, star_band_px=(1.5, 3.0)).sum() != base.sum()
+
+
+def test_sub_residual_outlier_sigma():
+    cfa, bayer, back, ok, _ = toy_sub()
+    r4, _ = pattern.sub_residual(cfa, bayer, back, ok)
+    r_all, _ = pattern.sub_residual(cfa, bayer, back, ok, outlier_sigma=1e9)
+    r_tight, _ = pattern.sub_residual(cfa, bayer, back, ok, outlier_sigma=1.0)
+    assert (r_tight == 0).sum() > (r4 == 0).sum() > (r_all == 0).sum()
+
+
+def test_measure_min_subs():
+    N, D = pattern.accumulate(enumerate(toy_measure()))
+    A0 = pattern.measure(N, D)[0]
+    A1 = pattern.measure(N, D, min_subs=0)[0]
+    assert (A1 != 0).sum() >= (A0 != 0).sum()
+    assert (pattern.measure(N, D, min_subs=1e9)[0] == 0).all()
+
+
+def test_combine_parameters():
+    one, two = np.ones((8, 8), np.float32), np.full((8, 8), 2, np.float32)
+    n50 = np.full((8, 8), 50, np.float32)
+    assert pattern.combine(one, one, n50, n50, min_subs_strength=60)[1] == 0
+    use, k = pattern.combine(one, one, n50, n50)  # default: more than 15 subs in each half
+    assert k == pytest.approx(1) and use[0, 0] == pytest.approx(100 / 130)
+    use, k = pattern.combine(one, two, n50, n50, min_subs_strength=40, shrink_subs=0)
+    assert k == pytest.approx(2 / 2.25) and use[0, 0] == pytest.approx(1.5 * 2 / 2.25)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda g: pattern.bad_mask(g, 1.0, grow_px=0),
+        lambda g: pattern.bad_mask(g, 1.0, grow_px=4),
+        lambda g: pattern.bad_mask(g, 1.0, star_band_px=(3.0, 2.0)),
+        lambda g: pattern.bad_mask(g, 1.0, star_sigma=0),
+        lambda g: pattern.bad_mask(g, 1.0, nebula_blur_px=0),
+        lambda g: pattern.measure(np.zeros((2, 8, 8), np.float32), np.zeros((2, 8, 8), np.float32), hp=0),
+        lambda g: pattern.measure(np.zeros((2, 8, 8), np.float32), np.zeros((2, 8, 8), np.float32), min_subs=-1),
+        lambda g: pattern.combine(g, g, g, g, min_subs_strength=-1),
+        lambda g: pattern.combine(g, g, g, g, shrink_subs=-1),
+    ],
+)
+def test_pattern_refuses_bad_parameters(call):
+    with pytest.raises(ValueError):
+        call(np.zeros((8, 8), np.float32))
+
+
+def test_sub_residual_refuses_bad_outlier_sigma():
+    cfa, bayer, back, ok, _ = toy_sub()
+    with pytest.raises(ValueError):
+        pattern.sub_residual(cfa, bayer, back, ok, outlier_sigma=0)
+
+
+@pytest.mark.filterwarnings("error")
+def test_combine_no_shrink_with_empty_pixels():
+    one, n = np.ones((8, 8), np.float32), np.full((8, 8), 80, np.float32)
+    n[:2] = 0  # not covered by any sub
+    use, _ = pattern.combine(one, one, n, n, shrink_subs=0)
+    assert np.isfinite(use).all() and (use[:2] == 0).all() and use[4, 4] == pytest.approx(1)

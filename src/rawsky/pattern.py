@@ -15,16 +15,16 @@ from astropy.stats import mad_std
 from . import streaks
 from ._stats import mad0
 
-# bad_mask: what never takes part
-_STAR_BAND_PX = (1.5, 12)  # stars = this band-pass (Gaussian sigmas) above _STAR_SIGMA
-_STAR_SIGMA = 4
-_NEBULA_BLUR_PX = 8  # nebula = the stack smoothed by this, above `lev`
-_BAD_GROW_PX = 15  # stars and nebula are grown by this square (7 px each side)
-# sub_residual, measure, combine
-_OUTLIER_SIGMA = 4  # a residual pixel beyond this is dropped (cosmic ray, star wing, satellite)
-_MIN_SUBS = 15  # a pixel needs more subs than this in a half to be measured
-_MIN_SUBS_STRENGTH = 60  # ... and more than this in both halves to vote on the strength k
-_SHRINK_SUBS = 30  # each pixel is shrunk by n / (n + this): few subs, less trust
+# Defaults of the keyword parameters below (the values the M42 finals were made with); see each function.
+STAR_BAND_PX = (1.5, 12.0)
+STAR_SIGMA = 4.0
+NEBULA_BLUR_PX = 8.0
+GROW_PX = 15
+OUTLIER_SIGMA = 4.0
+HP_PX = 12.0
+MIN_SUBS = 15
+MIN_SUBS_STRENGTH = 15  # 60 in the frozen code; see combine
+SHRINK_SUBS = 30
 
 
 def stack_to_sensor(img, h_sensor_to_stack, shape, border=0.0) -> np.ndarray:
@@ -41,14 +41,30 @@ def _blur(a, sigma):
     return cv2.GaussianBlur(a, (0, 0), sigma)
 
 
-def bad_mask(stack_g, lev) -> np.ndarray:
-    """1 on stars and on nebula brighter than `lev`, dilated by 7 px; 0 elsewhere (float32).
+def bad_mask(
+    stack_g, lev, *, star_band_px=STAR_BAND_PX, star_sigma=STAR_SIGMA, nebula_blur_px=NEBULA_BLUR_PX, grow_px=GROW_PX
+) -> np.ndarray:
+    """1 where the stack has stars or nebula brighter than `lev`, grown by grow_px; 0 elsewhere (float32).
 
-    stack_g: sky-subtracted green stack; `lev` is above the sky, in the units of the stack."""
+    Those areas never cancel exactly between a sub and the stack (seeing, focus, transparency), so they are left
+    out of the measurement. The pattern is not corrected there; the stars and nebula hide it anyway.
+    stack_g: sky-subtracted green stack. lev: nebula level above the sky, in the units of the stack.
+    star_band_px: (fine, coarse) Gaussian sigmas of the band-pass that finds stars; fine ~ a star's sigma
+        (HFR 2-3 px), coarse removes nebula and gradients. Scale both with the star size.
+    star_sigma: a star is band-passed light above this many times the band-pass's noise (robust, around 0).
+    nebula_blur_px: Gaussian sigma of the smoothing before comparing with `lev` (noise must not cross it).
+    grow_px: side of the square the masked areas are grown by (odd; 15 = 7 px each side): star wings and seeing.
+    """
+    lo, hi = star_band_px
+    if not (0 < lo < hi and star_sigma > 0 and nebula_blur_px > 0 and int(grow_px) == grow_px and grow_px >= 1 and grow_px % 2):
+        raise ValueError(
+            f"need 0 < star_band_px[0] < star_band_px[1], star_sigma > 0, nebula_blur_px > 0 and an odd grow_px >= 1; "
+            f"got {star_band_px}, {star_sigma}, {nebula_blur_px}, {grow_px}"
+        )
     g = np.asarray(stack_g, np.float32)
-    hp = _blur(g, _STAR_BAND_PX[0]) - _blur(g, _STAR_BAND_PX[1])
-    bad = (hp > _STAR_SIGMA * mad0(hp)) | (_blur(g, _NEBULA_BLUR_PX) > lev)
-    return cv2.dilate(bad.astype(np.uint8), np.ones((_BAD_GROW_PX, _BAD_GROW_PX), np.uint8)).astype(np.float32)
+    hp = _blur(g, lo) - _blur(g, hi)
+    bad = (hp > star_sigma * mad0(hp)) | (_blur(g, nebula_blur_px) > lev)
+    return cv2.dilate(bad.astype(np.uint8), np.ones((int(grow_px),) * 2, np.uint8)).astype(np.float32)
 
 
 def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
@@ -62,12 +78,17 @@ def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
     return ok
 
 
-def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
-    """One calibrated sub minus the stack: (residual float32, noise). 0 = not used (not `ok`, or a 4 sigma outlier).
+def sub_residual(cfa, bayer, stack_back, ok, *, outlier_sigma=OUTLIER_SIGMA) -> tuple[np.ndarray, float]:
+    """One calibrated sub minus the stack: (residual float32, noise). 0 = not used (not `ok`, or an outlier).
+
+    outlier_sigma: a pixel further than this many sigma from its site's median is dropped: cosmic rays, hot pixels
+    the dark missed, satellites the streak masks missed. The pattern is a fraction of the noise, so it never gets there.
 
     cfa: (h, w); bayer: 2x2 channel of each site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
     from `stack_to_sensor`, at the scale of this sub (undo any transparency scaling). Each Bayer site is centred on its own median; noise is the mean of the four sigmas
     (NaN, with a warning, if a site has no usable pixel; the residual there is 0)."""
+    if not outlier_sigma > 0:
+        raise ValueError(f"outlier_sigma must be > 0, got {outlier_sigma}")
     r, ok, noise = np.array(cfa, np.float32), np.array(ok, bool), []
     for y in range(2):
         for x in range(2):
@@ -75,7 +96,7 @@ def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
             q -= stack_back[y::2, x::2, bayer[y][x]]
             q -= np.median(q[k][::5])
             e = mad_std(q[k][::5])  # centred first, as frozen
-            k &= np.abs(q) < _OUTLIER_SIGMA * e
+            k &= np.abs(q) < outlier_sigma * e
             q[~k] = 0
             noise.append(e)
     return r, float(np.mean(noise))
@@ -97,33 +118,49 @@ def accumulate(residuals) -> tuple[np.ndarray, np.ndarray]:
     return N, D
 
 
-def measure(N, D, hp=12.0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def measure(N, D, hp=HP_PX, *, min_subs=MIN_SUBS) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Mean residual of the even (A) and odd (B) subs, high-passed, and their counts na, nb.
 
-    hp: sigma of the high-pass in same-colour pixels (12 = 24 sensor px). 0 where 15 subs or fewer contribute."""
+    hp: Gaussian sigma of the high-pass, in same-colour pixels (12 = 24 sensor px). Walking noise is fine grain;
+        what is larger (gradients, flat errors, amp glow left by the dark) is not this module's to correct.
+    min_subs: a pixel with this many subs or fewer in a half is 0 (not measured): its mean is mostly noise.
+    """
+    if not (hp > 0 and min_subs >= 0):
+        raise ValueError(f"need hp > 0 and min_subs >= 0, got hp={hp}, min_subs={min_subs}")
     P = []
     for n, d in zip(N, D):
         p = np.where(d > 0, n / np.maximum(d, 1), 0).astype(np.float32)
         for y in range(2):
             for x in range(2):
-                a, w = p[y::2, x::2], (d[y::2, x::2] > _MIN_SUBS).astype(np.float32)
+                a, w = p[y::2, x::2], (d[y::2, x::2] > min_subs).astype(np.float32)
                 p[y::2, x::2] = np.where(w > 0, a - _blur(a * w, hp) / np.maximum(_blur(w, hp), 0.05), 0)
         P.append(p)
     return P[0], P[1], np.array(D[0], np.float32), np.array(D[1], np.float32)
 
 
-def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
+def combine(A, B, na, nb, *, min_subs_strength=MIN_SUBS_STRENGTH, shrink_subs=SHRINK_SUBS) -> tuple[np.ndarray, float]:
     """Pattern to add to the dark, and its strength k: the part of the mean that the odd and even subs share.
 
-    k comes from the pixels with more than 60 subs in both halves; each pixel is also shrunk by n / (n + 30).
-    Without such pixels, or with nothing measured, the pattern is 0 and k = 0.
-    k near 0 or negative means the halves share no pattern: do not apply the result."""
-    ok = (na > _MIN_SUBS_STRENGTH) & (nb > _MIN_SUBS_STRENGTH)
+    k = mean(A * B) / mean(mean ** 2): the noise of the two halves is independent and drops out of A * B, so k is
+    the share of the measured mean that is real pattern (1 = all of it). Each pixel is then also shrunk by
+    n / (n + shrink_subs), n = its subs in both halves: fewer subs, noisier mean, less trust.
+    min_subs_strength: k is measured on pixels with more than this many subs in each half. Without such pixels,
+        or with nothing measured, the pattern is 0 and k = 0. k is one number averaged over the whole sensor, so it
+        needs few subs per pixel: 15 recovers a pattern from 40-80 subs where the frozen 60 returned nothing (a run
+        needed over 120 subs), adds almost nothing where there is no pattern (k comes out <= 0), and moved k on the
+        192-sub M42 run by 1 % (0.863 -> 0.853). Simulation: recipes validation/m1b/pattern_params.py.
+    shrink_subs: 0 = no shrink per pixel.
+    k near 0 or negative means the halves share no pattern: do not apply the result.
+    """
+    if not (min_subs_strength >= 0 and shrink_subs >= 0):
+        raise ValueError(f"need min_subs_strength >= 0 and shrink_subs >= 0, got {min_subs_strength}, {shrink_subs}")
+    ok = (na > min_subs_strength) & (nb > min_subs_strength)
     tot = (A * na + B * nb) / np.maximum(na + nb, 1)
     if not tot[ok].any():
         return np.zeros_like(tot), 0.0
     k = np.mean(A[ok] * B[ok]) / np.mean(tot[ok] ** 2)
-    return tot * k * ((na + nb) / (na + nb + _SHRINK_SUBS)), float(k)
+    n = na + nb
+    return tot * k * (n / np.maximum(n + shrink_subs, 1)), float(k)  # n = 0: tot is 0 there
 
 
 def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
