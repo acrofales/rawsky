@@ -8,6 +8,7 @@ import os
 
 import cv2
 import numpy as np
+from astropy.stats import mad_std
 
 
 def read_sidecar(path) -> np.ndarray:
@@ -40,9 +41,9 @@ def apply_zero(img, lines, offset=(0, 0)) -> np.ndarray:
 _FAN = np.arange(-9, 9.1, 1.5)  # deg off east-west: inclined geosynchronous orbits cross at a slant
 
 
-def _mad0(x):
+def _mad0(x, axis=None):
     """Robust sigma from the median of |x|, uncentred, as frozen."""
-    return 1.4826 * np.median(np.abs(x))
+    return 1.4826 * np.median(np.abs(x), axis)
 
 
 def _find_once(r, ew_deg, length_px, z, fan, width):
@@ -96,3 +97,18 @@ def find(residual, ew_deg, length_px, z=6.0, fan=_FAN, width=4.5, rounds=6) -> n
             cv2.line(r, (round(x0), round(y0)), (round(x1), round(y1)), 0, 2 * round(hw) + 1)
         out.append(S)
     return np.vstack(out) if out else np.zeros((0, 6))
+
+
+def residual(sub_g, ref_g, bright) -> np.ndarray:
+    """(sub - reference) in units of local noise, clipped to +-4; 0 where either image is 0 (dilated) or `bright`."""
+    d = sub_g - ref_g
+    bad = (ref_g == 0) | (sub_g == 0)
+    d -= np.median(d[~bad][::7])
+    d /= mad_std(d[~bad][::7])  # centred first, as frozen
+    B = 16  # local noise: photon noise of the nebula is above the sky's
+    h, w = d.shape[0] // B, d.shape[1] // B
+    blocks = d[: h * B, : w * B].reshape(h, B, w, B).swapaxes(1, 2).reshape(h, w, -1)
+    n = _mad0(blocks, -1).astype(np.float32)
+    d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, 5), d.shape[::-1]), 1), -4, 4)
+    d[bright | cv2.dilate(bad.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)] = 0
+    return d.astype(np.float32)

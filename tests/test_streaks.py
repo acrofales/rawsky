@@ -105,3 +105,45 @@ def test_find_noise_only():
     r = np.random.default_rng(1)
     out = streaks.find(np.clip(r.normal(0, 1, (400, 500)), -4, 4).astype(np.float32), 20, 100)
     assert out.shape == (0, 6)
+
+
+def toy_residual():
+    """96x128: gradient + noise, 4x noisier quadrant, zero block in the sub, zero block in the reference, spikes that clip, bright blob."""
+    r = np.random.default_rng(0)
+    y, x = np.mgrid[:96, :128].astype(np.float32)
+    ref = 50 + 0.2 * x + 0.1 * y
+    n = r.normal(0, 3, (96, 128)).astype(np.float32)
+    n[48:, 64:] *= 4
+    g = ref + n + 7
+    blob = 400 * np.exp(-((x - 30) ** 2 + (y - 25) ** 2) / 50)
+    g += blob
+    ref += blob
+    bright = blob > 15
+    g[40:56, 60:80] = 0
+    ref[:4, 100:110] = 0
+    g[70, 20] += 500
+    g[80, 100] -= 500
+    return g, ref, bright
+
+
+# Literals from the frozen find_streaks.residual on toy_residual().
+RESIDUAL_SUM = -354.11580308849807
+RESIDUAL_ABS_SUM = 7585.969248911046
+RESIDUAL_PX = {(0, 0): 0.04954266548156738, (0, 99): 0.0, (2, 105): 0.0, (25, 30): 0.0, (10, 70): -1.6807411909103394, (36, 60): 0.0, (35, 60): -0.5594599843025208, (48, 70): 0.0, (60, 10): -0.8398075699806213, (70, 20): 4.0, (80, 100): -4.0, (60, 100): 0.048678573220968246, (90, 120): 0.9530119299888611, (95, 127): 0.678715705871582}  # fmt: skip
+
+
+def test_residual_values():
+    d = streaks.residual(*toy_residual())
+    assert d.dtype == np.float32 and d.shape == (96, 128)
+    np.testing.assert_allclose(d.sum(dtype=np.float64), RESIDUAL_SUM, rtol=2e-6)
+    np.testing.assert_allclose(np.abs(d).sum(dtype=np.float64), RESIDUAL_ABS_SUM, rtol=2e-6)
+    for k, v in RESIDUAL_PX.items():
+        np.testing.assert_allclose(d[k], v, rtol=2e-6, atol=1e-5, err_msg=str(k))
+
+
+def test_residual_bad_zero_and_clip():
+    d = streaks.residual(*toy_residual())
+    assert (d == 0).sum() == 1333  # bright blob and the dilated zero blocks
+    assert (d == 4).sum() == 4 and (d == -4).sum() == 6  # clipped at +-4
+    assert np.abs(d).max() == 4
+    assert d[36, 60] == 0 and d[2, 105] == 0 and d[25, 30] == 0
