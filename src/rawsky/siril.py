@@ -88,11 +88,13 @@ def run(
     """Run a Siril script in workdir and return its log; raise SirilError on failure.
 
     Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is
-    retried, up to `retries` times, so the script must be safe to run again from the start."""
+    retried, up to `retries` times, after deleting the new files the crash left in workdir
+    (`convert` would take them as input). Files it changed, or wrote elsewhere, are not restored."""
     exe = find_siril() if siril is None else siril
     workdir = Path(workdir).resolve()  # Siril changes directory before it opens the script
     path = workdir / "rawsky.ssf"
     path.write_bytes(("requires 1.4.0\nset32bits\n" + script).encode())
+    before = set(workdir.iterdir())
     for left in range(retries, -1, -1):
         r = subprocess.run(
             [str(exe), "-d", str(workdir), "-s", str(path)],
@@ -104,6 +106,9 @@ def run(
         if r.returncode != _ACCESS_VIOLATION or not left:
             break
         warnings.warn("Siril crashed (access violation), running the script again", UserWarning, stacklevel=2)
+        for p in set(workdir.iterdir()) - before:
+            if p.is_file():
+                p.unlink()
     log = r.stdout + r.stderr
     if r.returncode != 0:
         raise SirilError(f"siril exited with {r.returncode}:\n{log[-2000:]}")

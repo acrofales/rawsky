@@ -344,3 +344,22 @@ def test_read_registration_rebase(tmp_path):
     np.testing.assert_allclose(a @ [10, 20, 1], [91, 31, 1])  # old reference -> new one: the same half turn
     np.testing.assert_allclose(c @ [10, 20, 1], [98, 34, 1])
     assert d is None
+
+
+def test_run_retry_starts_from_a_clean_folder(tmp_path, monkeypatch):
+    """`convert` takes every image in the folder: what a crashed run left behind must not become input of the retry."""
+    (tmp_path / "light.raw").write_text("raw")
+    (tmp_path / "old").mkdir()
+    seen = []
+
+    def siril(cmd, **kw):
+        seen.append(sorted(p.name for p in tmp_path.iterdir() if p.suffix != ".ssf"))
+        (tmp_path / "b_00001.fit").write_text("half")
+        (tmp_path / "old" / "s_00001.fit").write_text("half")
+        return subprocess.CompletedProcess(cmd, 3221225477 if len(seen) == 1 else 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", siril)
+    with pytest.warns(UserWarning, match="crashed"):
+        run("convert b\n", tmp_path, siril="siril")
+    assert seen == [["light.raw", "old"]] * 2
+    assert (tmp_path / "b_00001.fit").exists() and (tmp_path / "light.raw").exists()

@@ -122,7 +122,7 @@ def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
 def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
     """Master dark (float32) that also takes out `pattern`, as measured on subs divided by `flat`.
 
-    flat: normalised, i.e. divided by its global mean, as Siril applies it (a raw master flat would scale the
-    pattern by its mean). dark and pattern must be in the same units. Without `flat`, the pattern is added as it
+    flat: normalised as Siril applies it: divided by the mean of its centre third, per Bayer site with
+    -equalize_cfa (a raw master flat would scale the pattern by its mean). dark and pattern must be in the same units. Without `flat`, the pattern is added as it
     is: for subs that were not flat-fielded."""
     return (dark + (pattern if flat is None else pattern * flat)).astype(np.float32)
