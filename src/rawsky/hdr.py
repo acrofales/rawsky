@@ -2,32 +2,48 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Exposure-HDR merge: fit each short stack to the long one, then fill clipped areas with soft ramps."""
+"""Exposure-HDR merge: fit each short stack to the long one, then fill clipped areas with soft ramps.
+
+Inputs are registered, linear, calibrated stacks of the same field at different exposures (any target: nebula, galaxy,
+star field). Checked on synthetic brackets cut from real stacks of M42, M31, the Double Cluster and the Hyades, with
+known truth (recipes validation/m1b/hdr_general.py): the fitted scale is within 2 % of the truth on all four, at up to
+20x the long layer's noise in the short one."""
 
 import cv2
 import numpy as np
 
 from ._stats import mad0
 
-# valid_ramp: round margin = 3 px partial-clip halo + 5 px (> 3 sigma of the blur), so the blur cannot leak clipped
-# data back in. Kept tight: everything inside comes from a noisier short stack (a 25 px square left visible blue boxes on stars).
-_MARGIN_PX = 17  # diameter of the round erosion
-_SOFTEN_PX = 1.5  # Gaussian sigma of the edge
-# fit_scale
-_NEBULA_PERCENTILE = 90  # fit on pixels brighter than this percentile of the unclipped ones: the nebula
-_CLIP_ROUNDS, _CLIP_SIGMA = 5, 3  # iterative clip of stars and seeing differences
+# Defaults of the keyword parameters below; see each function.
+RAMP_LO, RAMP_HI = 0.55, 0.75
+MARGIN_PX = 17
+SOFTEN_PX = 1.5
+FIT_PERCENTILE = 90
+CLIP_ROUNDS, CLIP_SIGMA = 5, 3
 
 
-def valid_ramp(img, sat, lo=0.55, hi=0.75):
+def valid_ramp(img, sat, lo=RAMP_LO, hi=RAMP_HI, *, margin_px=MARGIN_PX, soften_px=SOFTEN_PX):
     """1 where every channel is safely below saturation, 0 where any is near it; eroded and softened.
 
-    `sat` is a scalar, or per channel (shape (3,)): then `img / sat` is taken first."""
+    `sat` is a scalar, or per channel (shape (3,)): then `img / sat` is taken first.
+    lo, hi: the weight falls from 1 at lo * sat to 0 at hi * sat (brightest channel). A stack is not linear up to
+        `sat`: some of its subs clipped there (seeing, drift). Measured on the M42 30 s stack (G9): linear within
+        0.3 % up to 0.75 sat, 1.4 % low at 0.8, 3 % at 0.85, 9 % at 0.9. Re-measure for another camera.
+    margin_px: diameter of the round erosion: the ~3 px halo of partly clipped subs around a clipped star, plus
+        more than 3 soften_px, so the blur cannot leak clipped data back in. Scale with the star size. Larger is
+        not safer: everything inside comes from the noisier short stack (25 px left visible blue boxes on stars).
+    soften_px: Gaussian sigma of the edge; 0 = a hard edge.
+    """
+    if not (0 < lo < hi <= 1 and int(margin_px) == margin_px and margin_px >= 1 and margin_px % 2 and soften_px >= 0):
+        raise ValueError(
+            f"need 0 < lo < hi <= 1, an odd margin_px >= 1 and soften_px >= 0; got {lo}, {hi}, {margin_px}, {soften_px}"
+        )
     if np.ndim(sat):
         img, sat = img / np.float32(sat), 1.0
     m = img.max(2)
     w = np.clip((hi * sat - m) / ((hi - lo) * sat), 0, 1).astype(np.float32)
-    w = cv2.erode(w, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (_MARGIN_PX, _MARGIN_PX)))
-    return cv2.GaussianBlur(w, (0, 0), _SOFTEN_PX)
+    w = cv2.erode(w, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(margin_px),) * 2))
+    return cv2.GaussianBlur(w, (0, 0), soften_px) if soften_px > 0 else w
 
 
 def cascade(layers):
@@ -38,19 +54,30 @@ def cascade(layers):
     return out
 
 
-def fit_scale(x, ref, wx, wr):
-    """ref ≈ a*x + b on green, using pixels unclipped in both with real signal (nebula), robust to stars."""
+def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROUNDS, clip_sigma=CLIP_SIGMA):
+    """ref ≈ a*x + b on green: x is the short (noisier) stack, ref the long one; wx, wr their valid ramps.
+
+    Uses pixels unclipped in both (ramp > 0.99) and brighter in `ref` than its `percentile`: nebula, galaxy or star
+    wings, wherever the signal has range. The noisy layer is the dependent variable (x = c*ref + d, then a = 1/c):
+    regressing the other way, or choosing pixels by x, biases the scale by its noise (M42: 13.23 instead of 12.77;
+    sparse star fields: off by 10x). Returns (a, b, pixels used).
+    percentile: 0-100; lower uses more pixels (more sky, less range), the result barely changes (50-99 tested).
+    clip_rounds, clip_sigma: iterative clip of what the layers do not share: stars only the long layer shows,
+        seeing differences, hot pixels. 0 rounds = a plain least-squares fit.
+    """
+    if not (0 <= percentile < 100 and clip_rounds >= 0 and clip_sigma > 0):
+        raise ValueError(f"need 0 <= percentile < 100, clip_rounds >= 0 and clip_sigma > 0; got {percentile}, {clip_rounds}, {clip_sigma}")
     g, r = x[..., 1], ref[..., 1]
     ok = (wx > 0.99) & (wr > 0.99)
-    lo = np.percentile(g[ok], _NEBULA_PERCENTILE)
-    sel = ok & (g > lo)
+    sel = ok & (r > np.percentile(r[ok], percentile))
     gs, rs = g[sel][::7], r[sel][::7]
-    for _ in range(_CLIP_ROUNDS):
-        a, b = np.polyfit(gs, rs, 1)
-        res = rs - (a * gs + b)
-        k = np.abs(res) < _CLIP_SIGMA * mad0(res)
+    for _ in range(int(clip_rounds)):
+        c, d = np.polyfit(rs, gs, 1)
+        res = gs - (c * rs + d)
+        k = np.abs(res) < clip_sigma * mad0(res)
         gs, rs = gs[k], rs[k]
-    return a, b, len(gs)
+    c, d = np.polyfit(rs, gs, 1)
+    return 1 / c, -d / c, len(gs)
 
 
 def window(cover):
@@ -64,12 +91,27 @@ def window(cover):
     return win
 
 
-def merge(layers, sat, cover=None, long_s=20):
+def merge(
+    layers,
+    sat,
+    cover=None,
+    long_s=None,
+    *,
+    lo=RAMP_LO,
+    hi=RAMP_HI,
+    margin_px=MARGIN_PX,
+    soften_px=SOFTEN_PX,
+    fit_percentile=FIT_PERCENTILE,
+    clip_rounds=CLIP_ROUNDS,
+    clip_sigma=CLIP_SIGMA,
+):
     """Merge exposure layers into one HDR frame, in units of the longest-integrated layer.
 
-    layers: [(registered linear RGB, exposure s, minutes)], shortest first. Layers of `long_s` seconds or more
-    are fitted to the one with most minutes and averaged (minute-weighted); shorter ones fill its clipped areas
+    layers: [(registered linear RGB, exposure s, minutes)], shortest first. sat: the long stack's saturation, in
+    its units (scalar or per channel). Layers of `long_s` seconds or more (default: the longest exposure only) are
+    fitted to the one with most minutes and averaged (minute-weighted); shorter ones fill its clipped areas
     through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer).
+    lo, hi, margin_px, soften_px: see `valid_ramp`; fit_percentile, clip_rounds, clip_sigma: see `fit_scale`.
     Returns the full-frame hdr, the source map (index of the layer; len(shorts) = long) and fits[exp] = (a, b, n)
     with ref ≈ a*layer + b. Crop with `window(cover)`."""
     # Python floats, as frozen: np.float64 scalars would promote the float32 weights to double
@@ -81,6 +123,7 @@ def merge(layers, sat, cover=None, long_s=20):
     imgs = [im for im, _, _ in layers]
     if cover is None:
         cover = np.logical_and.reduce([(im != 0).all(2) for im in imgs])
+    long_s = max(secs) if long_s is None else long_s
     longs = [i for i in range(len(imgs)) if secs[i] >= long_s]
     shorts = sorted((i for i in range(len(imgs)) if secs[i] < long_s), key=secs.__getitem__)
     for what, group in (("long", longs), ("short", shorts)):
@@ -88,13 +131,15 @@ def merge(layers, sat, cover=None, long_s=20):
             raise ValueError(f"no {what} layer: exposures {secs} with long_s={long_s}")
     ref = max(longs, key=T.__getitem__)
     order = shorts + longs
-    ramps = {i: valid_ramp(imgs[i], sat) * cover for i in order}
+    ramps = {i: valid_ramp(imgs[i], sat, lo, hi, margin_px=margin_px, soften_px=soften_px) * cover for i in order}
     scaled, fits = {}, {}
     for i in order:
         if i == ref:
             a, b, n = 1.0, 0.0, 0
         else:
-            a, b, n = fit_scale(imgs[i], imgs[ref], ramps[i], ramps[ref])
+            a, b, n = fit_scale(
+                imgs[i], imgs[ref], ramps[i], ramps[ref], percentile=fit_percentile, clip_rounds=clip_rounds, clip_sigma=clip_sigma
+            )
         fits[secs[i]] = (float(a), float(b), n)
         scaled[i] = (imgs[i] * a + b).astype(np.float32)
     wts = {i: ramps[i] * T[i] for i in longs}

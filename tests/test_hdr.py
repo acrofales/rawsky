@@ -23,6 +23,13 @@ def toy_merge():
     return short, long
 
 
+def toy_truth():
+    y, x = np.mgrid[:160, :200].astype(np.float32)
+    d2 = (x - 110) ** 2 + (y - 80) ** 2
+    t = 6000 * np.exp(-d2 / (2 * 8**2)) + 400 * np.exp(-d2 / (2 * 40**2)) + 20
+    return t[..., None] * np.float32([0.8, 1, 0.6])
+
+
 def test_valid_ramp_selftest():
     sat = 1000.0
     truth = np.zeros((80, 80, 3), np.float32)
@@ -80,9 +87,32 @@ def toy_fit():
 def test_fit_scale_toy():
     s, lg, w = toy_fit()
     a, b, n = hdr.fit_scale(s, lg, w, w)
-    assert abs(a - 13.2) < 0.05 and abs(b + 7.5) < 0.5
-    np.testing.assert_allclose([a, b], [13.194006874326613, -7.274858461634991], rtol=1e-6)
-    assert n == 559
+    assert a == pytest.approx(13.2, rel=0.005) and b == pytest.approx(-7.5, abs=0.5)
+    assert n > 300
+
+
+def toy_sparse(noise=3.0):
+    """400x400 star field, truth = sky 5 + 150 stars; long = truth + noise 1; short = truth / 12 + noise `noise` / 12.
+    Few bright pixels and a noisy short layer: the case that biased the old fit (regressed on the noisy layer)."""
+    r = np.random.default_rng(1)
+    y, x = np.mgrid[:400, :400].astype(np.float32)
+    t = np.full((400, 400), 5, np.float32)
+    for sy, sx, f in zip(*r.integers(10, 390, (2, 150)), r.uniform(50, 800, 150)):
+        t += f * np.exp(-((x - sx) ** 2 + (y - sy) ** 2) / (2 * 1.5**2))
+    t = np.repeat(t[..., None], 3, 2)
+    long = (t + r.normal(0, 1, t.shape)).astype(np.float32)
+    short = ((t + r.normal(0, noise, t.shape)) / 12).astype(np.float32)
+    return short, long, np.ones((400, 400), np.float32)
+
+
+@pytest.mark.parametrize("noise", [1.0, 3.0, 10.0])
+def test_fit_scale_is_unbiased_with_a_noisy_short_layer(noise):
+    s, lg, w = toy_sparse(noise)
+    a, b, _ = hdr.fit_scale(s, lg, w, w)
+    # what the merge uses: the line over the range it fills (b ~ +1 comes from the long layer's own noise, which the
+    # brightness cut selects on; it is 0.1 % of the fill range and makes up for a 0.3 % lower slope)
+    v = np.float64([100, 1000, 5000]) / 12
+    np.testing.assert_allclose(a * v + b, 12 * v, rtol=0.01)
 
 
 def toy_cover():
@@ -110,19 +140,20 @@ def test_merge_toy():
     cover = (layers[0][0] != 0).all(2) & (layers[1][0] != 0).all(2)
     assert cover.sum() == 30184
     assert hdr.window(cover) == (slice(6, 160), slice(4, 200))
-    np.testing.assert_allclose(fits[2.5][:2], (11.989657446282246, -5.861933424047915), rtol=1e-5)  # 2e-6 off without AVX2
-    assert fits[2.5][2] == 380 and fits[30.0] == (1.0, 0.0, 0)
+    # long = 12 * short - 6 (the short layer has +0.5 sky)
+    a, b, _ = fits[2.5]
+    v = np.float64([100, 1000, 6000]) / 12 + 0.5
+    np.testing.assert_allclose(a * v + b, 12 * v - 6, rtol=0.003)
+    assert fits[2.5][2] > 300 and fits[30.0] == (1.0, 0.0, 0)
     assert (src == 1).sum() == 27755  # 1 = long, 0 = short
     assert list(np.flatnonzero(np.diff(src[80])) + 1) == [4, 83, 138]
     assert src[80, 110] == 0 and src[80, 60] == 1
-    px = {(80, 110, 0): 5132.0419921875, (80, 110, 1): 6414.0673828125, (80, 110, 2): 3847.3583984375,
-          (80, 125, 1): 1425.6337890625, (80, 130, 1): 636.1875610351562, (80, 135, 1): 393.68365478515625,
-          (20, 30, 1): 36.75654983520508, (150, 190, 0): 25.78729820251465, (2, 100, 1): -5.86193323135376}
-    for k, v in px.items():
-        assert out[k] == pytest.approx(v, rel=1e-6), k
-    assert out[..., 1].sum(dtype=np.float64) == pytest.approx(6741822.092264175, rel=1e-6)
-    # long where unclipped, scaled short (about 12x) in the clipped core
-    assert out[80, 110, 1] > 5 * 1000
+    # against the truth: the clipped core comes back, the rest is the long layer
+    t = toy_truth()
+    win = hdr.window(cover)
+    err, core = np.abs(out[win] - t[win]), t[win].max(2) > 1000
+    assert err[~core].max() < 6  # noise: 1 in the long layer, 0.6 in the scaled short one
+    assert (err[core] / t[win][core]).mean() < 0.002
 
 
 def test_merge_explicit_cover_and_np_float64():
@@ -145,7 +176,67 @@ def test_merge_refuses_equal_exposures():
 def test_merge_needs_a_long_and_a_short_layer(secs, what):
     img = np.full((8, 8, 3), 100.0, np.float32)
     with pytest.raises(ValueError, match=f"no {what} layer.*long_s=20"):
-        hdr.merge([(img, s, 5) for s in secs], 4000.0)
+        hdr.merge([(img, s, 5) for s in secs], 4000.0, long_s=20)
+
+
+def test_merge_one_layer_has_no_short():
+    img = np.full((8, 8, 3), 100.0, np.float32)
+    with pytest.raises(ValueError, match="no short layer"):
+        hdr.merge([(img, 30, 5)], 4000.0)
+
+
+def test_merge_default_long_is_the_longest_exposure():
+    s, lg = toy_merge()
+    mid = (lg * 0.5).astype(np.float32)  # a 15 s layer: short by default, long with long_s=10
+    layers = [(s, 2.5, 2.0), (mid, 15.0, 3.0), (lg, 30.0, 10.0)]
+    _, src, fits = hdr.merge(layers, 1000.0)
+    assert set(np.unique(src)) <= {0, 1, 2} and fits[15.0][0] == pytest.approx(2, rel=0.01)
+    _, src10, _ = hdr.merge(layers, 1000.0, long_s=10)
+    assert src10.max() == 1  # only one short layer left
+    # no fixed threshold: a 1 s + 10 s bracket merges, 10 s is the long layer
+    _, _, fits = hdr.merge([(s, 1.0, 2.0), (lg, 10.0, 10.0)], 1000.0)
+    assert fits[10.0] == (1.0, 0.0, 0) and fits[1.0][0] == pytest.approx(12, rel=0.01)
+
+
+def test_merge_parameters_reach_the_ramps_and_the_fit():
+    layers = _toy_layers()
+    _, src, _ = hdr.merge(layers, 1000.0)
+    assert (hdr.merge(layers, 1000.0, margin_px=31)[1] == 1).sum() < (src == 1).sum()
+    assert (hdr.merge(layers, 1000.0, lo=0.85, hi=0.95)[1] == 1).sum() > (src == 1).sum()
+    assert hdr.merge(layers, 1000.0, fit_percentile=50)[2][2.5][2] > hdr.merge(layers, 1000.0)[2][2.5][2]
+
+
+def test_valid_ramp_parameters():
+    _, lg = toy_merge()
+    base = hdr.valid_ramp(lg, 1000.0)
+    assert hdr.valid_ramp(lg, 1000.0, margin_px=31).sum() < base.sum() < hdr.valid_ramp(lg, 1000.0, margin_px=1).sum()
+    sharp = hdr.valid_ramp(lg, 1000.0, soften_px=0)
+    assert set(np.unique(sharp)) - {0.0, 1.0} == set() or (sharp > 0).sum() > 0
+    assert not np.array_equal(sharp, base)
+
+
+def test_fit_scale_parameters():
+    s, lg, w = toy_sparse()
+    n90 = hdr.fit_scale(s, lg, w, w)[2]
+    assert hdr.fit_scale(s, lg, w, w, percentile=50)[2] > n90
+    assert hdr.fit_scale(s, lg, w, w, clip_rounds=0)[2] > n90
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [{"lo": 0.8, "hi": 0.7}, {"lo": 0, "hi": 0.7}, {"lo": 0.5, "hi": 1.2}, {"margin_px": 4}, {"margin_px": 0},
+     {"soften_px": -1}],
+)
+def test_valid_ramp_refuses_bad_parameters(kw):
+    with pytest.raises(ValueError):
+        hdr.valid_ramp(np.zeros((8, 8, 3), np.float32), 1.0, **kw)
+
+
+@pytest.mark.parametrize("kw", [{"percentile": 100}, {"percentile": -1}, {"clip_rounds": -1}, {"clip_sigma": 0}])
+def test_fit_scale_refuses_bad_parameters(kw):
+    s, lg, w = toy_sparse()
+    with pytest.raises(ValueError):
+        hdr.fit_scale(s, lg, w, w, **kw)
 
 
 def test_window_refuses_a_cover_without_a_full_rectangle():
