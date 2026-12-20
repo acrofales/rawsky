@@ -299,3 +299,5 @@ Golden tests skip only when their `.npz` is absent, never when rawsky is missing
   8. Exact master-dark and master-flat commands.
   9. Real MB per frame per stage and the whole peak for 192 frames.
   10. G9 orientation re-confirmed.
+  11. `-maximize`: what it does to the output frame and origin, to zero-masked pixels, and to the `.seq` H.
+  12. Streaming: whether one stack of hundreds of frames (192 deep_20s subs) runs within RAM and disk, with peak memory and time.
