@@ -8,6 +8,8 @@ what is in the frames and prepares what Siril consumes. Nothing is painted in.
 - `rawsky.pattern`: measure the sensor pattern that drifts through a stack
   (walking noise) and put it into the master dark.
 - `rawsky.hdr`: merge stacks of different exposures, for bright cores.
+- `rawsky.debayer`: bilinear debayering that keeps star colours in data without
+  white balance; Siril's own makes stars too red there.
 - `rawsky.siril`: write and read FITS the way Siril expects, read its
   registration, run scripts and fail loudly when a flag is ignored.
 

@@ -35,7 +35,8 @@ Andrew's standing rules that shape it (from his feedback over the past weeks):
 ## Non-goals
 
 - Rendering: stretches, denoise, saturation, local contrast, StarNet blending, framing. These stay in recipes.
-- Our own stacker, debayer, calibration, gradient removal (Siril / existing tools do them).
+- Our own stacker, calibration, gradient removal (Siril / existing tools do them).
+  (Debayering was on this list. Moved into the core on 20 Dec 2026: Siril's methods make stars too red in data without white balance.)
 - Star-trail stacking, glow removal and gap fill (recipes; Andrew moved them out of the core).
 - Byte-identical finals from the new code (impossible once Siril stacks; see Validation).
 - Supporting cameras other than the G9/G80 in the first release beyond what falls out of working on calibrated

@@ -1,0 +1,58 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import numpy as np
+import pytest
+
+from rawsky.debayer import bilinear
+
+PATTERNS = ("RGGB", "BGGR", "GRBG", "GBRG")
+
+
+def _mosaic(rgb, pattern):
+    yy, xx = np.mgrid[: rgb.shape[0], : rgb.shape[1]]
+    site = np.array(["RGB".index(c) for c in pattern]).reshape(2, 2)[yy % 2, xx % 2]
+    return np.take_along_axis(rgb, site[..., None], 2)[..., 0].astype(np.float32)
+
+
+@pytest.mark.parametrize("pattern", PATTERNS)
+@pytest.mark.parametrize("centre", [(30, 30), (30.4, 29.7), (31, 30)])
+def test_star_keeps_its_flux_in_every_channel(pattern, centre):
+    """Red at half of green, as unbalanced raw data has it: Siril's methods make this star 16 % too red."""
+    yy, xx = np.mgrid[:60, :60]
+    colour = np.array([0.5, 1, 0.65])
+    star = np.exp(-((yy - centre[0]) ** 2 + (xx - centre[1]) ** 2) / 2 / 1.3**2)
+    out = bilinear(_mosaic(star[..., None] * colour, pattern), pattern)
+    np.testing.assert_allclose(out.sum((0, 1)), 2 * np.pi * 1.3**2 * colour, rtol=0.01)
+
+
+@pytest.mark.parametrize("pattern", PATTERNS)
+@pytest.mark.parametrize("shape", [(20, 20), (21, 19)])
+def test_flat_field_is_exact_up_to_the_edges(pattern, shape):
+    rgb = np.broadcast_to([-10.0, 20.0, 30.0], (*shape, 3))
+    out = bilinear(_mosaic(rgb, pattern), pattern)
+    assert out.dtype == np.float32
+    np.testing.assert_allclose(out, rgb)
+
+
+def test_measured_values_stay_as_they_are():
+    cfa = np.random.default_rng(0).normal(0, 1, (12, 12)).astype(np.float32)
+    out = bilinear(cfa, "RGGB")
+    np.testing.assert_array_equal(out[0::2, 0::2, 0], cfa[0::2, 0::2])
+    np.testing.assert_array_equal(out[0::2, 1::2, 1], cfa[0::2, 1::2])
+    np.testing.assert_array_equal(out[1::2, 0::2, 1], cfa[1::2, 0::2])
+    np.testing.assert_array_equal(out[1::2, 1::2, 2], cfa[1::2, 1::2])
+
+
+@pytest.mark.parametrize("pattern", ["", "RGB", "RRGB", "RGGX", "GGRB", None])
+def test_unknown_pattern_is_refused(pattern):
+    with pytest.raises(ValueError, match="pattern"):
+        bilinear(np.ones((4, 4), np.float32), pattern)
+
+
+def test_wrong_input_is_refused():
+    with pytest.raises(ValueError, match="2-D"):
+        bilinear(np.ones((4, 4, 3), np.float32), "RGGB")
+    with pytest.raises(TypeError, match="float"):  # calibrate first: integers clip the sky
+        bilinear(np.ones((4, 4), np.uint16), "RGGB")
