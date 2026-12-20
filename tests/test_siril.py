@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
-from rawsky.siril import find_siril, read_fits, write_fits
+from rawsky.siril import find_siril, read_fits, stack_command, write_fits
 
 
 def test_find_siril_env(tmp_path, monkeypatch):
@@ -83,3 +83,17 @@ def test_write_expect_zeros_silent(tmp_path):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         write_fits(tmp_path / "z.fit", img, expect_zeros=True)
+
+
+def test_stack_command():
+    assert stack_command("f_", "out") == (
+        "stack f_ rej w 3 3 -norm=add -weight=noise -32b -out=out"
+    )
+    assert stack_command("f_", "out", weight="nbstack") == (
+        "stack f_ rej w 3 3 -norm=add -weight=nbstack -32b -out=out"
+    )
+
+
+def test_stack_command_bad_weight():
+    with pytest.raises(ValueError):
+        stack_command("f_", "out", weight="wfwhm")

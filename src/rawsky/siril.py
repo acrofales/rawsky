@@ -8,6 +8,7 @@ import os
 import shutil
 import warnings
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from astropy.io import fits
@@ -56,3 +57,10 @@ def read_fits(path):
     if hdr.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN":
         data = data[::-1]
     return np.ascontiguousarray(data), hdr
+
+
+def stack_command(seq, out, weight: Literal["noise", "nbstack"] = "noise") -> str:
+    """Siril stack line for our masked, scaled frames (zeros ignored, add-normalised)."""
+    if weight not in ("noise", "nbstack"):
+        raise ValueError(f"weight must be 'noise' or 'nbstack', got {weight!r}")
+    return f"stack {seq} rej w 3 3 -norm=add -weight={weight} -32b -out={out}"
