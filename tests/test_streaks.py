@@ -66,3 +66,42 @@ def test_apply_zero():
     assert out.sum(dtype=np.float64) == APPLY_ZERO_SUM
     assert img[30, 40] == 30 * 80 + 41 and out[30, 40] == 0
     np.testing.assert_array_equal(streaks.apply_zero(img, np.zeros((0, 5))), img)
+
+
+def test_find_selftest():
+    # the frozen find_streaks.test, with detect renamed to find
+    import cv2
+
+    r = np.random.default_rng(0)
+    im = cv2.GaussianBlur(r.normal(0, 1, (1600, 2000)).astype(np.float32), (0, 0), 0.7)
+    im /= im.std()
+    t = np.zeros_like(im)
+    for x, y, a, amp in ((500, 400, 20, 1), (1300, 420, 20, 1), (900, 1000, 24.5, 1), (1500, 1300, 12, 3)):
+        d = np.array([np.cos(np.radians(a)), -np.sin(np.radians(a))]) * 118
+        k = np.zeros_like(im)
+        cv2.line(k, (round(x - d[0]), round(y - d[1])), (round(x + d[0]), round(y + d[1])), 1, 1, cv2.LINE_AA)
+        k = cv2.GaussianBlur(k, (0, 0), 1.9)
+        t += k / k.max() * amp
+    S = streaks.find(np.clip(im + t, -4, 4), 20, 236)
+    m = np.zeros_like(im)
+    for x0, y0, x1, y1, hw, _ in S:
+        cv2.line(m, (round(x0), round(y0)), (round(x1), round(y1)), 1, 2 * round(hw) + 1)
+    assert (t * m).sum() > 0.98 * t.sum() and m.mean() < 0.01
+    # frozen output, rounded to 0.1 by the frozen test
+    np.testing.assert_allclose(
+        np.round(S, 1),
+        [
+            [1371.1, 1328.2, 1625.0, 1271.9, 8.4, 36.7],
+            [772.3, 1057.6, 1008.9, 949.8, 6.9, 13.3],
+            [1175.6, 463.7, 1419.9, 374.7, 6.7, 11.0],
+            [382.2, 441.7, 626.5, 352.8, 6.7, 11.0],
+        ],
+        atol=1e-6,
+    )
+    assert len(streaks.find(im, 20, 236)) == 0
+
+
+def test_find_noise_only():
+    r = np.random.default_rng(1)
+    out = streaks.find(np.clip(r.normal(0, 1, (400, 500)), -4, 4).astype(np.float32), 20, 100)
+    assert out.shape == (0, 6)

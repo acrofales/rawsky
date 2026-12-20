@@ -35,3 +35,64 @@ def apply_zero(img, lines, offset=(0, 0)) -> np.ndarray:
     out = np.array(img)
     out[mask(out.shape[:2], lines, offset)] = 0
     return out
+
+
+_FAN = np.arange(-9, 9.1, 1.5)  # deg off east-west: inclined geosynchronous orbits cross at a slant
+
+
+def _mad0(x):
+    """Robust sigma from the median of |x|, uncentred, as frozen."""
+    return 1.4826 * np.median(np.abs(x))
+
+
+def _find_once(r, ew_deg, length_px, z, fan, width):
+    """r: residual image (0 = ignore). Returns rows x0 y0 x1 y1 half_width snr in r's pixels. Works at half resolution."""
+    q = cv2.resize(r, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    h, w = q.shape
+    half = length_px / 2
+    q = cv2.GaussianBlur(q, (0, 0), width / 2.355 / 2) - cv2.GaussianBlur(q, (0, 0), 6)
+    D = int(np.hypot(w, h)) + 2
+    cand = []
+    for a in ew_deg + fan:
+        A = cv2.getRotationMatrix2D((w / 2, h / 2), -a, 1)
+        A[:, 2] += [D / 2 - w / 2, D / 2 - h / 2]
+        k = int(half) | 1
+        t = cv2.blur(cv2.warpAffine(q, A, (D, D)), (k, 1))
+        s = _mad0(t[t != 0])
+        t /= s
+        Ai = cv2.invertAffineTransform(A)
+        ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((5, 41), np.uint8))) & (t > z))
+        u = np.radians(a)
+        d = np.array([np.cos(u), -np.sin(u)]) * half  # image-frame direction of this angle (y down)
+        for y, x in zip(ys, xs):
+            c = Ai @ [x, y, 1]
+            cand.append((t[y, x], *c, *d))
+    out = []
+    for s, x, y, dx, dy in sorted(cand, reverse=True):  # strongest first; drop others lying along an accepted streak
+        n = np.hypot(dx, dy)
+        if any(
+            abs((x - X) * DY - (y - Y) * DX) / n < 25 and abs((x - X) * DX + (y - Y) * DY) / n < 1.1 * half
+            for X, Y, DX, DY, _ in out
+        ):
+            continue
+        out.append((x, y, dx, dy, s))
+    f = 0.5 + 12 / length_px  # half length + 12 px each end
+    return np.array(
+        [[2 * (x - f * dx), 2 * (y - f * dy), 2 * (x + f * dx), 2 * (y + f * dy), min(6 + s / 15, 14), s] for x, y, dx, dy, s in out]
+    ).reshape(-1, 6)
+
+
+def find(residual, ew_deg, length_px, z=6.0, fan=_FAN, width=4.5, rounds=6) -> np.ndarray:
+    """Matched-filter streak finder; rows x0 y0 x1 y1 half_width snr in residual's pixels.
+
+    Strongest streaks first, then mask them and look again: a bright streak's filter wings must not become detections.
+    """
+    r, out = residual.copy(), []
+    for _ in range(rounds):
+        S = _find_once(r, ew_deg, length_px, z, fan, width)
+        if not len(S):
+            break
+        for x0, y0, x1, y1, hw, _ in S:
+            cv2.line(r, (round(x0), round(y0)), (round(x1), round(y1)), 0, 2 * round(hw) + 1)
+        out.append(S)
+    return np.vstack(out) if out else np.zeros((0, 6))
