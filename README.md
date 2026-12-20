@@ -36,6 +36,8 @@ sub, header = siril.read_fits("r_pp_light_00001.fit")  # top-down, RGB
 ref, _ = siril.read_fits("stack.fit")
 bright = ref[..., 1] > 0.1  # stars and nebula: ignored by the finder
 
+# ew_deg: direction of east-west in the frame (streaks.ew_angle gives it from a WCS);
+# length_px: how far a satellite moves during the exposure
 lines = streaks.find(
     streaks.residual(sub[..., 1], ref[..., 1], bright), ew_deg=0, length_px=300
 )
