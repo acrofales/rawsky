@@ -35,6 +35,8 @@ def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
     data = np.asarray(data)
     if data.dtype.kind != "f":
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
+    if np.isnan(data).any():
+        raise ValueError("NaN in data: masks are exact zeros, a NaN turns a Siril stack to NaN")
     if not expect_zeros and (data == 0).mean() > 0.001:
         warnings.warn(
             "more than 0.1 % exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
@@ -119,9 +121,19 @@ def read_registration(seq_path, height: int) -> list[np.ndarray | None]:
     mats = next((v for v in layers.values() if any(h is not None for h in v)), None)
     if mats is None:
         raise ValueError(f"no registration in {seq_path}: run `register` first")
-    s_line = next(line for line in text if line.startswith("S "))
-    ref = int(s_line.rsplit("'", 1)[1].split()[4])  # after the closing quote: names can have spaces
-    if mats[ref] is None or not np.allclose(mats[ref], np.eye(3), atol=1e-6):
+    s_line = next((line for line in text if line.startswith("S ")), None)
+    if s_line is None:
+        raise ValueError(f"no S line in {seq_path}")
+    # numbers after the closing quote (names can have spaces): start, nb_images, nb_selected, fixed_len, ref
+    nums = s_line.rsplit("'", 1)[1].split()
+    nb, ref = int(nums[1]), int(nums[4])
+    if len(mats) != nb:
+        raise ValueError(f"{seq_path} has {nb} images but {len(mats)} registration entries")
+    if not 0 <= ref < nb:
+        raise ValueError(f"reference image {ref} is not set or out of range (0..{nb - 1})")
+    if mats[ref] is None:
+        raise ValueError(f"reference image {ref} (0-based) is not registered")
+    if not np.allclose(mats[ref], np.eye(3), atol=1e-6):
         raise ValueError(
             f"reference image {ref} (0-based) is not the identity: matrices are relative to "
             "another frame. Use `setref` before `register`, or `register -2pass`."

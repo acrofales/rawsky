@@ -43,7 +43,7 @@ def test_registration_convention(tmp_path):
     for i, s in enumerate(shifts, 1):
         img = np.zeros((200, 200), np.float32) if s is None else m.frame(*s)
         write_fits(tmp_path / f"f_{i:05d}.fit", img, expect_zeros=True)
-    run("convert f\nregister f_\n", tmp_path)
+    run("convert f\nsetref f_ 1\nregister f_\n", tmp_path)
     mats = read_registration(tmp_path / "f_.seq", 200)
     assert mats[4] is None
     for k in (1, 2, 3):

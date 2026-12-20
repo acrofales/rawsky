@@ -221,3 +221,37 @@ def test_read_registration_ambiguous_reference(tmp_path):
 def test_read_registration_none(tmp_path):
     with pytest.raises(ValueError, match="registration"):
         read_registration(_seq(tmp_path, "S 'f_' 1 1 1 5 0 6 0 0 0", ["I 1 1"]), 200)
+
+
+_R = [f"R1 4 4 0.9 0 0.003 20 H {_ID}", f"R1 4 4 0.9 0 0.003 20 H {_SH}"]
+
+
+@pytest.mark.parametrize("ref", [-1, 2])
+def test_read_registration_reference_out_of_range(tmp_path, ref):
+    with pytest.raises(ValueError, match="reference"):
+        read_registration(_seq(tmp_path, f"S 'f_' 1 2 2 5 {ref} 6 0 0 0", _R[::-1]), 200)
+
+
+def test_read_registration_truncated(tmp_path):
+    with pytest.raises(ValueError, match="3 images"):
+        read_registration(_seq(tmp_path, "S 'f_' 1 3 3 5 0 6 0 0 0", _R), 200)
+
+
+def test_read_registration_no_s_line(tmp_path):
+    p = tmp_path / "x.seq"
+    p.write_text("\n".join(_R) + "\n")
+    with pytest.raises(ValueError, match="S line"):
+        read_registration(p, 200)
+
+
+def test_read_registration_unregistered_reference(tmp_path):
+    rows = ["R1 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0", *_R]
+    with pytest.raises(ValueError, match="not registered"):
+        read_registration(_seq(tmp_path, "S 'f_' 1 3 3 5 0 6 0 0 0", rows), 200)
+
+
+def test_write_refuses_nan(tmp_path):
+    img = np.ones((4, 4), np.float32)
+    img[1, 1] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        write_fits(tmp_path / "n.fit", img)
