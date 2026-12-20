@@ -2,7 +2,26 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Satellite-streak sidecars, masks and the matched-filter finder."""
+"""Find faint geostationary-satellite streaks in tracked subs, save them as sidecars, and mask them for Siril.
+
+Which streaks: satellites in geostationary or geosynchronous orbit stand still above the Earth, so in a sub that
+tracks the stars they drift east-west at the sidereal rate. Every such streak in a sub has nearly the same
+direction and the same length (`geo_length_px`). Near the celestial equator (M42, the Clarke belt at dec ~ -6
+from mid-northern latitudes) a 20 s sub holds a dozen of them, most too faint to see in the sub and too faint for
+the stacker's sigma clip, yet they add up to visible lines in a deep stack.
+
+How: `residual` subtracts the stack from the registered sub and scales it to local noise, so the sky cancels and
+only what changes between subs is left. `find` is a matched filter on that residual: it averages along lines of
+the known length, at angles within `tilt_deg` of east-west, and keeps the peaks above `z` sigma. Knowing direction
+and length is what makes it sensitive: on 24 M42 subs it found streaks at 0.7x the pixel noise 88 % of the time.
+
+What it is not for: trails that cross the frame at any angle (low-orbit satellites, aircraft). Bright ones are
+removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Radon Transform, STScI). The two
+are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
+needs a trail of about half the frame width before it sees one (recipes validation, 20 Dec 2026).
+
+Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's own pixels (top-down).
+"""
 
 import os
 
@@ -51,18 +70,27 @@ def apply_zero(img, lines, offset=(0, 0)) -> np.ndarray:
     return out
 
 
-_FAN = np.arange(-9, 9.1, 1.5)  # deg off east-west: inclined geosynchronous orbits cross at a slant
+SIDEREAL_ARCSEC_PER_S = 15.041  # how fast the sky turns: a geostationary satellite trails at this rate x cos(dec)
 
 
-def _find_once(r, ew_deg, length_px, z, fan, width):
-    """r: residual image (0 = ignore). Returns rows x0 y0 x1 y1 half_width snr in r's pixels. Works at half resolution."""
+def geo_length_px(exposure_s, pixel_scale_arcsec, dec_deg) -> float:
+    """Length in pixels of a geostationary satellite's streak in a tracked sub: sidereal rate x cos(dec) x time / scale.
+
+    dec_deg is the declination of the field (geostationary satellites seen from mid-northern latitudes sit near
+    dec -6, so fields there are where they show). M42 at 1.896 "/px: 7.9 px/s, as measured on its streaks.
+    """
+    return SIDEREAL_ARCSEC_PER_S * np.cos(np.radians(dec_deg)) * exposure_s / pixel_scale_arcsec
+
+
+def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px, half_width_px):
+    """One pass of `find` (same arguments; angles in degrees off east-west). Works at half resolution, for speed."""
     q = cv2.resize(r, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     h, w = q.shape
     half = length_px / 2
-    q = cv2.GaussianBlur(q, (0, 0), width / 2.355 / 2) - cv2.GaussianBlur(q, (0, 0), 6)
+    q = cv2.GaussianBlur(q, (0, 0), width_px / 2.355 / 2) - cv2.GaussianBlur(q, (0, 0), background_px / 2)  # band-pass; /2: half resolution
     D = int(np.hypot(w, h)) + 2
     cand = []
-    for a in ew_deg + fan:
+    for a in ew_deg + angles:
         A = cv2.getRotationMatrix2D((w / 2, h / 2), -a, 1)
         A[:, 2] += [D / 2 - w / 2, D / 2 - h / 2]
         k = int(half) | 1
@@ -70,14 +98,16 @@ def _find_once(r, ew_deg, length_px, z, fan, width):
         s = mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
-        ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((5, 41), np.uint8))) & (t > z))
+        ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((5, 41), np.uint8))) & (t > z))  # local peaks: 10 px across, 82 px along
         u = np.radians(a)
         d = np.array([np.cos(u), -np.sin(u)]) * half  # image-frame direction of this angle (y down)
         for y, x in zip(ys, xs):
             c = Ai @ [x, y, 1]
             cand.append((t[y, x], *c, *d))
     out = []
-    for s, x, y, dx, dy in sorted(cand, reverse=True):  # strongest first; drop others lying along an accepted streak
+    # strongest first; drop weaker peaks lying on an accepted streak (within 50 px of its line and its length + 10 %):
+    # one streak peaks at several neighbouring angles and positions
+    for s, x, y, dx, dy in sorted(cand, reverse=True):
         n = np.hypot(dx, dy)
         if any(
             abs((x - X) * DY - (y - Y) * DX) / n < 25 and abs((x - X) * DX + (y - Y) * DY) / n < 1.1 * half
@@ -85,20 +115,63 @@ def _find_once(r, ew_deg, length_px, z, fan, width):
         ):
             continue
         out.append((x, y, dx, dy, s))
-    f = 0.5 + 12 / length_px  # half length + 12 px each end
+    f = 0.5 + pad_px / length_px  # half length + pad_px each end
+    lo, hi = half_width_px
     return np.array(
-        [[2 * (x - f * dx), 2 * (y - f * dy), 2 * (x + f * dx), 2 * (y + f * dy), min(6 + s / 15, 14), s] for x, y, dx, dy, s in out]
+        [[2 * (x - f * dx), 2 * (y - f * dy), 2 * (x + f * dx), 2 * (y + f * dy), min(lo + s / 15, hi), s] for x, y, dx, dy, s in out]
     ).reshape(-1, 6)
 
 
-def find(residual, ew_deg, length_px, z=6.0, fan=_FAN, width=4.5, rounds=6) -> np.ndarray:
-    """Matched-filter streak finder; rows x0 y0 x1 y1 half_width snr in residual's pixels.
+def find(
+    residual,
+    ew_deg,
+    length_px,
+    z=6.0,
+    *,
+    tilt_deg=9.0,
+    tilt_step_deg=1.5,
+    width_px=4.5,
+    background_px=12.0,
+    rounds=6,
+    pad_px=12.0,
+    half_width_px=(6.0, 14.0),
+) -> np.ndarray:
+    """Find streaks of a known length near east-west; rows x0 y0 x1 y1 half_width snr, in residual's pixels.
 
-    Strongest streaks first, then mask them and look again: a bright streak's filter wings must not become detections.
+    The rows go straight into `write_sidecar`, `mask` and `apply_zero`. Strongest streaks first; each round masks
+    what it found and looks again, so a bright streak's filter wings do not become detections.
+
+    residual: `residual` of a registered sub (noise units; 0 = no data).
+    ew_deg: direction of east-west in residual's pixels, degrees counter-clockwise from +x (`ew_angle`).
+    length_px: streak length, `geo_length_px` (the filter length; a wrong value costs sensitivity).
+    z: detection threshold in sigma of the filtered image. On the M42 subs, searching where no geostationary streak
+        runs gave false streaks per sub of 2.7 at z 6, 1.1 at 6.5 and 0.3 at 7 (6.1 and 0.7 at tilt_deg 18). A false
+        streak only blanks ~0.004 % of a sub; a missed one leaves a line in the stack, so 6 errs on the masking side.
+    tilt_deg, tilt_step_deg: angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
+        satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;
+        9 covers most. The filter still catches a streak a few degrees past the range (on the self-test image:
+        12 deg off found whole at tilt_deg 9, 14 deg in pieces, 17 deg missed). The step must stay well inside that
+        reach; 1.5 is safe for streaks over ~100 px. Widening the range adds false detections (see z).
+    width_px: full width at half maximum of a streak (about the stars' FWHM).
+    background_px: scale subtracted before filtering (Gaussian sigma, px): removes nebula and gradients left in
+        the residual. Keep it a few times width_px.
+    rounds: maximum find-and-mask passes.
+    pad_px: added to each end of a streak's mask line (endpoints of a faint streak are uncertain).
+    half_width_px: (min, max) mask half width; it grows from min by snr / 15, because bright streaks have wider wings.
+    The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
     """
+    lo, hi = half_width_px
+    if not (tilt_deg >= 0 and tilt_step_deg > 0 and width_px > 0 and background_px > width_px and rounds >= 1 and length_px > 0 and 0 < lo <= hi):
+        raise ValueError(
+            "need tilt_deg >= 0, tilt_step_deg > 0, width_px > 0, background_px > width_px, rounds >= 1, length_px > 0, "
+            f"0 < half_width_px[0] <= half_width_px[1]; got tilt_deg={tilt_deg}, tilt_step_deg={tilt_step_deg}, width_px={width_px}, "
+            f"background_px={background_px}, rounds={rounds}, length_px={length_px}, half_width_px={half_width_px}"
+        )
+    n = int(np.floor(tilt_deg / tilt_step_deg + 1e-9))
+    angles = np.arange(-n, n + 1) * tilt_step_deg
     r, out = residual.copy(), []
     for _ in range(rounds):
-        S = _find_once(r, ew_deg, length_px, z, fan, width)
+        S = _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px, half_width_px)
         if not len(S):
             break
         for x0, y0, x1, y1, hw, _ in S:
@@ -108,7 +181,12 @@ def find(residual, ew_deg, length_px, z=6.0, fan=_FAN, width=4.5, rounds=6) -> n
 
 
 def residual(sub_g, ref_g, bright) -> np.ndarray:
-    """(sub - reference) in units of local noise, clipped to +-4; 0 where either image is 0 (dilated) or `bright`."""
+    """(sub - reference) in units of local noise, clipped to +-4; 0 where either image is 0 (dilated) or `bright`.
+
+    sub_g, ref_g: one channel (green) of the registered sub and of the stack, same frame. bright: True on stars and
+    bright nebula, which never cancel exactly. Local noise is measured in 16 x 16 px blocks and smoothed, because
+    a nebula's photon noise is higher than the sky's. Clipping keeps a residual star from passing as a streak.
+    """
     d = sub_g - ref_g
     bad = (ref_g == 0) | (sub_g == 0)
     d -= np.median(d[~bad][::7])

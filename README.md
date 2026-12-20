@@ -4,7 +4,10 @@ Measured corrections for deep-sky stacks from a camera on a small tracker.
 [Siril](https://siril.org) calibrates, registers and stacks; rawsky measures
 what is in the frames and prepares what Siril consumes. Nothing is painted in.
 
-- `rawsky.streaks`: find satellite streaks in a sub, save them, mask them.
+- `rawsky.streaks`: find the faint streaks of geostationary satellites in a
+  tracked sub, save them, mask them. They all run east-west with one length, and
+  that is what lets it find streaks below the sub's noise. For trails crossing
+  the frame at any angle, use `acstools.findsat_mrt`; the two are complementary.
 - `rawsky.pattern`: measure the sensor pattern that drifts through a stack
   (walking noise) and put it into the master dark.
 - `rawsky.hdr`: merge stacks of different exposures, for bright cores.
@@ -32,17 +35,22 @@ python -m venv .venv
 pixels of that frame.
 
 ```python
+from astropy.wcs import WCS
+
 from rawsky import siril, streaks
 
 sub, header = siril.read_fits("r_pp_light_00001.fit")  # top-down, RGB
-ref, _ = siril.read_fits("stack.fit")
+ref, ref_header = siril.read_fits("stack.fit")
+wcs = WCS(ref_header, naxis=2)  # plate-solved stack
 bright = ref[..., 1] > 0.1  # stars and nebula: ignored by the finder
 
-# ew_deg: direction of east-west in the frame (streaks.ew_angle gives it from a WCS);
-# length_px: how far a satellite moves during the exposure
+# ew_deg: direction of east-west in the frame, from the stack's WCS;
+# length_px: how far a geostationary satellite moves during one sub
 lines = streaks.find(
-    streaks.residual(sub[..., 1], ref[..., 1], bright), ew_deg=0, length_px=300
-)
+    streaks.residual(sub[..., 1], ref[..., 1], bright),
+    ew_deg=streaks.ew_angle(wcs, ref.shape[:2]),
+    length_px=streaks.geo_length_px(exposure_s=20, pixel_scale_arcsec=1.9, dec_deg=-5.4),
+)  # tilt_deg, z, width_px, ... : see help(streaks.find)
 masked = streaks.apply_zero(sub, lines)  # exact zeros are "no data" for Siril
 siril.write_fits("m_00001.fit", masked, header, expect_zeros=True)
 ```
