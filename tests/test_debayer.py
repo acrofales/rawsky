@@ -5,9 +5,10 @@
 import numpy as np
 import pytest
 
+from rawsky import debayer
 from rawsky.debayer import bilinear
 
-PATTERNS = ("RGGB", "BGGR", "GRBG", "GBRG")
+PATTERNS = list(debayer.BayerPattern)
 
 
 def _mosaic(rgb, pattern):
@@ -56,3 +57,18 @@ def test_wrong_input_is_refused():
         bilinear(np.ones((4, 4, 3), np.float32), "RGGB")
     with pytest.raises(TypeError, match="float"):  # calibrate first: integers clip the sky
         bilinear(np.ones((4, 4), np.uint16), "RGGB")
+
+
+def test_bayer_pattern_is_a_str_enum():
+    assert [str(p) for p in debayer.BayerPattern] == ["RGGB", "BGGR", "GRBG", "GBRG"]
+    assert debayer.BayerPattern("RGGB") is debayer.BayerPattern.RGGB == "RGGB"
+
+
+def test_pattern_as_a_plain_string_gives_the_same_result():
+    cfa = np.random.default_rng(0).random((8, 10), np.float32)
+    np.testing.assert_array_equal(debayer.bilinear(cfa, "GBRG"), debayer.bilinear(cfa, debayer.BayerPattern.GBRG))
+
+
+def test_unknown_pattern_lists_the_valid_ones():
+    with pytest.raises(ValueError, match="RGGB, BGGR, GRBG, GBRG"):
+        debayer.bilinear(np.zeros((4, 4), np.float32), "RGBG")
