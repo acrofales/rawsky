@@ -71,3 +71,33 @@ def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
             q[~k] = 0
             noise.append(e)
     return r, float(np.mean(noise))
+
+
+def accumulate(residuals) -> tuple[np.ndarray, np.ndarray]:
+    """Sums N and counts D, float32 (2, h, w), over the even [0] and odd [1] subs.
+
+    residuals: iterable of (index, residual), residual 0 = not used; a generator keeps one sub in memory."""
+    N = D = None
+    for i, r in residuals:
+        if N is None:
+            N, D = np.zeros((2, *r.shape), np.float32), np.zeros((2, *r.shape), np.float32)
+        N[i % 2] += r
+        D[i % 2] += r != 0
+    if N is None:
+        raise ValueError("no residuals")
+    return N, D
+
+
+def measure(N, D, hp=12.0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Mean residual of the even (A) and odd (B) subs, high-passed, and their counts na, nb.
+
+    hp: sigma of the high-pass in same-colour pixels (12 = 24 sensor px). 0 where 15 subs or fewer contribute."""
+    P = []
+    for n, d in zip(N, D):
+        p = np.where(d > 0, n / np.maximum(d, 1), 0).astype(np.float32)
+        for y in range(2):
+            for x in range(2):
+                a, w = p[y::2, x::2], (d[y::2, x::2] > 15).astype(np.float32)
+                p[y::2, x::2] = np.where(w > 0, a - _blur(a * w, hp) / np.maximum(_blur(w, hp), 0.05), 0)
+        P.append(p)
+    return P[0], P[1], np.array(D[0], np.float32), np.array(D[1], np.float32)

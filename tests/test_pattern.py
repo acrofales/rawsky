@@ -161,3 +161,91 @@ def test_sub_residual_rejects_a_second_green_index():
     cfa, _, back, ok, _ = toy_sub()
     with pytest.raises(IndexError):
         pattern.sub_residual(cfa, np.array([[0, 1], [3, 2]]), back, ok)
+
+
+def toy_measure():
+    """40 residuals of 64x64: fixed pattern + linear ramp + noise; zeros at [8:16, 8:24] in the first 10 subs,
+    at [40:48, 40:48] in the first 34."""
+    r = np.random.default_rng(0)
+    y, x = np.mgrid[:64, :64].astype(np.float32)
+    pat = r.normal(0, 1, (64, 64)).astype(np.float32)
+    subs = []
+    for i in range(40):
+        s = pat + 0.05 * x - 0.03 * y + r.normal(0, 2, (64, 64)).astype(np.float32)
+        if i < 10:
+            s[8:16, 8:24] = 0
+        if i < 34:
+            s[40:48, 40:48] = 0
+        subs.append(s.astype(np.float32))
+    return subs
+
+
+PTS = [(0, 0), (0, 1), (10, 10), (30, 30), (44, 44), (47, 48), (63, 63)]
+
+
+def _check_px(a, values, **tol):
+    np.testing.assert_allclose([a[p] for p in PTS], values, **tol)
+
+
+def test_accumulate_toy():
+    subs = toy_measure()
+    before = [s.copy() for s in subs]
+    N, D = pattern.accumulate(enumerate(subs))
+    assert N.shape == D.shape == (2, 64, 64) and N.dtype == D.dtype == np.float32
+    _check_px(N[0], [7.409381866455078, -1.433883547782898, -8.5298490524292, 20.334259033203125, 9.874595642089844,
+                     12.233993530273438, 8.481492042541504], rtol=1e-6)
+    _check_px(N[1], [19.149564743041992, 3.0897672176361084, -3.649448871612549, 29.070158004760742, -0.7450746297836304,
+                     29.192039489746094, 20.894874572753906], rtol=1e-6)
+    assert N[0].sum(dtype=np.float64) == pytest.approx(49807.92007318139, rel=1e-6)
+    assert N[1].sum(dtype=np.float64) == pytest.approx(48148.2613209486, rel=1e-6)
+    for d in D:
+        _check_px(d, [20, 20, 15, 20, 3, 20, 20], rtol=0)
+        assert d.sum() == 80192
+    for a, b in zip(subs, before):
+        np.testing.assert_array_equal(a, b)
+
+
+def test_accumulate_one_parity_and_none():
+    N, D = pattern.accumulate([(4, np.ones((4, 4), np.float32))])
+    assert (N[0] == 1).all() and (D[0] == 1).all() and not N[1].any() and not D[1].any()
+    with pytest.raises(ValueError, match="no residuals"):
+        pattern.accumulate([])
+
+
+def test_measure_toy():
+    N, D = pattern.accumulate(enumerate(toy_measure()))
+    before = N.copy(), D.copy()
+    A, B, na, nb = pattern.measure(N, D)
+    np.testing.assert_array_equal(N, before[0])
+    np.testing.assert_array_equal(D, before[1])
+    assert {a.dtype for a in (A, B, na, nb)} == {np.dtype("float32")}
+    _check_px(A, [0.026473194360733032, -0.5036660432815552, 0, 0.39181679487228394, 0, -0.16985905170440674,
+                  -0.4068756699562073], rtol=1e-6, atol=1e-6)
+    _check_px(B, [0.6306408643722534, -0.2873431146144867, 0, 0.8447026014328003, 0, 0.7362395524978638,
+                  0.24324381351470947], rtol=1e-6, atol=1e-6)
+    assert A.sum(dtype=np.float64) == pytest.approx(-8.16803439706564, abs=1e-3)
+    assert B.sum(dtype=np.float64) == pytest.approx(-7.240590885281563, abs=1e-3)
+    np.testing.assert_array_equal(na, D[0])
+    np.testing.assert_array_equal(nb, D[1])
+    for p, d in ((A, D[0]), (B, D[1])):
+        used = d > 15
+        assert p[used].any() and not p[~used].any()  # 15 contributors or fewer: no correction
+
+
+def test_measure_removes_a_ramp():
+    """Away from the edges (3 sigma = 72 sensor px) a linear ramp is gone and a pixel-scale pattern stays."""
+    y, x = np.mgrid[:256, :256].astype(np.float32)
+    ramp = 5 + 0.05 * x - 0.03 * y
+    pat = np.random.default_rng(0).normal(0, 1, ramp.shape).astype(np.float32)
+    D = np.full((2, 256, 256), 20, np.float32)
+    A, B, _, _ = pattern.measure(np.stack([ramp, ramp + pat]) * 20, D)
+    inner = np.s_[100:156, 100:156]
+    assert np.abs(A[inner]).max() < 1e-3
+    assert np.corrcoef(B[inner].ravel(), pat[inner].ravel())[0, 1] > 0.99
+
+
+@pytest.mark.filterwarnings("error")
+def test_measure_without_data():
+    Z = np.zeros((2, 64, 64), np.float32)
+    for a in pattern.measure(Z, Z):
+        assert not a.any()  # 0 everywhere, so no NaN either
