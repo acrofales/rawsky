@@ -327,3 +327,20 @@ def test_run_does_not_retry_real_errors(tmp_path, monkeypatch):
     with pytest.raises(SirilError):
         run("x\n", tmp_path, siril="siril")
     assert len(calls) == 1
+
+
+def test_read_registration_rebase(tmp_path):
+    """After `register -2pass`, `setref` renames the reference but the matrices stay relative to Siril's own choice."""
+    turned = "-1 0 101 0 -1 51 0 0 1"
+    p = _seq(
+        tmp_path,
+        "S 'f_' 1 4 4 5 1 6 0 0 0",
+        [f"R1 4 4 0.9 0 0.003 20 H {h}" for h in (_ID, turned, _SH)] + ["R1 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0"],
+    )
+    with pytest.raises(ValueError, match="rebase"):
+        read_registration(p, 200)
+    a, b, c, d = read_registration(p, 200, rebase=True)
+    np.testing.assert_allclose(b, np.eye(3), atol=1e-12)
+    np.testing.assert_allclose(a @ [10, 20, 1], [91, 31, 1])  # old reference -> new one: the same half turn
+    np.testing.assert_allclose(c @ [10, 20, 1], [98, 34, 1])
+    assert d is None

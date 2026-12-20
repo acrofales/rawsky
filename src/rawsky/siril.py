@@ -113,7 +113,7 @@ def run(
     return log
 
 
-def read_registration(seq_path, height: int, top_down_files=False) -> list[np.ndarray | None]:
+def read_registration(seq_path, height: int, top_down_files=False, rebase=False) -> list[np.ndarray | None]:
     """Per-image 3x3 image->reference matrices (float64) from a .seq, for arrays from `read_fits`.
 
     Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, `write_fits`) the stored
@@ -123,7 +123,9 @@ def read_registration(seq_path, height: int, top_down_files=False) -> list[np.nd
     Colour sequences keep registration on layer 1 (`R1`), mono on `R0`: the first layer with
     any registration is used. Raises ValueError if there is none, or if the S-line reference
     image is not the identity (plain `register` auto-picks a reference but stores H relative
-    to frame 1): use `setref` (1-based) before `register`, or `register -2pass`.
+    to frame 1): use `setref` (1-based) before `register`, or `register -2pass`. With `setref`
+    after `register -2pass`, the matrices stay relative to Siril's own choice of reference:
+    `rebase=True` converts them to the new one, which is where `seqapplyreg` puts the frames.
     """
     text = Path(seq_path).read_text(encoding="utf-8", errors="replace").splitlines()
     layers: dict[str, list] = {}
@@ -147,10 +149,14 @@ def read_registration(seq_path, height: int, top_down_files=False) -> list[np.nd
         raise ValueError(f"reference image {ref} is not set or out of range (0..{nb - 1})")
     if mats[ref] is None:
         raise ValueError(f"reference image {ref} (0-based) is not registered")
+    if rebase:
+        to_ref = np.linalg.inv(mats[ref])
+        mats = [None if h is None else (g := to_ref @ h) / g[2, 2] for h in mats]
     if not np.allclose(mats[ref], np.eye(3), atol=1e-6):
         raise ValueError(
             f"reference image {ref} (0-based) is not the identity: matrices are relative to "
-            "another frame. Use `setref` before `register`, or `register -2pass`."
+            "another frame. Use `setref` before `register`, or `register -2pass`; "
+            "`rebase=True` if you ran `setref` after `register -2pass`."
         )
     if top_down_files:
         flip = np.array([[1, 0, 0], [0, -1, height - 1], [0, 0, 1]], np.float64)
