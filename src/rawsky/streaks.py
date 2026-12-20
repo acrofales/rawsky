@@ -10,6 +10,8 @@ import cv2
 import numpy as np
 from astropy.stats import mad_std
 
+from ._stats import mad0
+
 
 def read_sidecar(path) -> np.ndarray:
     """Rows x0 y0 x1 y1 half_width (sensor px, top-down); (0, 5) if missing or empty."""
@@ -52,11 +54,6 @@ def apply_zero(img, lines, offset=(0, 0)) -> np.ndarray:
 _FAN = np.arange(-9, 9.1, 1.5)  # deg off east-west: inclined geosynchronous orbits cross at a slant
 
 
-def _mad0(x, axis=None):
-    """Robust sigma from the median of |x|, uncentred, as frozen."""
-    return 1.4826 * np.median(np.abs(x), axis)
-
-
 def _find_once(r, ew_deg, length_px, z, fan, width):
     """r: residual image (0 = ignore). Returns rows x0 y0 x1 y1 half_width snr in r's pixels. Works at half resolution."""
     q = cv2.resize(r, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
@@ -70,7 +67,7 @@ def _find_once(r, ew_deg, length_px, z, fan, width):
         A[:, 2] += [D / 2 - w / 2, D / 2 - h / 2]
         k = int(half) | 1
         t = cv2.blur(cv2.warpAffine(q, A, (D, D)), (k, 1))
-        s = _mad0(t[t != 0])
+        s = mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
         ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((5, 41), np.uint8))) & (t > z))
@@ -119,7 +116,7 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     B = 16  # local noise: photon noise of the nebula is above the sky's
     h, w = d.shape[0] // B, d.shape[1] // B
     blocks = d[: h * B, : w * B].reshape(h, B, w, B).swapaxes(1, 2).reshape(h, w, -1)
-    n = _mad0(blocks, -1).astype(np.float32)
+    n = mad0(blocks, -1).astype(np.float32)
     d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, 5), d.shape[::-1]), 1), -4, 4)
     d[bright | cv2.dilate(bad.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)] = 0
     return d.astype(np.float32)

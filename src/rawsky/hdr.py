@@ -7,6 +7,8 @@
 import cv2
 import numpy as np
 
+from ._stats import mad0
+
 
 def valid_ramp(img, sat, lo=0.55, hi=0.75):
     """1 where every channel is safely below saturation, 0 where any is near it; eroded and softened.
@@ -30,11 +32,6 @@ def cascade(layers):
     return out
 
 
-def _mad0(x):
-    """Robust sigma, uncentred, as frozen."""
-    return 1.4826 * np.median(np.abs(x))
-
-
 def fit_scale(x, ref, wx, wr):
     """ref ≈ a*x + b on green, using pixels unclipped in both with real signal (nebula), robust to stars."""
     g, r = x[..., 1], ref[..., 1]
@@ -45,7 +42,7 @@ def fit_scale(x, ref, wx, wr):
     for _ in range(5):  # iterative 3-sigma clip (stars, seeing differences)
         a, b = np.polyfit(gs, rs, 1)
         res = rs - (a * gs + b)
-        k = np.abs(res) < 3 * _mad0(res)
+        k = np.abs(res) < 3 * mad0(res)
         gs, rs = gs[k], rs[k]
     return a, b, len(gs)
 
