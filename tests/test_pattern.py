@@ -117,3 +117,47 @@ def test_ok_mask_lines_offset_and_mask_dtype():
     # an integer mask would lose the interpolated edge (0.01 rounds to 0)
     for dtype in (np.uint8, bool):
         np.testing.assert_array_equal(pattern.ok_mask(bad.astype(dtype), h, (110, 150)), plain)
+
+
+def toy_sub():
+    """64x64 RGGB sub = sky stack + fixed pattern + noise + 2 outliers; returns cfa, bayer, stack_back, ok, pattern."""
+    r = np.random.default_rng(0)
+    ch = np.array([[0, 1], [1, 2]])
+    y, x = np.mgrid[:64, :64].astype(np.float32)
+    back = np.stack([20 + 0.1 * x, 30 + 0.2 * y, 10 + 0.1 * (x + y)], -1).astype(np.float32)
+    pat = r.normal(0, 2, (64, 64)).astype(np.float32)
+    cfa = pat + r.normal(0, 0.2, (64, 64)).astype(np.float32) + 5
+    for i in range(2):
+        for j in range(2):
+            cfa[i::2, j::2] += back[i::2, j::2, ch[i, j]]
+    ok = np.ones((64, 64), bool)
+    ok[10:20, 30:45] = False
+    cfa[50, 50] += 400
+    cfa[12, 40] += 1000
+    return cfa.astype(np.float32), ch, back, ok, pat
+
+
+def test_sub_residual_toy():
+    cfa, ch, back, ok, pat = toy_sub()
+    before = [a.copy() for a in (cfa, ch, back, ok)]
+    r, noise = pattern.sub_residual(cfa, ch, back, ok)
+    for a, b in zip((cfa, ch, back, ok), before):
+        np.testing.assert_array_equal(a, b)  # the frozen loop changed `ok`
+    assert r.dtype == np.float32
+    assert noise == pytest.approx(1.8739488124847412, rel=2e-6)
+    assert (r == 0).sum() == 154
+    assert (r[~ok] == 0).all() and r[50, 50] == 0  # masked, and the 4 sigma outlier
+    assert r.sum(dtype=np.float64) == pytest.approx(406.1888551712036, rel=2e-6)
+    px = {(0, 0): -0.4192485809326172, (0, 1): 0.00222015380859375, (1, 0): 0.8094978332519531, (1, 1): 0.13361167907714844,
+          (12, 40): 0.0, (50, 50): 0.0, (30, 30): 1.2358589172363281, (63, 63): -1.420933723449707}
+    for k, v in px.items():
+        assert r[k] == pytest.approx(v, rel=2e-6, abs=1e-6), k
+    used = r != 0
+    assert np.corrcoef(r[used], pat[used])[0, 1] > 0.98
+
+
+def test_sub_residual_rejects_a_second_green_index():
+    """Raw decoders may number the second green 3: that must fail, not leave the site uncorrected."""
+    cfa, _, back, ok, _ = toy_sub()
+    with pytest.raises(IndexError):
+        pattern.sub_residual(cfa, np.array([[0, 1], [3, 2]]), back, ok)

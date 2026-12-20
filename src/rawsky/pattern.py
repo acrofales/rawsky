@@ -10,6 +10,7 @@ bright nebula are never used: no data -> no correction there."""
 
 import cv2
 import numpy as np
+from astropy.stats import mad_std
 
 from . import streaks
 
@@ -52,3 +53,21 @@ def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
     if lines is not None:
         ok &= ~streaks.mask(shape, lines, offset)
     return ok
+
+
+def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
+    """One calibrated sub minus the stack: (residual float32, noise). 0 = not used (not `ok`, or a 4 sigma outlier).
+
+    cfa: (h, w); bayer: 2x2 channel of each site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
+    from `stack_to_sensor`. Each Bayer site is centred on its own median; noise is the mean of the four sigmas."""
+    r, ok, noise = np.array(cfa, np.float32), np.array(ok, bool), []
+    for y in range(2):
+        for x in range(2):
+            q, k = r[y::2, x::2], ok[y::2, x::2]  # views: changed in place
+            q -= stack_back[y::2, x::2, bayer[y][x]]
+            q -= np.median(q[k][::5])
+            e = mad_std(q[k][::5])  # centred first, as frozen
+            k &= np.abs(q) < 4 * e
+            q[~k] = 0
+            noise.append(e)
+    return r, float(np.mean(noise))
