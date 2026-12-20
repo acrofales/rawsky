@@ -20,6 +20,7 @@ from rawsky.siril import (
     run,
     stack_command,
     write_fits,
+    wrong_matches,
 )
 
 
@@ -363,3 +364,30 @@ def test_run_retry_starts_from_a_clean_folder(tmp_path, monkeypatch):
         run("convert b\n", tmp_path, siril="siril")
     assert seen == [["light.raw", "old"]] * 2
     assert (tmp_path / "b_00001.fit").exists() and (tmp_path / "light.raw").exists()
+
+
+def _similarity(scale, deg, shift=(0.0, 0.0), centre=(2604, 1952)):
+    c, s = scale * np.cos(np.radians(deg)), scale * np.sin(np.radians(deg))
+    a = np.array([[c, -s], [s, c]])
+    return np.vstack([np.c_[a, np.array(centre) - a @ centre + shift], [0, 0, 1]])
+
+
+def test_wrong_matches_finds_fits_no_camera_can_make():
+    """A fit that shrinks every star onto one point 'matches' them all: a star count cannot see it."""
+    good = [np.eye(3), _similarity(1.001, 180, (40, -60)), _similarity(1.0, 25, (2000, 300)), None]
+    collapsed = _similarity(1e-4, 12)
+    mirrored = np.array([[-1, 0, 5207], [0, 1, 0], [0, 0, 1.0]])
+    squashed = np.diag([1.0, 0.7, 1.0])
+    tilted = np.array([[1, 0, 0], [0, 1, 0], [2e-4, 0, 1.0]])  # right in one corner only
+    mats = good + [collapsed, mirrored, squashed, tilted, _similarity(1.1, 0), np.full((3, 3), np.nan)]
+    assert wrong_matches(mats, (3904, 5208)) == [4, 5, 6, 7, 8, 9]
+    assert wrong_matches([_similarity(1.1, 0)], (3904, 5208), tol=0.2) == []
+
+
+def test_wrong_matches_accepts_a_wide_field_that_drifted():
+    """75 mm lens, untracked: 2000 px of drift tilts the sky plane by 0.1 rad, a real change of scale."""
+    f, a = 20000.0, 0.1
+    k = np.array([[f, 0, 2304], [0, f, 1732], [0, 0, 1.0]])
+    turn = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    h = k @ turn @ np.linalg.inv(k)
+    assert wrong_matches([h / h[2, 2]], (3464, 4608)) == []

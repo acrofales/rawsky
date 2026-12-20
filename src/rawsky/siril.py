@@ -169,6 +169,30 @@ def read_registration(seq_path, height: int, top_down_files=False, rebase=False)
     return mats
 
 
+def wrong_matches(mats, shape, tol: float = 0.05) -> list[int]:
+    """Indices of matrices that cannot be a shifted and turned view of the reference by the same optics.
+
+    mats: from `read_registration` (None = not registered, skipped). shape: (rows, columns) of a frame.
+    In the centre and the corners the scale must be within `tol` of 1 in every direction, and the image
+    must not be mirrored. A count of matched stars does not show this: a fit that shrinks the frame to
+    one point matches every star. Raise `tol` for subs from different focal lengths."""
+    h, w = shape
+    bad = []
+    for i, m in enumerate(mats):
+        if m is None:
+            continue
+        for x, y in ((w / 2, h / 2), (0, 0), (w, 0), (0, h), (w, h)):
+            u, v, d = m @ (x, y, 1)
+            if not np.isfinite(m).all() or d <= 0:
+                bad.append(i)
+                break
+            jac = (m[:2, :2] - np.outer((u / d, v / d), m[2, :2])) / d  # local scale and turn at (x, y)
+            if np.linalg.det(jac) <= 0 or np.abs(np.linalg.svd(jac, compute_uv=False) - 1).max() > tol:
+                bad.append(i)
+                break
+    return bad
+
+
 def disk_guard(path, min_free_gb: float = 6.0) -> None:
     """Raise OSError if the drive holding path has less than min_free_gb free."""
     free = shutil.disk_usage(path)[2]
