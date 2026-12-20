@@ -133,3 +133,9 @@ def test_merge_explicit_cover_and_np_float64():
     np.testing.assert_array_equal(a[0], b[0])
     np.testing.assert_array_equal(a[1], b[1])
     assert a[2] == b[2]
+
+
+def test_merge_refuses_equal_exposures():
+    img = np.full((8, 8, 3), 100.0, np.float32)
+    with pytest.raises(ValueError, match="same exposure"):
+        hdr.merge([(img, 30, 5), (img, 30, 8)], 4000.0)
