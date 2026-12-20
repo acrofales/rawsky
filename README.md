@@ -12,7 +12,8 @@ what is in the frames and prepares what Siril consumes. Nothing is painted in.
   (walking noise) and put it into the master dark.
 - `rawsky.hdr`: merge stacks of different exposures, for bright cores and bright stars; checked on nebula, galaxy and star fields.
 - `rawsky.debayer`: bilinear debayering that keeps star colours in data without
-  white balance; Siril's own makes stars too red there.
+  white balance; Siril's methods shift star colours (3-13 % too red), and
+  white-balancing before them still pulls coloured stars 4-19 % towards white.
 - `rawsky.siril`: write and read FITS the way Siril expects, read its
   registration, run scripts and fail loudly when a flag is ignored.
 
