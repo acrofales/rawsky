@@ -147,3 +147,28 @@ def test_residual_bad_zero_and_clip():
     assert (d == 4).sum() == 4 and (d == -4).sum() == 6  # clipped at +-4
     assert np.abs(d).max() == 4
     assert d[36, 60] == 0 and d[2, 105] == 0 and d[25, 30] == 0
+
+
+def toy_wcs(rot):
+    """TAN, north up and east left in FITS (bottom-up) pixels, PC turned by rot degrees."""
+    from astropy.wcs import WCS
+
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.crval = (83.8, -5.4)
+    w.wcs.crpix = [400.5, 300.5]
+    w.wcs.cdelt = [-10 / 3600, 10 / 3600]
+    c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot))
+    w.wcs.pc = [[c, -s], [s, c]]
+    w.pixel_shape = (800, 600)
+    w.wcs.set()
+    return w
+
+
+# Frozen ew_angle formula (M = identity) on toy_wcs(rot), shape (600, 800).
+EW = {0.0: -0.00013125963965075264, 30.0: -30.000048039811592, -45.0: 44.999814322797135}
+
+
+def test_ew_angle():
+    for rot, want in EW.items():
+        assert abs(streaks.ew_angle(toy_wcs(rot), (600, 800)) - want) <= 1e-9

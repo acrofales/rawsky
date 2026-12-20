@@ -112,3 +112,13 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, 5), d.shape[::-1]), 1), -4, 4)
     d[bright | cv2.dilate(bad.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)] = 0
     return d.astype(np.float32)
+
+
+def ew_angle(wcs, shape) -> float:
+    """East-west direction in degrees, in top-down pixels, from the solved (FITS, bottom-up) WCS; shape = (H, W)."""
+    H, W = shape
+    c = wcs.pixel_to_world_values(W / 2, H / 2)
+    e = np.array(wcs.all_world2pix([[c[0] - 0.5, c[1]], [c[0] + 0.5, c[1]]], 0))
+    e[:, 1] = H - 1 - e[:, 1]
+    d = e[0] - e[1]
+    return float(np.degrees(np.arctan2(-d[1], d[0])))
