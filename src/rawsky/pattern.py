@@ -101,3 +101,16 @@ def measure(N, D, hp=12.0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarr
                 p[y::2, x::2] = np.where(w > 0, a - _blur(a * w, hp) / np.maximum(_blur(w, hp), 0.05), 0)
         P.append(p)
     return P[0], P[1], np.array(D[0], np.float32), np.array(D[1], np.float32)
+
+
+def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
+    """Pattern to add to the dark, and its strength k: the part of the mean that the odd and even subs share.
+
+    k comes from the pixels with more than 60 subs in both halves; each pixel is also shrunk by n / (n + 30).
+    Without such pixels, or with nothing measured, the pattern is 0 and k = 0."""
+    ok = (na > 60) & (nb > 60)
+    tot = (A * na + B * nb) / np.maximum(na + nb, 1)
+    if not tot[ok].any():
+        return np.zeros_like(tot), 0.0
+    k = np.mean(A[ok] * B[ok]) / np.mean(tot[ok] ** 2)
+    return tot * k * ((na + nb) / (na + nb + 30)), float(k)
