@@ -153,7 +153,7 @@ Golden tests skip only when their `.npz` is absent, never when rawsky is missing
 - [ ] Step 3: Cycle `write_fits`/`read_fits`. `test_fits_roundtrip` (raw on-disk rows reversed), `test_write_refuses_uint16`, `test_write_warns_on_zeros`, `test_write_expect_zeros_silent`. RED → implement → GREEN → commit.
 - [ ] Step 4: Cycle `stack_command`. Exact strings for both weights; `ValueError` otherwise. RED → implement → GREEN → commit.
 - [ ] Step 5: Cycle `run`, with `subprocess.run` monkeypatched to canned logs. `test_run_prepends_header`, `test_run_raises_on_phrase` (both phrases), `test_run_allow`, `test_run_raises_on_exit`. RED → implement → GREEN → commit.
-- [ ] Step 6: Cycle `read_registration`. `test_read_registration_sample`: entries equal the literal 3×3 matrices = F@H@F of the recorded H lines (F = [[1,0,0],[0,−1,h−1],[0,0,1]], computed once and pasted); the blank frame gives None. RED → implement → GREEN → commit.
+- [ ] Step 6: Cycle `read_registration`. `test_read_registration_sample`: entries equal the recorded H lines as stored (image → reference, top-down px, no F@H@F flip; corrected 20 Dec by measurement); the blank frame gives None. RED → implement → GREEN → commit.
 - [ ] Step 7: Cycle `disk_guard`, with `shutil.disk_usage` monkeypatched. 5.9 GB raises; 6.1 GB passes. RED → implement → GREEN → commit.
 - [ ] Step 8: `pytest -q -m siril` must report `3 passed, 0 skipped` (a skip means Siril wasn't found: fail). Full suite green. Commit "siril bridge".
 

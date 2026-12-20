@@ -57,8 +57,9 @@ Andrew's standing rules that shape it (from his feedback over the past weeks):
 - Siril interface rules, measured on 19 Dec 2026 (memory `siril-masked-pixels`):
   - masked pixels = exactly 0 (not NaN); never median-stack masked frames;
   - calibrate in 32-bit (`set32bits`; 16-bit clips ~4.5 % of 30 s sky to 0, which Siril then treats as missing);
-  - Siril FITS rows are bottom-up (row y ↔ H-1-y vs rawpy); `.seq` registration matrices are in that frame
-    (sidecar → stack = F·H·F, F = vertical flip);
+  - Siril FITS rows are bottom-up (row y ↔ H-1-y vs rawpy); `.seq` registration matrices are image → reference in
+    top-down pixels, as stored, no flip (corrected 20 Dec by measurement; the earlier F·H·F rule was wrong; colour sequences
+    store them on `R1`; after `register` without `setref` the S-line reference may not be frame 1, so use `setref` or `-2pass`);
   - Siril CLI default normalisation is NONE: always pass `-norm=`; weights are refused with `-nonorm`;
   - recipe for our frames: scaled by 1/transparency, sky offset removed, streaks zeroed, stacked with
     `rej w 3 3 -norm=add -weight=noise` (or `-weight=nbstack` with STACKCNT = our weight): within 1 % of the

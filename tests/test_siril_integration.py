@@ -57,3 +57,25 @@ def test_run_raises_on_ignored_weights(tmp_path):
         write_fits(tmp_path / f"f_{i:05d}.fit", np.full((50, 50), 0.1, np.float32))
     with pytest.raises(SirilError):
         run("convert f\nstack f_ rej w 3 3 -nonorm -weight=noise -32b -out=o\n", tmp_path)
+
+
+def test_registration_colour_setref_warp(tmp_path):
+    import cv2
+
+    m = _sample_module()
+    shifts = [(0, 0), (7, 3), (7, 3), (7, 3), None]
+    gain = np.array([1.0, 0.8, 0.6], np.float32)
+    for i, s in enumerate(shifts, 1):
+        mono = np.zeros((200, 200), np.float32) if s is None else m.frame(*s)
+        write_fits(tmp_path / f"f_{i:05d}.fit", mono[..., None] * gain, expect_zeros=True)
+    run("convert f\nsetref f_ 1\nregister f_\n", tmp_path)
+    mats = read_registration(tmp_path / "f_.seq", 200)
+    assert mats[4] is None
+    for k in (1, 2, 3):
+        assert mats[k][0, 2] == pytest.approx(-7, abs=0.1)
+        assert mats[k][1, 2] == pytest.approx(-3, abs=0.1)
+    frame2, _ = read_fits(tmp_path / "f_00002.fit")
+    siril_out, _ = read_fits(tmp_path / "r_f_00002.fit")
+    warped = cv2.warpAffine(frame2, mats[1][:2], (200, 200))
+    np.testing.assert_allclose(warped[20:-20, 20:-20], siril_out[20:-20, 20:-20], atol=0.01)
+    assert np.abs(frame2 - siril_out)[20:-20, 20:-20].max() > 0.1  # the warp is not a no-op
