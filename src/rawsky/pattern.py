@@ -114,3 +114,10 @@ def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
         return np.zeros_like(tot), 0.0
     k = np.mean(A[ok] * B[ok]) / np.mean(tot[ok] ** 2)
     return tot * k * ((na + nb) / (na + nb + 30)), float(k)
+
+
+def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
+    """Master dark (float32) that also takes out `pattern`, as measured on subs divided by `flat`.
+
+    Without `flat`, the pattern is added as it is: for subs that were not flat-fielded."""
+    return (dark + (pattern if flat is None else pattern * flat)).astype(np.float32)

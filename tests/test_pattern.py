@@ -322,3 +322,16 @@ def test_no_pattern():
     print(f"k {k:.4f}, rms {use.std():.5f}")
     assert np.isfinite(k) and k < 0.2
     assert np.isfinite(use).all() and use.std() < 0.05
+
+
+def test_corrected_dark():
+    dark = np.float32([[100, 101], [102, 103]])
+    pat = np.float32([[1, -2], [0, 4]])
+    flat = np.float32([[0.5, 1], [2, 0.25]])
+    before = [a.copy() for a in (dark, pat, flat)]
+    with_flat, plain = pattern.corrected_dark(dark, pat, flat), pattern.corrected_dark(dark, pat)
+    assert with_flat.dtype == plain.dtype == np.float32
+    assert with_flat.tolist() == [[100.5, 99], [102, 104]]
+    assert plain.tolist() == [[101, 99], [102, 107]]
+    for a, b in zip((dark, pat, flat), before):
+        np.testing.assert_array_equal(a, b)
