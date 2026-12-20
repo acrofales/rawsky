@@ -52,3 +52,14 @@ def test_valid_ramp_per_channel():
           (80, 92): 0.0, (80, 110): 0.0, (80, 135): 0.0037940875627100468, (80, 140): 0.6466498970985413}
     for k, v in px.items():
         assert r[k] == pytest.approx(v, rel=1e-5, abs=1e-9), k
+
+
+def test_cascade_selftest():
+    sat = 1000.0
+    truth = np.zeros((80, 80, 3), np.float32)
+    truth[35:45, 35:45] = 5000  # bright core, 5x saturation in "long"
+    long = np.minimum(truth, sat)
+    short = np.minimum(truth / 10, sat)  # short = 1/10 exposure, unclipped
+    wl = hdr.valid_ramp(long, sat)
+    out = hdr.cascade([(short * 10, None), (long, wl)])
+    assert np.abs(out[35:45, 35:45, 1] - 5000).max() < 5 and abs(out[2, 2, 1]) < 1e-3

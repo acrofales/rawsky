@@ -20,3 +20,11 @@ def valid_ramp(img, sat, lo=0.55, hi=0.75):
     # Kept tight: everything inside comes from a noisier short stack (a 25 px square left visible blue boxes on stars).
     w = cv2.erode(w, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17)))
     return cv2.GaussianBlur(w, (0, 0), 1.5)
+
+
+def cascade(layers):
+    """layers: list of (image_in_ref_units, weight) from shortest to longest. Longer layers win where valid."""
+    out = layers[0][0].copy()
+    for img, w in layers[1:]:
+        out += w[..., None] * (img - out)
+    return out
