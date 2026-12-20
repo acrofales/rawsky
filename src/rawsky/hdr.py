@@ -48,3 +48,13 @@ def fit_scale(x, ref, wx, wr):
         k = np.abs(res) < 3 * _mad0(res)
         gs, rs = gs[k], rs[k]
     return a, b, len(gs)
+
+
+def window(cover):
+    """Rectangle fully inside `cover` (a rotated layer leaves uncovered wedges): (rows, columns) slices."""
+    h = cover.shape[0]
+    xs = np.nonzero(cover[h // 4 : 3 * h // 4].all(0))[0]
+    ys = np.nonzero(cover[:, xs].all(1))[0]
+    win = (slice(int(ys.min()), int(ys.max()) + 1), slice(int(xs.min()), int(xs.max()) + 1))
+    assert cover[win].all()
+    return win

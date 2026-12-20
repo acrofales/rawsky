@@ -83,3 +83,15 @@ def test_fit_scale_toy():
     assert abs(a - 13.2) < 0.05 and abs(b + 7.5) < 0.5
     np.testing.assert_allclose([a, b], [13.194006874326613, -7.274858461634991], rtol=1e-6)
     assert n == 559
+
+
+def toy_cover():
+    """80x100, L-shaped: one rectangle with its top-right corner missing."""
+    c = np.zeros((80, 100), bool)
+    c[5:75, 8:90] = True
+    c[5:15, 70:90] = False
+    return c
+
+
+def test_window_l_shape():
+    assert hdr.window(toy_cover()) == (slice(15, 75), slice(8, 90))
