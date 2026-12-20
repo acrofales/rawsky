@@ -9,6 +9,14 @@ import numpy as np
 
 from ._stats import mad0
 
+# valid_ramp: round margin = 3 px partial-clip halo + 5 px (> 3 sigma of the blur), so the blur cannot leak clipped
+# data back in. Kept tight: everything inside comes from a noisier short stack (a 25 px square left visible blue boxes on stars).
+_MARGIN_PX = 17  # diameter of the round erosion
+_SOFTEN_PX = 1.5  # Gaussian sigma of the edge
+# fit_scale
+_NEBULA_PERCENTILE = 90  # fit on pixels brighter than this percentile of the unclipped ones: the nebula
+_CLIP_ROUNDS, _CLIP_SIGMA = 5, 3  # iterative clip of stars and seeing differences
+
 
 def valid_ramp(img, sat, lo=0.55, hi=0.75):
     """1 where every channel is safely below saturation, 0 where any is near it; eroded and softened.
@@ -18,10 +26,8 @@ def valid_ramp(img, sat, lo=0.55, hi=0.75):
         img, sat = img / np.float32(sat), 1.0
     m = img.max(2)
     w = np.clip((hi * sat - m) / ((hi - lo) * sat), 0, 1).astype(np.float32)
-    # round margin: 3 px partial-clip halo + 5 px (>3 sigma of the blur) so the blur can't leak clipped data back in.
-    # Kept tight: everything inside comes from a noisier short stack (a 25 px square left visible blue boxes on stars).
-    w = cv2.erode(w, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17)))
-    return cv2.GaussianBlur(w, (0, 0), 1.5)
+    w = cv2.erode(w, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (_MARGIN_PX, _MARGIN_PX)))
+    return cv2.GaussianBlur(w, (0, 0), _SOFTEN_PX)
 
 
 def cascade(layers):
@@ -36,13 +42,13 @@ def fit_scale(x, ref, wx, wr):
     """ref ≈ a*x + b on green, using pixels unclipped in both with real signal (nebula), robust to stars."""
     g, r = x[..., 1], ref[..., 1]
     ok = (wx > 0.99) & (wr > 0.99)
-    lo = np.percentile(g[ok], 90)  # bright-ish but unclipped: the nebula
+    lo = np.percentile(g[ok], _NEBULA_PERCENTILE)
     sel = ok & (g > lo)
     gs, rs = g[sel][::7], r[sel][::7]
-    for _ in range(5):  # iterative 3-sigma clip (stars, seeing differences)
+    for _ in range(_CLIP_ROUNDS):
         a, b = np.polyfit(gs, rs, 1)
         res = rs - (a * gs + b)
-        k = np.abs(res) < 3 * mad0(res)
+        k = np.abs(res) < _CLIP_SIGMA * mad0(res)
         gs, rs = gs[k], rs[k]
     return a, b, len(gs)
 

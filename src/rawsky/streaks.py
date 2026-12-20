@@ -25,11 +25,22 @@ Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub'
 
 import os
 
+import astropy.units as u
 import cv2
 import numpy as np
 from astropy.stats import mad_std
 
 from ._stats import mad0
+
+# residual
+_NOISE_BLOCK_PX = 16  # local noise is measured in blocks this size: a nebula's photon noise is above the sky's
+_CLIP_SIGMA = 4  # the residual is clipped here, so a leftover star cannot pass as a streak
+_NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown by this square: their edges are unreliable
+# find (half-resolution pixels, where noted)
+_PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
+_SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
+#                                             within its length x this, is the same streak
+_HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]
 
 
 def read_sidecar(path) -> np.ndarray:
@@ -70,16 +81,14 @@ def apply_zero(img, lines, offset=(0, 0)) -> np.ndarray:
     return out
 
 
-SIDEREAL_ARCSEC_PER_S = 15.041  # how fast the sky turns: a geostationary satellite trails at this rate x cos(dec)
-
-
 def geo_length_px(exposure_s, pixel_scale_arcsec, dec_deg) -> float:
     """Length in pixels of a geostationary satellite's streak in a tracked sub: sidereal rate x cos(dec) x time / scale.
 
     dec_deg is the declination of the field (geostationary satellites seen from mid-northern latitudes sit near
     dec -6, so fields there are where they show). M42 at 1.896 "/px: 7.9 px/s, as measured on its streaks.
     """
-    return SIDEREAL_ARCSEC_PER_S * np.cos(np.radians(dec_deg)) * exposure_s / pixel_scale_arcsec
+    sidereal = (360 * u.deg / u.sday).to_value(u.arcsec / u.s)  # 15.041 "/s, how fast the sky turns
+    return sidereal * np.cos(np.radians(dec_deg)) * exposure_s / pixel_scale_arcsec
 
 
 def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px, half_width_px):
@@ -98,19 +107,18 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
         s = mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
-        ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((5, 41), np.uint8))) & (t > z))  # local peaks: 10 px across, 82 px along
+        ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((_PEAK_ACROSS_PX, _PEAK_ALONG_PX), np.uint8))) & (t > z))
         u = np.radians(a)
         d = np.array([np.cos(u), -np.sin(u)]) * half  # image-frame direction of this angle (y down)
         for y, x in zip(ys, xs):
             c = Ai @ [x, y, 1]
             cand.append((t[y, x], *c, *d))
     out = []
-    # strongest first; drop weaker peaks lying on an accepted streak (within 50 px of its line and its length + 10 %):
-    # one streak peaks at several neighbouring angles and positions
+    # strongest first; drop weaker peaks lying on an accepted streak: one streak peaks at several neighbouring angles
     for s, x, y, dx, dy in sorted(cand, reverse=True):
         n = np.hypot(dx, dy)
         if any(
-            abs((x - X) * DY - (y - Y) * DX) / n < 25 and abs((x - X) * DX + (y - Y) * DY) / n < 1.1 * half
+            abs((x - X) * DY - (y - Y) * DX) / n < _SAME_LINE_PX and abs((x - X) * DX + (y - Y) * DY) / n < _SAME_LINE_LENGTH * half
             for X, Y, DX, DY, _ in out
         ):
             continue
@@ -118,7 +126,7 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
     f = 0.5 + pad_px / length_px  # half length + pad_px each end
     lo, hi = half_width_px
     return np.array(
-        [[2 * (x - f * dx), 2 * (y - f * dy), 2 * (x + f * dx), 2 * (y + f * dy), min(lo + s / 15, hi), s] for x, y, dx, dy, s in out]
+        [[2 * (x - f * dx), 2 * (y - f * dy), 2 * (x + f * dx), 2 * (y + f * dy), min(lo + s / _HALF_WIDTH_SNR_STEP, hi), s] for x, y, dx, dy, s in out]
     ).reshape(-1, 6)
 
 
@@ -157,7 +165,7 @@ def find(
         the residual. Keep it a few times width_px.
     rounds: maximum find-and-mask passes.
     pad_px: added to each end of a streak's mask line (endpoints of a faint streak are uncertain).
-    half_width_px: (min, max) mask half width; it grows from min by snr / 15, because bright streaks have wider wings.
+    half_width_px: (min, max) mask half width; it grows from min by snr / 15 (_HALF_WIDTH_SNR_STEP), because bright streaks have wider wings.
     The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
     """
     lo, hi = half_width_px
@@ -191,12 +199,12 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     bad = (ref_g == 0) | (sub_g == 0)
     d -= np.median(d[~bad][::7])
     d /= mad_std(d[~bad][::7])  # centred first, as frozen
-    B = 16  # local noise: photon noise of the nebula is above the sky's
+    B = _NOISE_BLOCK_PX
     h, w = d.shape[0] // B, d.shape[1] // B
     blocks = d[: h * B, : w * B].reshape(h, B, w, B).swapaxes(1, 2).reshape(h, w, -1)
     n = mad0(blocks, -1).astype(np.float32)
-    d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, 5), d.shape[::-1]), 1), -4, 4)
-    d[bright | cv2.dilate(bad.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)] = 0
+    d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, 5), d.shape[::-1]), 1), -_CLIP_SIGMA, _CLIP_SIGMA)
+    d[bright | cv2.dilate(bad.astype(np.uint8), np.ones((_NO_DATA_GROW_PX, _NO_DATA_GROW_PX), np.uint8)).astype(bool)] = 0
     return d.astype(np.float32)
 
 

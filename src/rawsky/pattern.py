@@ -15,6 +15,17 @@ from astropy.stats import mad_std
 from . import streaks
 from ._stats import mad0
 
+# bad_mask: what never takes part
+_STAR_BAND_PX = (1.5, 12)  # stars = this band-pass (Gaussian sigmas) above _STAR_SIGMA
+_STAR_SIGMA = 4
+_NEBULA_BLUR_PX = 8  # nebula = the stack smoothed by this, above `lev`
+_BAD_GROW_PX = 15  # stars and nebula are grown by this square (7 px each side)
+# sub_residual, measure, combine
+_OUTLIER_SIGMA = 4  # a residual pixel beyond this is dropped (cosmic ray, star wing, satellite)
+_MIN_SUBS = 15  # a pixel needs more subs than this in a half to be measured
+_MIN_SUBS_STRENGTH = 60  # ... and more than this in both halves to vote on the strength k
+_SHRINK_SUBS = 30  # each pixel is shrunk by n / (n + this): few subs, less trust
+
 
 def stack_to_sensor(img, h_sensor_to_stack, shape, border=0.0) -> np.ndarray:
     """The stack (H, W) or (H, W, 3) resampled (linear) onto the sensor grid of one sub, `shape` = (h, w).
@@ -35,9 +46,9 @@ def bad_mask(stack_g, lev) -> np.ndarray:
 
     stack_g: sky-subtracted green stack; `lev` is above the sky, in the units of the stack."""
     g = np.asarray(stack_g, np.float32)
-    hp = _blur(g, 1.5) - _blur(g, 12)
-    bad = (hp > 4 * mad0(hp)) | (_blur(g, 8) > lev)
-    return cv2.dilate(bad.astype(np.uint8), np.ones((15, 15), np.uint8)).astype(np.float32)
+    hp = _blur(g, _STAR_BAND_PX[0]) - _blur(g, _STAR_BAND_PX[1])
+    bad = (hp > _STAR_SIGMA * mad0(hp)) | (_blur(g, _NEBULA_BLUR_PX) > lev)
+    return cv2.dilate(bad.astype(np.uint8), np.ones((_BAD_GROW_PX, _BAD_GROW_PX), np.uint8)).astype(np.float32)
 
 
 def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
@@ -64,7 +75,7 @@ def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
             q -= stack_back[y::2, x::2, bayer[y][x]]
             q -= np.median(q[k][::5])
             e = mad_std(q[k][::5])  # centred first, as frozen
-            k &= np.abs(q) < 4 * e
+            k &= np.abs(q) < _OUTLIER_SIGMA * e
             q[~k] = 0
             noise.append(e)
     return r, float(np.mean(noise))
@@ -95,7 +106,7 @@ def measure(N, D, hp=12.0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarr
         p = np.where(d > 0, n / np.maximum(d, 1), 0).astype(np.float32)
         for y in range(2):
             for x in range(2):
-                a, w = p[y::2, x::2], (d[y::2, x::2] > 15).astype(np.float32)
+                a, w = p[y::2, x::2], (d[y::2, x::2] > _MIN_SUBS).astype(np.float32)
                 p[y::2, x::2] = np.where(w > 0, a - _blur(a * w, hp) / np.maximum(_blur(w, hp), 0.05), 0)
         P.append(p)
     return P[0], P[1], np.array(D[0], np.float32), np.array(D[1], np.float32)
@@ -107,12 +118,12 @@ def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
     k comes from the pixels with more than 60 subs in both halves; each pixel is also shrunk by n / (n + 30).
     Without such pixels, or with nothing measured, the pattern is 0 and k = 0.
     k near 0 or negative means the halves share no pattern: do not apply the result."""
-    ok = (na > 60) & (nb > 60)
+    ok = (na > _MIN_SUBS_STRENGTH) & (nb > _MIN_SUBS_STRENGTH)
     tot = (A * na + B * nb) / np.maximum(na + nb, 1)
     if not tot[ok].any():
         return np.zeros_like(tot), 0.0
     k = np.mean(A[ok] * B[ok]) / np.mean(tot[ok] ** 2)
-    return tot * k * ((na + nb) / (na + nb + 30)), float(k)
+    return tot * k * ((na + nb) / (na + nb + _SHRINK_SUBS)), float(k)
 
 
 def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
