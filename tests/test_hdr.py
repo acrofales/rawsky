@@ -63,3 +63,23 @@ def test_cascade_selftest():
     wl = hdr.valid_ramp(long, sat)
     out = hdr.cascade([(short * 10, None), (long, wl)])
     assert np.abs(out[35:45, 35:45, 1] - 5000).max() < 5 and abs(out[2, 2, 1]) < 1e-3
+
+
+def toy_fit():
+    """200x200: short = nebula + noise; long = 13.2 * short - 7.5 + noise + 60 stars that only the long layer has."""
+    r = np.random.default_rng(0)
+    y, x = np.mgrid[:200, :200].astype(np.float32)
+    neb = 60 * np.exp(-((x - 100) ** 2 + (y - 90) ** 2) / (2 * 25**2)) + 2
+    short = np.repeat(neb[..., None], 3, 2) + r.normal(0, 0.02, (200, 200, 3))
+    long = 13.2 * short - 7.5 + r.normal(0, 1, (200, 200, 3))
+    for sy, sx in r.integers(5, 195, (60, 2)):
+        long[sy - 1 : sy + 2, sx - 1 : sx + 2] += 300
+    return short.astype(np.float32), long.astype(np.float32), np.ones((200, 200), np.float32)
+
+
+def test_fit_scale_toy():
+    s, lg, w = toy_fit()
+    a, b, n = hdr.fit_scale(s, lg, w, w)
+    assert abs(a - 13.2) < 0.05 and abs(b + 7.5) < 0.5
+    np.testing.assert_allclose([a, b], [13.194006874326613, -7.274858461634991], rtol=1e-6)
+    assert n == 559

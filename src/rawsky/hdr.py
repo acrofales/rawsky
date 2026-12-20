@@ -28,3 +28,23 @@ def cascade(layers):
     for img, w in layers[1:]:
         out += w[..., None] * (img - out)
     return out
+
+
+def _mad0(x):
+    """Robust sigma, uncentred, as frozen."""
+    return 1.4826 * np.median(np.abs(x))
+
+
+def fit_scale(x, ref, wx, wr):
+    """ref ≈ a*x + b on green, using pixels unclipped in both with real signal (nebula), robust to stars."""
+    g, r = x[..., 1], ref[..., 1]
+    ok = (wx > 0.99) & (wr > 0.99)
+    lo = np.percentile(g[ok], 90)  # bright-ish but unclipped: the nebula
+    sel = ok & (g > lo)
+    gs, rs = g[sel][::7], r[sel][::7]
+    for _ in range(5):  # iterative 3-sigma clip (stars, seeing differences)
+        a, b = np.polyfit(gs, rs, 1)
+        res = rs - (a * gs + b)
+        k = np.abs(res) < 3 * _mad0(res)
+        gs, rs = gs[k], rs[k]
+    return a, b, len(gs)
