@@ -111,3 +111,10 @@ def read_registration(seq_path, height: int) -> list[np.ndarray | None]:
             h = np.array(line.split(" H ")[1].split(), dtype=np.float64).reshape(3, 3)
             mats.append(h if h.any() else None)
     return mats
+
+
+def disk_guard(path, min_free_gb: float = 6.0) -> None:
+    """Raise OSError if the drive holding path has less than min_free_gb free."""
+    free = shutil.disk_usage(path)[2]
+    if free < min_free_gb * 1e9:
+        raise OSError(f"only {free / 1e9:.1f} GB free at {path}, need {min_free_gb} GB")

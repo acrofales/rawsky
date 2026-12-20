@@ -2,6 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import shutil
 import subprocess
 import warnings
 from pathlib import Path
@@ -12,6 +13,7 @@ from astropy.io import fits
 
 from rawsky.siril import (
     SirilError,
+    disk_guard,
     find_siril,
     read_fits,
     read_registration,
@@ -157,3 +159,17 @@ def test_read_registration_sample():
     for k in (1, 2, 3):
         np.testing.assert_allclose(mats[k], shifted, atol=1e-6)
     assert mats[4] is None
+
+
+def _usage(monkeypatch, free_gb):
+    monkeypatch.setattr(
+        shutil, "disk_usage", lambda p: (10**12, 0, int(free_gb * 1e9))
+    )
+
+
+def test_disk_guard(tmp_path, monkeypatch):
+    _usage(monkeypatch, 5.9)
+    with pytest.raises(OSError):
+        disk_guard(tmp_path)
+    _usage(monkeypatch, 6.1)
+    disk_guard(tmp_path)
