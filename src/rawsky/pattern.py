@@ -59,7 +59,8 @@ def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
     """One calibrated sub minus the stack: (residual float32, noise). 0 = not used (not `ok`, or a 4 sigma outlier).
 
     cfa: (h, w); bayer: 2x2 channel of each site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
-    from `stack_to_sensor`. Each Bayer site is centred on its own median; noise is the mean of the four sigmas."""
+    from `stack_to_sensor`. Each Bayer site is centred on its own median; noise is the mean of the four sigmas
+    (NaN, with a warning, if a site has no usable pixel; the residual there is 0)."""
     r, ok, noise = np.array(cfa, np.float32), np.array(ok, bool), []
     for y in range(2):
         for x in range(2):
@@ -76,7 +77,8 @@ def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
 def accumulate(residuals) -> tuple[np.ndarray, np.ndarray]:
     """Sums N and counts D, float32 (2, h, w), over the even [0] and odd [1] subs.
 
-    residuals: iterable of (index, residual), residual 0 = not used; a generator keeps one sub in memory."""
+    residuals: iterable of (index, residual), residual 0 = not used; a generator keeps one sub in memory.
+    index: the sub's position in time order (0, 1, 2, ...), so that both halves are filled alike."""
     N = D = None
     for i, r in residuals:
         if N is None:
@@ -107,7 +109,8 @@ def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
     """Pattern to add to the dark, and its strength k: the part of the mean that the odd and even subs share.
 
     k comes from the pixels with more than 60 subs in both halves; each pixel is also shrunk by n / (n + 30).
-    Without such pixels, or with nothing measured, the pattern is 0 and k = 0."""
+    Without such pixels, or with nothing measured, the pattern is 0 and k = 0.
+    k near 0 or negative means the halves share no pattern: do not apply the result."""
     ok = (na > 60) & (nb > 60)
     tot = (A * na + B * nb) / np.maximum(na + nb, 1)
     if not tot[ok].any():
