@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rawsky"
+version = "0.0.1.dev0"
+description = "Raw-to-final astrophotography processing"
+readme = "README.md"
+license = "MPL-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=2", "scipy", "astropy>=6", "opencv-python-headless"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rawsky"]
+
+[tool.pytest.ini_options]
+markers = ["siril: needs a Siril install (RAWSKY_SIRIL)"]
