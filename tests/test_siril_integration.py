@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
 from rawsky.siril import read_fits, read_registration, run, stack_command, write_fits
 
 pytestmark = pytest.mark.siril
