@@ -269,7 +269,8 @@ def test_combine_toy():
 def test_combine_without_data():
     Z, few, many = (np.full((8, 8), v, np.float32) for v in (0, 60, 61))
     one = np.ones((8, 8), np.float32)
-    for args in ((Z, Z, Z, Z), (one, one, few, few), (Z, Z, many, many)):  # no subs; too few; nothing measured
+    # no subs; too few in either half; nothing measured
+    for args in ((Z, Z, Z, Z), (one, one, few, many), (one, one, many, few), (Z, Z, many, many)):
         use, k = pattern.combine(*args)
         assert k == 0 and not use.any() and use.dtype == np.float32
 
