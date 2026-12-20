@@ -58,3 +58,41 @@ def window(cover):
     win = (slice(int(ys.min()), int(ys.max()) + 1), slice(int(xs.min()), int(xs.max()) + 1))
     assert cover[win].all()
     return win
+
+
+def merge(layers, sat, cover=None, long_s=20):
+    """Merge exposure layers into one HDR frame, in units of the longest-integrated layer.
+
+    layers: [(registered linear RGB, exposure s, minutes)], shortest first. Layers of `long_s` seconds or more
+    are fitted to the one with most minutes and averaged (minute-weighted); shorter ones fill its clipped areas
+    through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer).
+    Returns the full-frame hdr, the source map (index of the layer; len(shorts) = long) and fits[exp] = (a, b, n)
+    with ref ≈ a*layer + b. Crop with `window(cover)`."""
+    # Python floats, as frozen: np.float64 scalars would promote the float32 weights to double
+    secs = [float(e) for _, e, _ in layers]
+    T = [float(m) for _, _, m in layers]
+    sat = float(sat) if np.ndim(sat) == 0 else sat
+    imgs = [im for im, _, _ in layers]
+    if cover is None:
+        cover = np.logical_and.reduce([(im != 0).all(2) for im in imgs])
+    longs = [i for i in range(len(imgs)) if secs[i] >= long_s]
+    shorts = sorted((i for i in range(len(imgs)) if secs[i] < long_s), key=secs.__getitem__)
+    ref = max(longs, key=T.__getitem__)
+    order = shorts + longs
+    ramps = {i: valid_ramp(imgs[i], sat) * cover for i in order}
+    scaled, fits = {}, {}
+    for i in order:
+        if i == ref:
+            a, b, n = 1.0, 0.0, 0
+        else:
+            a, b, n = fit_scale(imgs[i], imgs[ref], ramps[i], ramps[ref])
+        fits[secs[i]] = (float(a), float(b), n)
+        scaled[i] = (imgs[i] * a + b).astype(np.float32)
+    wts = {i: ramps[i] * T[i] for i in longs}
+    long = sum(scaled[i] * wts[i][..., None] for i in longs) / np.maximum(sum(wts.values()), 1e-6)[..., None]
+    wl = np.max([ramps[i] for i in longs], 0)
+    out = cascade([(scaled[shorts[0]], None)] + [(scaled[i], ramps[i]) for i in shorts[1:]] + [(long, wl)])
+    src = np.select(
+        [wl > 0.5] + [ramps[i] > 0.5 for i in shorts[:0:-1]], list(range(len(shorts), 0, -1)), 0
+    )  # len(shorts) = long
+    return out, src, fits

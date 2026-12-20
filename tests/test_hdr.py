@@ -95,3 +95,41 @@ def toy_cover():
 
 def test_window_l_shape():
     assert hdr.window(toy_cover()) == (slice(15, 75), slice(8, 90))
+
+
+def _toy_layers(exps=(2.5, 30.0), mins=(2.0, 10.0)):
+    s, lg = toy_merge()
+    return [(s, exps[0], mins[0]), (lg, exps[1], mins[1])]
+
+
+def test_merge_toy():
+    layers = _toy_layers()
+    out, src, fits = hdr.merge(layers, 1000.0)
+    assert out.shape == (160, 200, 3) and src.shape == (160, 200)
+    # the zero border of the short layer makes the default cover False there
+    cover = (layers[0][0] != 0).all(2) & (layers[1][0] != 0).all(2)
+    assert cover.sum() == 30184
+    assert hdr.window(cover) == (slice(6, 160), slice(4, 200))
+    np.testing.assert_allclose(fits[2.5][:2], (11.989657446282246, -5.861933424047915), rtol=1e-6)
+    assert fits[2.5][2] == 380 and fits[30.0] == (1.0, 0.0, 0)
+    assert (src == 1).sum() == 27755  # 1 = long, 0 = short
+    assert list(np.flatnonzero(np.diff(src[80])) + 1) == [4, 83, 138]
+    assert src[80, 110] == 0 and src[80, 60] == 1
+    px = {(80, 110, 0): 5132.0419921875, (80, 110, 1): 6414.0673828125, (80, 110, 2): 3847.3583984375,
+          (80, 125, 1): 1425.6337890625, (80, 130, 1): 636.1875610351562, (80, 135, 1): 393.68365478515625,
+          (20, 30, 1): 36.75654983520508, (150, 190, 0): 25.78729820251465, (2, 100, 1): -5.86193323135376}
+    for k, v in px.items():
+        assert out[k] == pytest.approx(v, rel=1e-6), k
+    assert out[..., 1].sum(dtype=np.float64) == pytest.approx(6741822.092264175, rel=1e-6)
+    # long where unclipped, scaled short (about 12x) in the clipped core
+    assert out[80, 110, 1] > 5 * 1000
+
+
+def test_merge_explicit_cover_and_np_float64():
+    layers = _toy_layers()
+    cover = (layers[0][0] != 0).all(2)
+    a = hdr.merge(layers, 1000.0, cover=cover)
+    b = hdr.merge([(im, np.float64(e), np.float64(m)) for im, e, m in layers], np.float64(1000.0), cover=cover)
+    np.testing.assert_array_equal(a[0], b[0])
+    np.testing.assert_array_equal(a[1], b[1])
+    assert a[2] == b[2]
