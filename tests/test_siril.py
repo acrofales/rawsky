@@ -14,6 +14,7 @@ from rawsky.siril import (
     SirilError,
     find_siril,
     read_fits,
+    read_registration,
     run,
     stack_command,
     write_fits,
@@ -145,3 +146,14 @@ def test_run_raises_on_exit(tmp_path, monkeypatch):
     _fake_run(monkeypatch, "log: boom\n", code=1)
     with pytest.raises(SirilError, match="boom"):
         run("x\n", tmp_path, siril="siril")
+
+
+def test_read_registration_sample():
+    mats = read_registration(Path(__file__).parent / "data" / "sample.seq", 200)
+    assert len(mats) == 5
+    assert all(m.dtype == np.float64 and m.shape == (3, 3) for m in mats[:4])
+    np.testing.assert_array_equal(mats[0], np.eye(3))
+    shifted = np.array([[1, 0, -7], [0, 1, -3], [0, 0, 1]], float)
+    for k in (1, 2, 3):
+        np.testing.assert_allclose(mats[k], shifted, atol=1e-6)
+    assert mats[4] is None

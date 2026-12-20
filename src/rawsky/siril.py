@@ -96,3 +96,18 @@ def run(
         if any(p in line for p in raise_on) and not any(a in line for a in allow):
             raise SirilError(f"siril warned: {line.strip()}")
     return log
+
+
+def read_registration(seq_path, height: int) -> list[np.ndarray | None]:
+    """3x3 image->reference matrices (float64, top-down px) from a Siril .seq; None if unregistered.
+
+    Measured on Siril 1.4.5 (translation and rotation tests): the H in the .seq is already in
+    top-down pixel coordinates, so it is returned as stored. `height` is kept for the
+    interface and is not needed.
+    """
+    mats = []
+    for line in Path(seq_path).read_text().splitlines():
+        if line.startswith("R0 "):
+            h = np.array(line.split(" H ")[1].split(), dtype=np.float64).reshape(3, 3)
+            mats.append(h if h.any() else None)
+    return mats
