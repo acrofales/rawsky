@@ -176,7 +176,7 @@ Golden tests skip only when their `.npz` is absent, never when rawsky is missing
      - `bad` as uint8 (frozen formula on the restack's green);
      - `M`;
      - the frozen `stack.streak_mask(p, shape)`.
-  6. Faithfulness: frozen `dd + use * flat`, from the restack's uncorrected dark and flat, equals the on-disk corrected `nosat/deep_20s/python_out/masterdark_cfa_20s1210.npy` exactly. This also proves the dark and flat rebuild is exact.
+  6. Faithfulness: frozen `dd + pattern * flat`, from the restack's uncorrected dark and flat and the saved 12 Dec `pattern.npy` (not the rebuilt `use`: a 4-worker re-stack is not bit-identical from run to run; changed 20 Dec, approved by Andrew), equals the on-disk corrected `nosat/deep_20s/python_out/masterdark_cfa_20s1210.npy` exactly. This also proves the dark and flat rebuild is exact.
   7. Store N, D (per parity), A, B, na, nb, `use`, k, the 1-sub record, the restack's dark and flat, and the corrected dark.
 - [ ] Step 3, `hdr` (about 10 min; kept about 0.7 GB):
   1. Temp root with hard links of `nosat/stack_30s` and `nosat/stack_2.5s` (lights + `python_out/stack_linear.npy`). Run frozen `hdr.main(tmp)`.
@@ -271,7 +271,7 @@ Golden tests skip only when their `.npz` is absent, never when rawsky is missing
     - `bad_mask(S_green, 12.0) == bad`, exactly;
     - `ok_mask(bad, H(M), shape, read_sidecar(p))` vs the recorded `ok`: ≤ 0.01 % of pixels differ (`warpPerspective` vs `warpAffine` rounding);
     - `streaks.mask(shape, read_sidecar(p)) == (stack.streak_mask == 0)`, exactly.
-  - `test_corrected_dark_matches_frozen`: `corrected_dark(dark, use, flat)` equals the stored corrected dark exactly.
+  - `test_corrected_dark_matches_frozen`: `corrected_dark(dark, pattern_disk, flat)` equals the stored corrected dark exactly (`pattern_disk` = the saved 12 Dec pattern; the rebuilt `use` cannot match exactly).
 - [ ] Step 2: Cycle `stack_to_sensor`. Identity H returns the input; shift-only H matches `cv2.warpAffine(..., WARP_INVERSE_MAP)` within 1e-4; 2-D input with `border=1` gives 1s outside. RED → implement → GREEN → commit.
 - [ ] Step 3: Cycle `bad_mask`. A star and a blob above `lev` are masked and dilated 15×15; flat sky is not. RED → port → GREEN → commit.
 - [ ] Step 4: Cycle `ok_mask`. Pinned toy: a warped bad region and a streak line are False. RED → implement → GREEN → commit.
@@ -301,3 +301,4 @@ Golden tests skip only when their `.npz` is absent, never when rawsky is missing
   10. G9 orientation re-confirmed.
   11. `-maximize`: what it does to the output frame and origin, to zero-masked pixels, and to the `.seq` H.
   12. Streaming: whether one stack of hundreds of frames (192 deep_20s subs) runs within RAM and disk, with peak memory and time.
+  13. Repeatability: whether Siril gives bit-identical stacks from run to run. The frozen stacker does not, so every 1b comparison needs a tolerance.
