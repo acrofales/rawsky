@@ -173,3 +173,51 @@ def test_disk_guard(tmp_path, monkeypatch):
         disk_guard(tmp_path)
     _usage(monkeypatch, 6.1)
     disk_guard(tmp_path)
+
+
+_ID = "1 0 0 0 1 0 0 0 1"
+_SH = "1 0 -7 0 1 -3 0 0 1"
+
+
+def _seq(tmp_path, s_line, rlines):
+    p = tmp_path / "x.seq"
+    p.write_text(s_line + "\nL 1\n" + "\n".join(rlines) + "\n")
+    return p
+
+
+def test_read_registration_colour_layer(tmp_path):
+    p = _seq(
+        tmp_path,
+        "S 'my seq' 1 3 3 5 0 6 0 0 0",
+        [f"R1 4 4 0.9 0 0.003 20 H {_ID}", f"R1 4 4 0.9 0 0.003 20 H {_SH}", "R1 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0"],
+    )
+    mats = read_registration(p, 200)
+    np.testing.assert_array_equal(mats[0], np.eye(3))
+    np.testing.assert_allclose(mats[1], [[1, 0, -7], [0, 1, -3], [0, 0, 1]])
+    assert mats[2] is None
+
+
+def test_read_registration_first_registered_layer(tmp_path):
+    p = _seq(
+        tmp_path,
+        "S 'f_' 1 2 2 5 0 6 0 0 0",
+        ["R0 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0", "R0 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0"]
+        + [f"R1 4 4 0.9 0 0.003 20 H {_ID}", f"R1 4 4 0.9 0 0.003 20 H {_SH}"],
+    )
+    mats = read_registration(p, 200)  # R1, not R0 and not a concatenation
+    assert len(mats) == 2 and mats[1][0, 2] == -7
+
+
+def test_read_registration_ambiguous_reference(tmp_path):
+    p = _seq(
+        tmp_path,
+        "S 'f_' 1 4 4 5 3 6 0 0 0",
+        [f"R1 4 4 0.9 0 0.003 20 H {_ID}"] + [f"R1 4 4 0.9 0 0.003 20 H {_SH}"] * 3,
+    )
+    with pytest.raises(ValueError, match="setref"):
+        read_registration(p, 200)
+
+
+def test_read_registration_none(tmp_path):
+    with pytest.raises(ValueError, match="registration"):
+        read_registration(_seq(tmp_path, "S 'f_' 1 1 1 5 0 6 0 0 0", ["I 1 1"]), 200)

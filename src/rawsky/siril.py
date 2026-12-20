@@ -5,6 +5,7 @@
 """Siril bridge: FITS in/out, registration, stack command, script runner."""
 
 import os
+import re
 import shutil
 import subprocess
 import warnings
@@ -99,17 +100,32 @@ def run(
 
 
 def read_registration(seq_path, height: int) -> list[np.ndarray | None]:
-    """3x3 image->reference matrices (float64, top-down px) from a Siril .seq; None if unregistered.
+    """Per-image 3x3 image->reference matrices (float64, top-down px, as stored) from a .seq.
 
-    Measured on Siril 1.4.5 (translation and rotation tests): the H in the .seq is already in
-    top-down pixel coordinates, so it is returned as stored. `height` is kept for the
-    interface and is not needed.
+    Measured on Siril 1.4.5: the H in the .seq already works on top-down arrays, so no flip is
+    applied (`height` is kept for the interface, unused). None marks an unregistered image.
+    Colour sequences keep registration on layer 1 (`R1`), mono on `R0`: the first layer with
+    any registration is used. Raises ValueError if there is none, or if the S-line reference
+    image is not the identity (plain `register` auto-picks a reference but stores H relative
+    to frame 1): use `setref` (1-based) before `register`, or `register -2pass`.
     """
-    mats = []
-    for line in Path(seq_path).read_text().splitlines():
-        if line.startswith("R0 "):
-            h = np.array(line.split(" H ")[1].split(), dtype=np.float64).reshape(3, 3)
-            mats.append(h if h.any() else None)
+    text = Path(seq_path).read_text().splitlines()
+    layers: dict[str, list] = {}
+    for line in text:
+        m = re.match(r"R(\S+) .* H (.*)$", line)
+        if m:
+            h = np.array(m.group(2).split(), dtype=np.float64).reshape(3, 3)
+            layers.setdefault(m.group(1), []).append(h if h.any() else None)
+    mats = next((v for v in layers.values() if any(h is not None for h in v)), None)
+    if mats is None:
+        raise ValueError(f"no registration in {seq_path}: run `register` first")
+    s_line = next(line for line in text if line.startswith("S "))
+    ref = int(s_line.rsplit("'", 1)[1].split()[4])  # after the closing quote: names can have spaces
+    if mats[ref] is None or not np.allclose(mats[ref], np.eye(3), atol=1e-6):
+        raise ValueError(
+            f"reference image {ref} (0-based) is not the identity: matrices are relative to "
+            "another frame. Use `setref` before `register`, or `register -2pass`."
+        )
     return mats
 
 
