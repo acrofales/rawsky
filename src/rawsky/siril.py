@@ -6,7 +6,11 @@
 
 import os
 import shutil
+import warnings
 from pathlib import Path
+
+import numpy as np
+from astropy.io import fits
 
 
 def find_siril() -> Path:
@@ -21,3 +25,34 @@ def find_siril() -> Path:
     if found is None:
         raise FileNotFoundError("siril-cli not found: set RAWSKY_SIRIL or add it to PATH")
     return Path(found)
+
+
+def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
+    """Write float data (top-down (H,W) or (H,W,3)) as a Siril FITS: bottom-up, channels first."""
+    data = np.asarray(data)
+    if data.dtype.kind != "f":
+        raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
+    if not expect_zeros and (data == 0).mean() > 0.001:
+        warnings.warn(
+            "more than 0.1 % exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
+        )
+    out = data[::-1].astype(np.float32)
+    if out.ndim == 3:
+        out = out.transpose(2, 0, 1)
+    hdr = fits.Header() if header is None else header.copy()
+    hdr["ROWORDER"] = "BOTTOM-UP"
+    if bayer:
+        hdr["BAYERPAT"] = bayer
+    fits.PrimaryHDU(np.ascontiguousarray(out), hdr).writeto(path, overwrite=True)
+
+
+def read_fits(path):
+    """Read a Siril FITS as float32, top-down, channels last."""
+    with fits.open(path) as h:
+        data = h[0].data.astype(np.float32)
+        hdr = h[0].header
+    if data.ndim == 3:
+        data = data.transpose(1, 2, 0)
+    if hdr.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN":
+        data = data[::-1]
+    return np.ascontiguousarray(data), hdr

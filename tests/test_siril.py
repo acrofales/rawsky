@@ -2,9 +2,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import pytest
+import warnings
 
-from rawsky.siril import find_siril
+import numpy as np
+import pytest
+from astropy.io import fits
+
+from rawsky.siril import find_siril, read_fits, write_fits
 
 
 def test_find_siril_env(tmp_path, monkeypatch):
@@ -30,3 +34,52 @@ def test_find_siril_nothing(monkeypatch):
     monkeypatch.setenv("PATH", "")
     with pytest.raises(FileNotFoundError):
         find_siril()
+
+
+def test_fits_roundtrip(tmp_path):
+    rng = np.random.default_rng(0)
+    img = rng.random((6, 8, 3), dtype=np.float32) + 1
+    write_fits(tmp_path / "a.fit", img, header=fits.Header({"EXPTIME": 30.0}), bayer="RGGB")
+    with fits.open(tmp_path / "a.fit") as h:
+        raw, hdr = h[0].data, h[0].header
+    assert raw.shape == (3, 6, 8)
+    np.testing.assert_array_equal(raw[1], img[::-1, :, 1])  # rows reversed on disk
+    assert hdr["ROWORDER"] == "BOTTOM-UP"
+    assert hdr["BAYERPAT"] == "RGGB"
+    back, bh = read_fits(tmp_path / "a.fit")
+    assert back.dtype == np.float32
+    np.testing.assert_array_equal(back, img)
+    assert bh["EXPTIME"] == 30.0
+    mono = img[..., 0]
+    write_fits(tmp_path / "m.fit", mono)
+    np.testing.assert_array_equal(read_fits(tmp_path / "m.fit")[0], mono)
+
+
+def test_read_fits_row_order(tmp_path):
+    a = np.arange(6, dtype=np.float32).reshape(2, 3) + 1
+    for order, expect in (("TOP-DOWN", a), ("BOTTOM-UP", a[::-1]), (None, a[::-1])):
+        hdr = fits.Header()
+        if order:
+            hdr["ROWORDER"] = order
+        fits.writeto(tmp_path / "r.fit", a, hdr, overwrite=True)
+        np.testing.assert_array_equal(read_fits(tmp_path / "r.fit")[0], expect)
+
+
+def test_write_refuses_uint16(tmp_path):
+    with pytest.raises(TypeError):
+        write_fits(tmp_path / "u.fit", np.ones((4, 4), np.uint16))
+
+
+def test_write_warns_on_zeros(tmp_path):
+    img = np.ones((100, 100), np.float32)
+    img[:2] = 0  # 2 % zeros
+    with pytest.warns(UserWarning, match="zeros"):
+        write_fits(tmp_path / "z.fit", img)
+
+
+def test_write_expect_zeros_silent(tmp_path):
+    img = np.ones((100, 100), np.float32)
+    img[:2] = 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        write_fits(tmp_path / "z.fit", img, expect_zeros=True)
