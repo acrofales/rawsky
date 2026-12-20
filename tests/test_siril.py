@@ -279,3 +279,51 @@ def test_run_relative_workdir(tmp_path, monkeypatch):
 def test_write_refuses_inf(tmp_path):
     with pytest.raises(ValueError, match="NaN or inf"):
         write_fits(tmp_path / "i.fit", np.full((4, 4), np.inf, np.float32))
+
+
+def test_read_fits_compressed(tmp_path):
+    """Siril's `setcompress 1` puts the image in HDU 1; masks (exact zeros) must survive."""
+    img = np.random.default_rng(0).normal(0.02, 1e-3, (64, 80, 3)).astype(np.float32)
+    img[10:20] = 0
+    write_fits(tmp_path / "a.fit", img, expect_zeros=True)
+    with fits.open(tmp_path / "a.fit") as h:
+        fits.CompImageHDU(h[0].data, h[0].header, compression_type="RICE_1", quantize_level=16, quantize_method=2).writeto(
+            tmp_path / "a.fit.fz"
+        )
+    back, hdr = read_fits(tmp_path / "a.fit.fz")
+    assert back.shape == img.shape and hdr["ROWORDER"] == "BOTTOM-UP"
+    np.testing.assert_array_equal(back == 0, img == 0)
+    np.testing.assert_allclose(back, img, atol=1e-4)
+
+
+def _exit_codes(monkeypatch, codes):
+    calls = []
+
+    def fake(args, **kw):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, codes[len(calls) - 1], stdout="log: x\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    return calls
+
+
+def test_run_retries_access_violation(tmp_path, monkeypatch):
+    """Siril 1.4.5 rarely dies with 0xC0000005 while it computes weights; the same script then works."""
+    calls = _exit_codes(monkeypatch, [3221225477, 3221225477, 0])
+    with pytest.warns(UserWarning, match="crashed"):
+        run("x\n", tmp_path, siril="siril")
+    assert len(calls) == 3
+
+
+def test_run_gives_up_after_retries(tmp_path, monkeypatch):
+    calls = _exit_codes(monkeypatch, [3221225477] * 5)
+    with pytest.warns(UserWarning), pytest.raises(SirilError, match="3221225477"):
+        run("x\n", tmp_path, siril="siril")
+    assert len(calls) == 3
+
+
+def test_run_does_not_retry_real_errors(tmp_path, monkeypatch):
+    calls = _exit_codes(monkeypatch, [1, 0])
+    with pytest.raises(SirilError):
+        run("x\n", tmp_path, siril="siril")
+    assert len(calls) == 1

@@ -15,6 +15,8 @@ from typing import Literal
 import numpy as np
 from astropy.io import fits
 
+_ACCESS_VIOLATION = 0xC0000005
+
 
 def find_siril() -> Path:
     """Siril CLI from RAWSKY_SIRIL, else siril-cli on PATH."""
@@ -52,10 +54,11 @@ def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
 
 
 def read_fits(path):
-    """Read a Siril FITS as float32, top-down, channels last."""
+    """Read a Siril FITS, plain or compressed (.fit.fz), as float32, top-down, channels last."""
     with fits.open(path) as h:
-        data = h[0].data.astype(np.float32)
-        hdr = h[0].header
+        hdu = next(x for x in h if x.header.get("NAXIS", 0) >= 2)  # compressed: HDU 0 is empty
+        data = hdu.data.astype(np.float32)
+        hdr = hdu.header
     if data.ndim == 3:
         data = data.transpose(1, 2, 0)
     if hdr.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN":
@@ -80,19 +83,27 @@ def run(
     siril=None,
     raise_on=("ignoring weights", "allowed only with"),
     allow=(),
+    retries=2,
 ) -> str:
-    """Run a Siril script in workdir and return its log; raise SirilError on failure."""
+    """Run a Siril script in workdir and return its log; raise SirilError on failure.
+
+    Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is
+    retried, up to `retries` times, so the script must be safe to run again from the start."""
     exe = find_siril() if siril is None else siril
     workdir = Path(workdir).resolve()  # Siril changes directory before it opens the script
     path = workdir / "rawsky.ssf"
     path.write_bytes(("requires 1.4.0\nset32bits\n" + script).encode())
-    r = subprocess.run(
-        [str(exe), "-d", str(workdir), "-s", str(path)],
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+    for left in range(retries, -1, -1):
+        r = subprocess.run(
+            [str(exe), "-d", str(workdir), "-s", str(path)],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if r.returncode != _ACCESS_VIOLATION or not left:
+            break
+        warnings.warn("Siril crashed (access violation), running the script again", UserWarning, stacklevel=2)
     log = r.stdout + r.stderr
     if r.returncode != 0:
         raise SirilError(f"siril exited with {r.returncode}:\n{log[-2000:]}")
