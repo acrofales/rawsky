@@ -2,13 +2,22 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import subprocess
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pytest
 from astropy.io import fits
 
-from rawsky.siril import find_siril, read_fits, stack_command, write_fits
+from rawsky.siril import (
+    SirilError,
+    find_siril,
+    read_fits,
+    run,
+    stack_command,
+    write_fits,
+)
 
 
 def test_find_siril_env(tmp_path, monkeypatch):
@@ -97,3 +106,42 @@ def test_stack_command():
 def test_stack_command_bad_weight():
     with pytest.raises(ValueError):
         stack_command("f_", "out", weight="wfwhm")
+
+
+def _fake_run(monkeypatch, log, code=0, seen=None):
+    def fake(args, **kw):
+        assert isinstance(args, list) and "shell" not in kw
+        if seen is not None:
+            seen["args"] = args
+            seen["script"] = Path(args[args.index("-s") + 1]).read_text()
+        return subprocess.CompletedProcess(args, code, stdout=log, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+
+
+def test_run_prepends_header(tmp_path, monkeypatch):
+    seen = {}
+    _fake_run(monkeypatch, "log: all good\n", seen=seen)
+    out = run("convert f\n", tmp_path, siril=tmp_path / "siril-cli.exe")
+    assert seen["script"] == "requires 1.4.0\nset32bits\nconvert f\n"
+    assert seen["args"][0] == str(tmp_path / "siril-cli.exe")
+    assert str(tmp_path) in seen["args"]
+    assert "all good" in out
+
+
+@pytest.mark.parametrize("phrase", ["ignoring weights", "allowed only with"])
+def test_run_raises_on_phrase(tmp_path, monkeypatch, phrase):
+    _fake_run(monkeypatch, f"log: Warning: {phrase} here\n")
+    with pytest.raises(SirilError, match=phrase):
+        run("x\n", tmp_path, siril="siril")
+
+
+def test_run_allow(tmp_path, monkeypatch):
+    _fake_run(monkeypatch, "log: -weight allowed only with rejection\n")
+    assert run("x\n", tmp_path, siril="siril", allow=("with rejection",))
+
+
+def test_run_raises_on_exit(tmp_path, monkeypatch):
+    _fake_run(monkeypatch, "log: boom\n", code=1)
+    with pytest.raises(SirilError, match="boom"):
+        run("x\n", tmp_path, siril="siril")

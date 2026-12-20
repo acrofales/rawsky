@@ -6,6 +6,7 @@
 
 import os
 import shutil
+import subprocess
 import warnings
 from pathlib import Path
 from typing import Literal
@@ -64,3 +65,34 @@ def stack_command(seq, out, weight: Literal["noise", "nbstack"] = "noise") -> st
     if weight not in ("noise", "nbstack"):
         raise ValueError(f"weight must be 'noise' or 'nbstack', got {weight!r}")
     return f"stack {seq} rej w 3 3 -norm=add -weight={weight} -32b -out={out}"
+
+
+class SirilError(RuntimeError):
+    """Siril failed, or logged a phrase that means a flag was ignored."""
+
+
+def run(
+    script,
+    workdir,
+    siril=None,
+    raise_on=("ignoring weights", "allowed only with"),
+    allow=(),
+) -> str:
+    """Run a Siril script in workdir and return its log; raise SirilError on failure."""
+    exe = find_siril() if siril is None else siril
+    path = Path(workdir) / "rawsky.ssf"
+    path.write_bytes(("requires 1.4.0\nset32bits\n" + script).encode())
+    r = subprocess.run(
+        [str(exe), "-d", str(workdir), "-s", str(path)],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    log = r.stdout + r.stderr
+    if r.returncode != 0:
+        raise SirilError(f"siril exited with {r.returncode}:\n{log[-2000:]}")
+    for line in log.splitlines():
+        if any(p in line for p in raise_on) and not any(a in line for a in allow):
+            raise SirilError(f"siril warned: {line.strip()}")
+    return log
