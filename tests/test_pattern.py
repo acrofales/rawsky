@@ -43,3 +43,36 @@ def test_stack_to_sensor_border():
         got = pattern.stack_to_sensor(img, h, (50, 60), border=1)
         assert (got[:, 40:] == 1).all() and (got[40:] == 1).all()  # in every channel
         assert (got[:39, :39] == 0).all()
+
+
+def toy_bad():
+    """128x160 sky (sigma 1) with a star at (x 40, y 30) and a 40 ADU blob at (x 110, y 80)."""
+    r = np.random.default_rng(0)
+    y, x = np.mgrid[:128, :160].astype(np.float32)
+    star = 200 * np.exp(-((x - 40) ** 2 + (y - 30) ** 2) / 4.5)
+    blob = 40 * np.exp(-((x - 110) ** 2 + (y - 80) ** 2) / 450)
+    return (r.normal(0, 1, (128, 160)) + star + blob).astype(np.float32)
+
+
+# fmt: off
+BAD_ROWS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 21, 22, 23, 23, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 24, 23, 23, 21, 15, 0, 0, 0, 0, 0, 0, 0, 24, 31, 35, 39, 41, 45, 47, 49, 51, 51, 53, 55, 55, 57, 57, 59, 59, 59, 59, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61, 59, 59, 59, 59, 57, 57, 55, 55, 53, 51, 51, 49, 47, 45, 41, 39, 35, 31, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+# fmt: on
+
+
+def test_bad_mask_toy():
+    g = toy_bad()
+    before = g.copy()
+    bad = pattern.bad_mask(g, 12.0)
+    assert bad.dtype == np.float32 and set(np.unique(bad)) == {0, 1}
+    assert bad.sum() == 3840
+    assert bad.sum(1).astype(int).tolist() == BAD_ROWS
+    assert {k: bad[k] for k in [(0, 0), (30, 40), (30, 60), (80, 110), (80, 60)]} == {
+        (0, 0): 0, (30, 40): 1, (30, 60): 0, (80, 110): 1, (80, 60): 0}
+    np.testing.assert_array_equal(g, before)
+
+
+def test_bad_mask_lev_is_a_level():
+    """A flat area has no structure to find: it is masked only when it is brighter than `lev`."""
+    flat = np.full((60, 60), 20, np.float32)
+    assert not pattern.bad_mask(flat, 25.0).any()
+    assert pattern.bad_mask(flat, 12.0).all()
