@@ -80,3 +80,24 @@ def test_registration_colour_setref_warp(tmp_path):
     warped = cv2.warpAffine(frame2, mats[1][:2], (200, 200))
     np.testing.assert_allclose(warped[20:-20, 20:-20], siril_out[20:-20, 20:-20], atol=0.01)
     assert np.abs(frame2 - siril_out)[20:-20, 20:-20].max() > 0.1  # the warp is not a no-op
+
+
+@pytest.mark.parametrize("order", ["BOTTOM-UP", "TOP-DOWN"])
+def test_registration_matches_siril_for_both_row_orders(tmp_path, order):
+    """Frames from other software can be TOP-DOWN: warping read_fits arrays must still match Siril's output."""
+    import cv2
+    from astropy.io import fits
+
+    m = _sample_module()
+    for i, s in enumerate([(0, 0), (7, 3), (-4, 9)], 1):
+        img = m.frame(*s)
+        hdr = fits.Header({"ROWORDER": order})
+        fits.writeto(tmp_path / f"f_{i:05d}.fit", (img if order == "TOP-DOWN" else img[::-1]).copy(), hdr)
+    run("convert f\nsetref f_ 1\nregister f_\n", tmp_path)
+    mats = read_registration(tmp_path / "f_.seq", 200, top_down_files=order == "TOP-DOWN")
+    for k, (dx, dy) in ((1, (7, 3)), (2, (-4, 9))):
+        np.testing.assert_allclose(mats[k][:2, 2], (-dx, -dy), atol=0.1)
+        frame, _ = read_fits(tmp_path / f"f_{k + 1:05d}.fit")
+        siril_out, _ = read_fits(tmp_path / f"r_f_{k + 1:05d}.fit")
+        warped = cv2.warpAffine(frame, mats[k][:2], (200, 200))
+        np.testing.assert_allclose(warped[20:-20, 20:-20], siril_out[20:-20, 20:-20], atol=0.01)

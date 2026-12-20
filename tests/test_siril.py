@@ -255,3 +255,27 @@ def test_write_refuses_nan(tmp_path):
     img[1, 1] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         write_fits(tmp_path / "n.fit", img)
+
+
+def test_read_registration_top_down_files(tmp_path):
+    """Frames stored TOP-DOWN: Siril's H is in flipped rows, ours is F @ H @ F with F: y -> 199 - y."""
+    seq = _seq(tmp_path, "S 'f_' 1 2 2 5 0 6 0 0 0", [f"R0 4 4 0.9 0 0.003 20 H {_ID}", "R0 4 4 0.9 0 0.003 20 H 1 0.5 -7 0.25 1 3 0 0 1"])
+    np.testing.assert_allclose(
+        read_registration(seq, 200, top_down_files=True)[1], [[1, -0.5, 92.5], [-0.25, 1, -3], [0, 0, 1]]
+    )
+
+
+def test_run_relative_workdir(tmp_path, monkeypatch):
+    """Siril changes directory first, so both paths must be absolute."""
+    seen = {}
+    _fake_run(monkeypatch, "ok\n", seen=seen)
+    (tmp_path / "rel").mkdir()
+    monkeypatch.chdir(tmp_path)
+    run("x\n", "rel", siril="siril")
+    args = [str(a) for a in seen["args"]]
+    assert str(tmp_path / "rel") in args and str(tmp_path / "rel" / "rawsky.ssf") in args
+
+
+def test_write_refuses_inf(tmp_path):
+    with pytest.raises(ValueError, match="NaN or inf"):
+        write_fits(tmp_path / "i.fit", np.full((4, 4), np.inf, np.float32))

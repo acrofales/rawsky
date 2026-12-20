@@ -1,10 +1,10 @@
 # rawsky: core package, example gallery and private recipes — design
 
-Date: 2026-12-19. Status: draft for Andrew's approval.
+Date: 2026-12-19. Status: approved 20 Dec 2026; milestone 1a built.
 
 ## Intent
 
-Andrew's astrophotography code (now `rawsky/src/`, ~75 scripts, one git repo, private on GitHub as `acrofales/rawsky`)
+Andrew's astrophotography code (now `rawsky/src/`, ~75 scripts, one git repo, private on GitHub)
 grew image by image. A handful of its methods do things that Siril, PixInsight and the Python astronomy libraries
 do not. The aim is to lift those methods into a clean public package, **rawsky**, that could become an astropy
 affiliated package (reviewed through pyOpenSci), while the code that made his finished images keeps working.

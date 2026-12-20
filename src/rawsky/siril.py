@@ -35,8 +35,8 @@ def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
     data = np.asarray(data)
     if data.dtype.kind != "f":
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
-    if np.isnan(data).any():
-        raise ValueError("NaN in data: masks are exact zeros, a NaN turns a Siril stack to NaN")
+    if not np.isfinite(data).all():
+        raise ValueError("NaN or inf in data: masks are exact zeros, a NaN turns a Siril stack to NaN")
     if not expect_zeros and (data == 0).mean() > 0.001:
         warnings.warn(
             "more than 0.1 % exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
@@ -83,7 +83,8 @@ def run(
 ) -> str:
     """Run a Siril script in workdir and return its log; raise SirilError on failure."""
     exe = find_siril() if siril is None else siril
-    path = Path(workdir) / "rawsky.ssf"
+    workdir = Path(workdir).resolve()  # Siril changes directory before it opens the script
+    path = workdir / "rawsky.ssf"
     path.write_bytes(("requires 1.4.0\nset32bits\n" + script).encode())
     r = subprocess.run(
         [str(exe), "-d", str(workdir), "-s", str(path)],
@@ -101,17 +102,19 @@ def run(
     return log
 
 
-def read_registration(seq_path, height: int) -> list[np.ndarray | None]:
-    """Per-image 3x3 image->reference matrices (float64, top-down px, as stored) from a .seq.
+def read_registration(seq_path, height: int, top_down_files=False) -> list[np.ndarray | None]:
+    """Per-image 3x3 image->reference matrices (float64) from a .seq, for arrays from `read_fits`.
 
-    Measured on Siril 1.4.5: the H in the .seq already works on top-down arrays, so no flip is
-    applied (`height` is kept for the interface, unused). None marks an unregistered image.
+    Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, `write_fits`) the stored
+    H works on top-down arrays as it is. For frames whose header says ROWORDER = TOP-DOWN, as some
+    capture software writes, it is in flipped rows: pass `top_down_files=True` to convert it, with
+    `height` the rows of a frame. None marks an unregistered image.
     Colour sequences keep registration on layer 1 (`R1`), mono on `R0`: the first layer with
     any registration is used. Raises ValueError if there is none, or if the S-line reference
     image is not the identity (plain `register` auto-picks a reference but stores H relative
     to frame 1): use `setref` (1-based) before `register`, or `register -2pass`.
     """
-    text = Path(seq_path).read_text().splitlines()
+    text = Path(seq_path).read_text(encoding="utf-8", errors="replace").splitlines()
     layers: dict[str, list] = {}
     for line in text:
         m = re.match(r"R(\S+) .* H (.*)$", line)
@@ -138,6 +141,9 @@ def read_registration(seq_path, height: int) -> list[np.ndarray | None]:
             f"reference image {ref} (0-based) is not the identity: matrices are relative to "
             "another frame. Use `setref` before `register`, or `register -2pass`."
         )
+    if top_down_files:
+        flip = np.array([[1, 0, 0], [0, -1, height - 1], [0, 0, 1]], np.float64)
+        mats = [None if h is None else flip @ h @ flip for h in mats]
     return mats
 
 

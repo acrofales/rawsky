@@ -1,9 +1,18 @@
 # rawsky
 
-Raw-to-final astrophotography processing for a mirrorless camera on a small
-tracker: calibration, stacking, star colour from catalogues, and honest
-stretching. The theme is that every pixel in a final comes from the frames;
-nothing is painted in.
+Measured corrections for deep-sky stacks from a camera on a small tracker.
+[Siril](https://siril.org) calibrates, registers and stacks; rawsky measures
+what is in the frames and prepares what Siril consumes. Nothing is painted in.
+
+- `rawsky.streaks`: find satellite streaks in a sub, save them, mask them.
+- `rawsky.pattern`: measure the sensor pattern that drifts through a stack
+  (walking noise) and put it into the master dark.
+- `rawsky.hdr`: merge stacks of different exposures, for bright cores.
+- `rawsky.siril`: write and read FITS the way Siril expects, read its
+  registration, run scripts and fail loudly when a flag is ignored.
+
+Planned: transparency weights, star colour checked against Gaia. Stretching and
+a stacker are out of scope.
 
 Status: pre-alpha (`0.0.1.dev0`).
 
@@ -12,19 +21,39 @@ Status: pre-alpha (`0.0.1.dev0`).
 ```
 python -m venv .venv
 .venv/Scripts/pip install -e ".[dev]"   # Linux/macOS: .venv/bin/pip
-pytest -m "not siril"
+.venv/Scripts/python -m pytest -m "not siril"
+```
+
+## Example: mask the streaks of one sub
+
+`residual` compares a registered sub with the stack; the lines come out in the
+pixels of that frame.
+
+```python
+from rawsky import siril, streaks
+
+sub, header = siril.read_fits("r_pp_light_00001.fit")  # top-down, RGB
+ref, _ = siril.read_fits("stack.fit")
+bright = ref[..., 1] > 0.1  # stars and nebula: ignored by the finder
+
+lines = streaks.find(
+    streaks.residual(sub[..., 1], ref[..., 1], bright), ew_deg=0, length_px=300
+)
+masked = streaks.apply_zero(sub, lines)  # exact zeros are "no data" for Siril
+siril.write_fits("m_00001.fit", masked, header, expect_zeros=True)
 ```
 
 ## Siril
 
-Stacking steps call the Siril command-line program. Point `RAWSKY_SIRIL` at
+`rawsky.siril.run` calls the Siril command-line program. Point `RAWSKY_SIRIL` at
 the `siril-cli` executable. Tests that need it are marked `siril` and are
 skipped in CI.
 
 ## Generative AI disclosure
 
-Most of this code was written with Claude (Anthropic). The author reviewed it
-and validated it against the author's earlier results.
+Most of this code was written and reviewed with Claude (Anthropic), under the
+author's direction. The ported methods are tested against the results of the
+author's earlier scripts.
 
 ## Licence
 

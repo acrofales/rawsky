@@ -110,7 +110,7 @@ def test_merge_toy():
     cover = (layers[0][0] != 0).all(2) & (layers[1][0] != 0).all(2)
     assert cover.sum() == 30184
     assert hdr.window(cover) == (slice(6, 160), slice(4, 200))
-    np.testing.assert_allclose(fits[2.5][:2], (11.989657446282246, -5.861933424047915), rtol=1e-6)
+    np.testing.assert_allclose(fits[2.5][:2], (11.989657446282246, -5.861933424047915), rtol=1e-5)  # 2e-6 off without AVX2
     assert fits[2.5][2] == 380 and fits[30.0] == (1.0, 0.0, 0)
     assert (src == 1).sum() == 27755  # 1 = long, 0 = short
     assert list(np.flatnonzero(np.diff(src[80])) + 1) == [4, 83, 138]
@@ -139,3 +139,18 @@ def test_merge_refuses_equal_exposures():
     img = np.full((8, 8, 3), 100.0, np.float32)
     with pytest.raises(ValueError, match="same exposure"):
         hdr.merge([(img, 30, 5), (img, 30, 8)], 4000.0)
+
+
+@pytest.mark.parametrize(("secs", "what"), [((1, 10), "long"), ((20, 30), "short")])
+def test_merge_needs_a_long_and_a_short_layer(secs, what):
+    img = np.full((8, 8, 3), 100.0, np.float32)
+    with pytest.raises(ValueError, match=f"no {what} layer.*long_s=20"):
+        hdr.merge([(img, s, 5) for s in secs], 4000.0)
+
+
+def test_window_refuses_a_cover_without_a_full_rectangle():
+    cover = np.ones((40, 40), bool)
+    cover[2, 5] = False
+    cover[0:2] = True
+    with pytest.raises(ValueError, match="rectangle"):
+        hdr.window(cover)

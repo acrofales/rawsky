@@ -18,15 +18,26 @@ def read_sidecar(path) -> np.ndarray:
     return np.loadtxt(path, ndmin=2)
 
 
+def _rows(lines):
+    """(n, 5) rows from sidecar lines or from `find`, whose 6th column (SNR) is dropped."""
+    a = np.asarray(lines, np.float64)
+    if a.size == 0:
+        return np.zeros((0, 5))
+    if a.ndim != 2 or a.shape[1] not in (5, 6):
+        raise ValueError(f"lines must be rows of x0 y0 x1 y1 half_width [snr], got shape {a.shape}")
+    return a[:, :5]
+
+
 def write_sidecar(path, lines) -> None:
-    np.savetxt(path, np.asarray(lines).reshape(-1, 5), fmt="%.1f")
+    """Write rows x0 y0 x1 y1 half_width, 0.1 px; the output of `find` can be passed as it is."""
+    np.savetxt(path, _rows(lines), fmt="%.1f")
 
 
 def mask(shape, lines, offset=(0, 0)) -> np.ndarray:
-    """True under the streaks. Lines are x0 y0 x1 y1 half_width; offset (x0, y0) is subtracted from the endpoints."""
+    """True under the streaks. Lines are x0 y0 x1 y1 half_width (or rows of `find`); offset (x0, y0) is subtracted from the endpoints."""
     m = np.zeros(shape, np.uint8)
     ox, oy = offset
-    for x0, y0, x1, y1, hw in np.asarray(lines).reshape(-1, 5):
+    for x0, y0, x1, y1, hw in _rows(lines):
         cv2.line(m, (round(x0 - ox), round(y0 - oy)), (round(x1 - ox), round(y1 - oy)), 1, 2 * round(hw) + 1)
     return m.astype(bool)
 

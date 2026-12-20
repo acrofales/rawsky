@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "rawsky"
 version = "0.0.1.dev0"
-description = "Raw-to-final astrophotography processing"
+description = "Measured corrections for astrophotography stacks: streak masks, walking noise, HDR, and a Siril bridge"
 readme = "README.md"
 license = "MPL-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["numpy>=2", "scipy", "astropy>=6", "opencv-python-headless"]
+dependencies = ["numpy>=2", "astropy>=6", "opencv-python-headless"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]

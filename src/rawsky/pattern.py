@@ -59,7 +59,7 @@ def sub_residual(cfa, bayer, stack_back, ok) -> tuple[np.ndarray, float]:
     """One calibrated sub minus the stack: (residual float32, noise). 0 = not used (not `ok`, or a 4 sigma outlier).
 
     cfa: (h, w); bayer: 2x2 channel of each site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
-    from `stack_to_sensor`. Each Bayer site is centred on its own median; noise is the mean of the four sigmas
+    from `stack_to_sensor`, at the scale of this sub (undo any transparency scaling). Each Bayer site is centred on its own median; noise is the mean of the four sigmas
     (NaN, with a warning, if a site has no usable pixel; the residual there is 0)."""
     r, ok, noise = np.array(cfa, np.float32), np.array(ok, bool), []
     for y in range(2):
@@ -122,5 +122,7 @@ def combine(A, B, na, nb) -> tuple[np.ndarray, float]:
 def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
     """Master dark (float32) that also takes out `pattern`, as measured on subs divided by `flat`.
 
-    Without `flat`, the pattern is added as it is: for subs that were not flat-fielded."""
+    flat: normalised, i.e. divided by its global mean, as Siril applies it (a raw master flat would scale the
+    pattern by its mean). dark and pattern must be in the same units. Without `flat`, the pattern is added as it
+    is: for subs that were not flat-fielded."""
     return (dark + (pattern if flat is None else pattern * flat)).astype(np.float32)

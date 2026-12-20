@@ -56,7 +56,8 @@ def window(cover):
     xs = np.nonzero(cover[h // 4 : 3 * h // 4].all(0))[0]
     ys = np.nonzero(cover[:, xs].all(1))[0]
     win = (slice(int(ys.min()), int(ys.max()) + 1), slice(int(xs.min()), int(xs.max()) + 1))
-    assert cover[win].all()
+    if not cover[win].all():
+        raise ValueError("no rectangle of full cover: the cover has holes")
     return win
 
 
@@ -79,6 +80,9 @@ def merge(layers, sat, cover=None, long_s=20):
         cover = np.logical_and.reduce([(im != 0).all(2) for im in imgs])
     longs = [i for i in range(len(imgs)) if secs[i] >= long_s]
     shorts = sorted((i for i in range(len(imgs)) if secs[i] < long_s), key=secs.__getitem__)
+    for what, group in (("long", longs), ("short", shorts)):
+        if not group:
+            raise ValueError(f"no {what} layer: exposures {secs} with long_s={long_s}")
     ref = max(longs, key=T.__getitem__)
     order = shorts + longs
     ramps = {i: valid_ramp(imgs[i], sat) * cover for i in order}

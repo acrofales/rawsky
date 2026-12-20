@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import numpy as np
+import pytest
 
 from rawsky import streaks
 
@@ -172,3 +173,22 @@ EW = {0.0: -0.00013125963965075264, 30.0: -30.000048039811592, -45.0: 44.9998143
 def test_ew_angle():
     for rot, want in EW.items():
         assert abs(streaks.ew_angle(toy_wcs(rot), (600, 800)) - want) <= 1e-9
+
+
+def test_find_rows_go_straight_into_sidecar_and_mask(tmp_path):
+    """find returns 6 columns (last = SNR); 5 rows of 6 must not be read as 6 rows of 5."""
+    five = np.array([[5.0 + 10 * i, 4.0, 5.0 + 10 * i, 40.0, 1.0] for i in range(5)])
+    found = np.c_[five, [9.0, 8.0, 7.0, 6.5, 6.1]]
+    streaks.write_sidecar(tmp_path / "a.txt", found)
+    np.testing.assert_array_equal(streaks.read_sidecar(tmp_path / "a.txt"), five)
+    m = streaks.mask((60, 80), found)
+    assert m[20, [5, 15, 25, 35, 45]].all() and not m[20, [10, 20, 30, 40, 60]].any()
+    np.testing.assert_array_equal(m, streaks.mask((60, 80), five))
+
+
+@pytest.mark.parametrize("bad", [np.ones((5, 4)), np.ones((5, 7)), np.ones(10)])
+def test_lines_of_wrong_width_are_refused(tmp_path, bad):
+    with pytest.raises(ValueError, match="x0 y0 x1 y1 half_width"):
+        streaks.mask((60, 80), bad)
+    with pytest.raises(ValueError, match="x0 y0 x1 y1 half_width"):
+        streaks.write_sidecar(tmp_path / "b.txt", bad)
