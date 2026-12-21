@@ -2,6 +2,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import sys
+import warnings
+
 import numpy as np
 import pytest
 
@@ -72,3 +75,26 @@ def test_pattern_as_a_plain_string_gives_the_same_result():
 def test_unknown_pattern_lists_the_valid_ones():
     with pytest.raises(ValueError, match="RGGB, BGGR, GRBG, GBRG"):
         debayer.bilinear(np.zeros((4, 4), np.float32), "RGBG")
+
+
+@pytest.fixture(scope="module")
+def colour_demosaicing():
+    """Without matplotlib, `colour` puts MagicMock modules in sys.modules; they would break astropy in later tests."""
+    before = set(sys.modules)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # colour warns on import when matplotlib is absent
+        cd = pytest.importorskip("colour_demosaicing")
+    for name in set(sys.modules) - before:
+        if type(sys.modules[name]).__name__ == "MagicMock":
+            del sys.modules[name]
+    return cd
+
+
+@pytest.mark.parametrize("pattern", PATTERNS)
+def test_matches_the_reference_bilinear(pattern, colour_demosaicing):
+    """Textbook bilinear: the same result as colour-demosaicing (Losson et al. 2010) away from the 1 px border,
+    where they reflect the edge pixel and we do not."""
+    cd = colour_demosaicing
+    cfa = np.random.default_rng(3).random((40, 50)).astype(np.float32) * 1000
+    ref = cd.demosaicing_CFA_Bayer_bilinear(cfa.astype(np.float64), str(pattern))
+    np.testing.assert_allclose(bilinear(cfa, pattern)[1:-1, 1:-1], ref[1:-1, 1:-1], rtol=1e-5, atol=1e-3)

@@ -26,9 +26,11 @@ def bilinear(cfa, pattern: BayerPattern | str) -> np.ndarray:
     """Calibrated CFA frame (H, W) -> float32 RGB (H, W, 3): missing values are the mean of their neighbours
     of the same colour.
 
-    Each channel uses its own pixels only, so a star keeps its flux in every channel. Every Siril 1.4.5
-    debayer (`-debayer`: RCD, its own bilinear and the rest) rebuilds red and blue from green detail and
-    a smoothed colour difference, assuming colour changes slowly. A star is 2-3 px across, so its colour
+    Textbook bilinear: each channel uses its own pixels only, so a star keeps its flux in every channel
+    (same kernels as colour-demosaicing's `demosaicing_CFA_Bayer_bilinear`, Losson et al. 2010; tested).
+    Every Siril 1.4.5 debayer (`-debayer`) rebuilds red and blue from green detail and a smoothed colour
+    difference, assuming colour changes slowly. That includes Siril's "bilinear", which is not bilinear: it
+    calls librtprocess's `bayerfast_demosaic` (gradient-weighted green, R = G - mean(G - R)), a preview method. A star is 2-3 px across, so its colour
     is smoothed towards the sky's. Measured 20 Dec 2026 on a G9 M42 2.5 s layer, against the raw counts:
     - raw (red ~ half of green): stars 3-13 % too red;
     - white-balanced first, then debayered, then the balance undone: blue, orange and H-alpha stars
