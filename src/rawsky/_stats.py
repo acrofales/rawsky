@@ -10,7 +10,10 @@ import numpy as np
 def mad0(x, axis=None):
     """Robust sigma of values that should be 0 (residuals, high-passed images): 1.4826 * median(|x|).
 
-    Unlike astropy.stats.mad_std, it does not subtract the data's own median first, so an offset counts as
-    error instead of being hidden. With mad_std, hdr.fit_scale finds an offset of -5.1 where the truth is -7.5.
+    Its callers test |x| < k * sigma or x > k * sigma around 0, so sigma is measured around 0 as well.
+    astropy.stats.mad_std measures around the data's median, and astropy has no zero-centred variant
+    (median_absolute_deviation uses one `func` for both the centre and the outer median).
+    The 1.4826 assumes the core is normal: true for stack residuals (M42 HDR fit: 1-99 % quantiles within
+    0.05 sigma of a Gaussian); stars and hot pixels make heavy tails, which is why a median is used.
     """
     return 1.4826 * np.median(np.abs(x), axis)

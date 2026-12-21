@@ -63,7 +63,11 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
     sparse star fields: off by 10x). Returns (a, b, pixels used).
     percentile: 0-100; lower uses more pixels (more sky, less range), the result barely changes (50-99 tested).
     clip_rounds, clip_sigma: iterative clip of what the layers do not share: stars only the long layer shows,
-        seeing differences, hot pixels. 0 rounds = a plain least-squares fit.
+        seeing differences, hot pixels. 0 rounds = a plain least-squares fit. One sigma for all levels although
+        noise grows with signal (M42: 0.47 ADU on sky, 2.4 at 800-3000 ADU): a clip per level moved the scale
+        < 0.5 % on four scenes (recipes validation/m1b), so it is kept simple.
+    Limit: `ref` must be the cleaner layer, its noise small next to its signal range over the fitted pixels
+    (a deeper stack). A long layer as noisy as its own signal biases the scale high (Hyades test: 23 for 12).
     """
     if not (0 <= percentile < 100 and clip_rounds >= 0 and clip_sigma > 0):
         raise ValueError(f"need 0 <= percentile < 100, clip_rounds >= 0 and clip_sigma > 0; got {percentile}, {clip_rounds}, {clip_sigma}")
