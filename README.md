@@ -64,9 +64,9 @@ skipped in CI.
 
 ## Generative AI disclosure
 
-Most of this code was written and reviewed with Claude (Anthropic), under the
-author's direction. The ported methods are tested against the results of the
-author's earlier scripts.
+Most of this code was written with Claude (Anthropic), under the author's
+direction. The author reviewed it, and the ported methods are tested against
+the results of the author's earlier scripts.
 
 ## Licence
 
