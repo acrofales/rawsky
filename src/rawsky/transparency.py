@@ -105,7 +105,15 @@ def measure(
 
 def scales(results: dict, exposures: dict) -> tuple[dict, list]:
     """Factor to multiply each sub by before Siril: to the longest exposure, then divided by its transparency.
-    Returns (factors, names left out because their transparency is unknown)."""
+    Returns (factors, names left out because their transparency is unknown).
+
+    Stack the scaled subs with Siril's own ``-weight=noise`` (its default). Measured on four M31 sets against the
+    old stacker: noise weights pass on all four (8x8 noise -1.0 to -15 %, half-flux radius within 1.6 %); ``wfwhm``
+    missed (+7 % noise on 10 Dec) and no weights only matched. The scale already undoes the dimming, so a thin-cloud
+    sub is left with its extra noise only, which is exactly what noise weighting down-weights.
+
+    One number per sub is ill-defined under patchy cloud (stars dimmed unevenly): there the result depends on
+    which stars were measured. Check ``Transparency.scatter``; above ~0.1 the sub was cloudy."""
     t_max = max(exposures.values())
     out, left = {}, []
     for name, res in results.items():
