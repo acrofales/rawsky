@@ -88,6 +88,21 @@ def test_saturated_and_masked_stars_are_left_out():
     assert np.isfinite(f[0]) and np.isnan(f[1])
 
 
+def test_zeros_count_as_data_when_asked():
+    # a frame clipped at 0 (not Siril 32-bit) has real zeros in a dark sky
+    xy = np.array([[100.0, 100.0]])
+    img = _render(xy, [1e4], (200, 200), sky=0.0, noise=0.0)
+    img[88, 100] = 0.0
+    assert np.isnan(T.star_flux(img, xy, 10)[0])
+    assert T.star_flux(img, xy, 10, mask_zeros=False)[0] == pytest.approx(
+        1e4, rel=0.005
+    )
+    r = T.measure(
+        np.tile(img, (1, 1)), xy, [1e4], np.eye(3), min_stars=1, mask_zeros=False
+    )
+    assert r.rel == pytest.approx(1.0, rel=0.005)
+
+
 def test_stars_near_the_edge_are_nan():
     img = np.ones((100, 100), np.float32)
     f = T.star_flux(img, np.array([[5.0, 50.0], [50.0, 50.0]]), 10)

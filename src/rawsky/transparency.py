@@ -37,11 +37,14 @@ def _offsets(r_in, r_out):
     return dy[m], dx[m]
 
 
-def star_flux(img, xy, r=R_AP, *, annulus=ANNULUS, sat=None) -> np.ndarray:
+def star_flux(
+    img, xy, r=R_AP, *, annulus=ANNULUS, sat=None, mask_zeros=True
+) -> np.ndarray:
     """Aperture sum minus the background ring's mean, for each (x, y) (rounded to the nearest pixel).
 
-    NaN for a star whose ring leaves the frame, whose aperture or ring touches an exact zero (a Siril mask),
-    or whose aperture has a pixel at or above `sat`.
+    NaN for a star whose ring leaves the frame, whose aperture has a pixel at or above `sat`, or (with
+    `mask_zeros`) whose aperture or ring touches an exact zero: a Siril mask, in 32-bit calibrated data that
+    keeps negative values. Pass `mask_zeros=False` for frames clipped at 0, where a dark sky has real zeros.
     """
     if r <= 0 or not 0 <= annulus[0] < annulus[1]:
         raise ValueError(
@@ -65,7 +68,9 @@ def star_flux(img, xy, r=R_AP, *, annulus=ANNULUS, sat=None) -> np.ndarray:
     a = img[y[:, None] + ady, x[:, None] + adx].astype(np.float64)
     b = img[y[:, None] + bdy, x[:, None] + bdx].astype(np.float64)
     f = a.sum(1) - a.shape[1] * b.mean(1)
-    bad = (a == 0).any(1) | (b == 0).any(1)
+    bad = np.zeros(len(f), bool)
+    if mask_zeros:
+        bad |= (a == 0).any(1) | (b == 0).any(1)
     if sat is not None:
         bad |= (a >= sat).any(1)
     out[ok] = np.where(bad, np.nan, f)
@@ -82,14 +87,15 @@ def measure(
     annulus=ANNULUS,
     sat=None,
     min_stars=MIN_STARS,
+    mask_zeros=True,
 ):
     """Transparency of one sub against the reference stars (`ref_xy`, `ref_flux` from `star_flux` on the
     reference). `h_sub_to_ref`: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference."""
     ref_xy = np.asarray(ref_xy, np.float64)
     p = np.c_[ref_xy, np.ones(len(ref_xy))] @ np.linalg.inv(h_sub_to_ref).T
-    f = star_flux(sub, p[:, :2] / p[:, 2:], r, annulus=annulus, sat=sat) / np.asarray(
-        ref_flux, np.float64
-    )
+    xy = p[:, :2] / p[:, 2:]
+    f = star_flux(sub, xy, r, annulus=annulus, sat=sat, mask_zeros=mask_zeros)
+    f = f / np.asarray(ref_flux, np.float64)
     f = f[np.isfinite(f) & (f > 0)]
     if len(f) < min_stars:
         return Transparency(np.nan, np.nan, len(f))
