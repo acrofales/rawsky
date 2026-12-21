@@ -1,0 +1,110 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""Per-sub transparency from star photometry, and the scale each sub gets before Siril stacks it.
+
+Each sub's stars are measured at the reference stars' positions (mapped with Siril's registration) and
+compared with the same stars in a reference: the median flux ratio is the sub's transparency (haze, thin
+cloud, extinction). Multiplying the sub by exposure ratio / transparency puts every sub on one flux scale, so
+Siril's noise weights then weigh hazy subs down. Measure on the green channel of calibrated, debayered subs.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+R_AP = 10.0
+"""Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux."""
+ANNULUS = (4.0, 10.0)
+"""Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky."""
+MIN_STARS = 20
+"""Fewer usable stars than this -> transparency unknown (NaN), the sub is left out."""
+
+
+@dataclass(frozen=True)
+class Transparency:
+    rel: float  # median star flux / reference flux (NaN when unknown)
+    scatter: float  # robust spread of the per-star ratios, relative
+    n: int  # stars used
+
+
+def _offsets(r_in, r_out):
+    k = int(np.ceil(r_out))
+    dy, dx = np.mgrid[-k : k + 1, -k : k + 1]
+    rr = np.hypot(dy, dx)
+    m = (rr > r_in) & (rr <= r_out)
+    return dy[m], dx[m]
+
+
+def star_flux(img, xy, r=R_AP, *, annulus=ANNULUS, sat=None) -> np.ndarray:
+    """Aperture sum minus the background ring's mean, for each (x, y) (rounded to the nearest pixel).
+
+    NaN for a star whose ring leaves the frame, whose aperture or ring touches an exact zero (a Siril mask),
+    or whose aperture has a pixel at or above `sat`.
+    """
+    if r <= 0 or not 0 <= annulus[0] < annulus[1]:
+        raise ValueError(
+            f"need r > 0 and 0 <= annulus[0] < annulus[1], got r={r}, annulus={annulus}"
+        )
+    img = np.asarray(img)
+    x, y = np.round(np.asarray(xy, np.float64)).astype(int).T
+    edge = int(np.ceil(r + annulus[1]))
+    ok = (
+        (x >= edge)
+        & (y >= edge)
+        & (x < img.shape[1] - edge)
+        & (y < img.shape[0] - edge)
+    )
+    out = np.full(len(x), np.nan)
+    if not ok.any():
+        return out
+    x, y = x[ok], y[ok]
+    ady, adx = _offsets(-1, r)
+    bdy, bdx = _offsets(r + annulus[0], r + annulus[1])
+    a = img[y[:, None] + ady, x[:, None] + adx].astype(np.float64)
+    b = img[y[:, None] + bdy, x[:, None] + bdx].astype(np.float64)
+    f = a.sum(1) - a.shape[1] * b.mean(1)
+    bad = (a == 0).any(1) | (b == 0).any(1)
+    if sat is not None:
+        bad |= (a >= sat).any(1)
+    out[ok] = np.where(bad, np.nan, f)
+    return out
+
+
+def measure(
+    sub,
+    ref_xy,
+    ref_flux,
+    h_sub_to_ref,
+    *,
+    r=R_AP,
+    annulus=ANNULUS,
+    sat=None,
+    min_stars=MIN_STARS,
+):
+    """Transparency of one sub against the reference stars (`ref_xy`, `ref_flux` from `star_flux` on the
+    reference). `h_sub_to_ref`: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference."""
+    ref_xy = np.asarray(ref_xy, np.float64)
+    p = np.c_[ref_xy, np.ones(len(ref_xy))] @ np.linalg.inv(h_sub_to_ref).T
+    f = star_flux(sub, p[:, :2] / p[:, 2:], r, annulus=annulus, sat=sat) / np.asarray(
+        ref_flux, np.float64
+    )
+    f = f[np.isfinite(f) & (f > 0)]
+    if len(f) < min_stars:
+        return Transparency(np.nan, np.nan, len(f))
+    m = np.median(f)
+    return Transparency(float(m), float(1.4826 * np.median(np.abs(f - m)) / m), len(f))
+
+
+def scales(results: dict, exposures: dict) -> tuple[dict, list]:
+    """Factor to multiply each sub by before Siril: to the longest exposure, then divided by its transparency.
+    Returns (factors, names left out because their transparency is unknown)."""
+    t_max = max(exposures.values())
+    out, left = {}, []
+    for name, res in results.items():
+        if np.isfinite(res.rel) and res.rel > 0:
+            out[name] = t_max / (exposures[name] * res.rel)
+        else:
+            left.append(name)
+    return out, left
