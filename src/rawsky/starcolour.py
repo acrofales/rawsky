@@ -105,9 +105,11 @@ extrapolated 20x or more from the faint wing."""
 R_MIN = 4.0
 """Smallest circle, px. Phase A: below 4 px the circle misses the leftover of a 2-3 px HFR core (Hyades r 4 was right,
 r 3 was not tried)."""
-CAP_HFR = 3.0
-"""Largest circle = CAP_HFR x the field's half-flux radius. Provisional: Phase A's candidate rule (M31 ~9 px, DC ~8,
-M33 ~7 were each field's best); Phase B Task 4 measures it on five fields."""
+CIRCLE_SIGMA = 3.0
+"""Default circle: as far out as the star's own modelled light (green) stays above this many sky sigmas, and no further
+than half the way to its nearest comparable neighbour. Phase B Task 4 (recipes validation/m3/b_cap_result.txt): on
+Hyades, DC, Pleiades, M33 and M31 it beat or tied each field's best fixed circle on four and missed M31 by 4 % scatter;
+no single multiple of the HFR (2x, 3x, 4x) passed on any four. Provisional until the Task 7 rebuilds (Andrew, 22 Dec)."""
 NEIGHBOUR_DMAG = 2.0
 """For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
 and their leftover is small (Phase A psf_fit.nn_dist)."""
@@ -425,6 +427,7 @@ def star_fluxes(
     fit_depth=FIT_DEPTH,
     r_min=R_MIN,
     r_cap=None,
+    circle_sigma=CIRCLE_SIGMA,
     neighbour_dmag=NEIGHBOUR_DMAG,
     fit_radius=FIT_RADIUS,
 ) -> Fluxes:
@@ -434,7 +437,8 @@ def star_fluxes(
        (one sparse linear least-squares solve per channel; clipped pixels left out). This assigns each pixel's light
        to the stars that sent it, so neighbours no longer bleed into each other.
     2. For each scored star (down to `score_g_max`, centre on the frame): its fitted flux plus the leftover light
-       inside a circle of half the distance to its nearest comparable neighbour, from `r_min` to `r_cap`. The
+       inside a circle reaching as far as its own modelled light stays above `circle_sigma` x sky noise, at most half
+       the distance to its nearest comparable neighbour and at least `r_min` (or a fixed `r_cap`, if given). The
        leftover holds whatever the average PSF got wrong about this star (focus, a position 0.4 px off on an
        undersampled core), so its own shape no longer biases its colour. Stars with a clipped pixel in the circle,
        or a circle off the frame, keep the plain fit.
@@ -455,7 +459,9 @@ def star_fluxes(
     fit_depth : float
         Extra magnitudes fitted but not returned.
     r_min, r_cap : float
-        Circle limits, px. ``r_cap=None``: `CAP_HFR` x ``model.hfr``.
+        Circle limits, px. ``r_cap=None``: each star's own, from `circle_sigma` (up to the PSF radius).
+    circle_sigma : float
+        Sky sigmas above which a star's modelled light counts for its circle.
     neighbour_dmag : float
         A neighbour for the circle is at most this much fainter.
     fit_radius : float
@@ -488,13 +494,20 @@ def star_fluxes(
     clip = img >= CLIP_FRACTION * np.asarray(model.sat, float)
     F, bad, left = _fit(resid, clip, model, xy, fit_radius)
     s = np.nonzero((g <= score_g_max) & (xy[:, 0] >= 0) & (xy[:, 1] >= 0) & (xy[:, 0] < W) & (xy[:, 1] < H))[0]
-    cap = max(CAP_HFR * model.hfr, r_min) if r_cap is None else float(r_cap)
+    cap = float(model.radius) if r_cap is None else float(r_cap)
     tree = cKDTree(xy)
     nn = np.full(len(s), np.inf)
     for a, (i, js) in enumerate(zip(s, tree.query_ball_point(xy[s], 2 * cap))):
         d = [np.hypot(*(xy[j] - xy[i])) for j in js if j != i and g[j] < g[i] + neighbour_dmag]
         nn[a] = min(d) if d else np.inf
-    r = np.clip(nn / 2, r_min, cap)
+    if r_cap is None:
+        rc, prof = _radial_profile(model, img.shape)
+        seen = np.maximum(F[s, 1], 0)[:, None] * prof[None, :] >= circle_sigma * noise[1]
+        reach = np.where(seen.any(1), rc[np.where(seen, np.arange(len(rc)), -1).max(1)] + 0.5, r_min)
+        nn_r = np.minimum(nn / 2, reach)
+    else:
+        nn_r = nn / 2
+    r = np.clip(nn_r, r_min, max(cap, r_min))
     out = F[s].copy()
     clipped = np.zeros(len(s), bool)
     anyclip = clip.any(2)
@@ -600,6 +613,17 @@ def shrink(t, flux, r, noise, *, n_ref=SHRINK_N_REF) -> np.ndarray:
     bright = bright[ok[bright]]
     tau2 = mad_std(t[bright]) ** 2
     return t * tau2 / (tau2 + var_t)
+
+
+def _radial_profile(model, shape):
+    """Mean green PSF light per pixel in 1 px rings at the field centre, unit flux. -> ring centres (px), means."""
+    H, W = shape[:2]
+    R = model.radius
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
+    rr = np.hypot(yy, xx)
+    c = model.psf[1].evaluate(xx + W / 2, yy + H / 2, 1.0, W / 2, H / 2)
+    rb = np.arange(R + 1)
+    return rb + 0.5, np.array([c[(rr >= r) & (rr < r + 1)].mean() for r in rb])
 
 
 def _paint_profile(model, shape, tail_fit=TAIL_FIT_HFR):

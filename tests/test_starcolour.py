@@ -239,7 +239,7 @@ def test_star_fluxes_circle_rule():
     f = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, r_cap=9.0)
     assert f.r[:2].tolist() == [6.0, 6.0]  # half of 12 px
     assert f.r[2] == 9.0  # the 4 px neighbour is 5 mag fainter: capped
-    assert SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30).r[2] == pytest.approx(SC.CAP_HFR * m.hfr)
+    assert SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30).r[2] > SC.R_MIN  # no fixed cap: its own light sets it
 
 
 def test_star_fluxes_position_check_skips_stars_at_the_edge():
@@ -388,3 +388,17 @@ def test_paint_bright_star_owns_its_far_halo_when_the_psf_tail_is_unmeasured():
     tm = SC.paint(PAINT_SHAPE, np.array([[100.0, 100.0], [130.0, 100.0]]), flux, np.array([0.3, -0.4]), m, halo_sigma=1e-9)
     assert tm[100, 70] == 0.3  # 30 px out on the far side: the bright star's glow
     assert tm[100, 130] == -0.4  # the neighbour (30x fainter) keeps its own core
+
+
+def test_star_fluxes_circle_follows_the_star_own_light():
+    """Default circle: as far out as the star's own modelled light stays above CIRCLE_SIGMA x sky noise (Phase B
+    Task 4: beat or tied the best fixed circle on four of five fields)."""
+    xy = np.array([[70.0, 150.0], [200.0, 150.0], [330.0, 150.0]])
+    flux = np.array([3e1, 1e5, 1e7])
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    m = S.exact_model(noise=1.0)
+    r = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30).r
+    assert r[0] == SC.R_MIN  # too faint to be seen beyond the smallest circle
+    assert SC.R_MIN < r[1] < r[2] <= m.radius
+    loose = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, circle_sigma=1.0).r
+    assert loose[1] > r[1]  # a lower threshold reaches further out
