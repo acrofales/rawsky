@@ -114,3 +114,14 @@ def test_glow_spread_finds_a_patch_and_not_a_clean_halo():
 
 def test_glow_is_nan_near_the_edge():
     assert np.isnan(K.glow(_glow_image(), np.array([[10.0, 100.0]]))[0])
+
+
+def test_glow_skips_sectors_below_the_floor():
+    """Sky noise beyond the halo has random colour; below `floor` a sector does not count (Phase A stick.glow)."""
+    rng = np.random.default_rng(4)
+    img = _glow_image() + rng.normal(0, 60.0, (201, 201, 3))  # halo ~20 at r 35 = 0.3 sigma
+    xy = np.array([[100.0, 100.0]])
+    noisy = K.glow(img, xy)[0]
+    floored = K.glow(img, xy, floor=K.GLOW_FLOOR_SIGMA * 60.0)[0]
+    assert noisy > K.GLOW_FLAG
+    assert not floored > K.GLOW_FLAG

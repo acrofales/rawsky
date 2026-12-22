@@ -49,6 +49,8 @@ GLOW_FLAG = 0.5
 Phase A twins; the blue speckles round Double Cluster core stars measured 0.6-1.2."""
 GLOW_RINGS = ((12, 20), (20, 30), (30, 40))
 """Halo rings, px from the star: outside the core (which is the star's own colour) and inside the halo."""
+GLOW_FLOOR_SIGMA = 3.0
+"""Sectors fainter than this many sky sigmas are left out of `glow` (Phase A stick.glow: 3 x the noisiest channel)."""
 GLOW_SECTORS = 8
 GLOW_MIN_PIXELS = 10
 """Fewer free pixels in a sector than this: that sector is not measured."""
@@ -190,7 +192,7 @@ def gaia_blended(stars, *, pixel_scale) -> np.ndarray:
 
 
 def glow(
-    img, stars_xy, *, sky=(0.0, 0.0, 0.0), others=None, mask_r=8, rings=GLOW_RINGS
+    img, stars_xy, *, sky=(0.0, 0.0, 0.0), floor=0.0, others=None, mask_r=8, rings=GLOW_RINGS
 ) -> np.ndarray:
     """Colour spread round each star's halo: the largest difference of t = ln(B/R) between sectors, over the rings.
 
@@ -204,6 +206,9 @@ def glow(
         Bright stars to check, px.
     sky : 3 floats
         Sky level per channel, subtracted first.
+    floor : float
+        A sector counts only where its median R and B are above this (after the sky): below it the "colour" is sky
+        noise. Pass `GLOW_FLOOR_SIGMA` x the sky noise per pixel, as Phase A did; 0 counts every sector.
     others : (m, 2) array, optional
         Every catalogue star; pixels within `mask_r` px of another star are left out (its own colour is not a patch).
     rings : tuple of (r_in, r_out)
@@ -215,7 +220,7 @@ def glow(
 
     Example
     -------
-    >>> flags = glow(rgb, bright_xy, sky=sky, others=all_xy) > GLOW_FLAG
+    >>> flags = glow(rgb, bright_xy, sky=sky, floor=GLOW_FLOOR_SIGMA * noise.max(), others=all_xy) > GLOW_FLAG
     """
     R = int(max(r for _, r in rings))
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1]
@@ -244,7 +249,7 @@ def glow(
                 m = (rr >= r0) & (rr < r1) & (sec == s) & free
                 if m.sum() >= GLOW_MIN_PIXELS:
                     v = np.median(q[m], 0)
-                    if v[0] > 0 and v[2] > 0:
+                    if v[0] > floor and v[2] > floor:
                         t[s] = np.log(v[2] / v[0])
             if np.isfinite(t).sum() > GLOW_SECTORS // 2:
                 out[i] = np.nanmax([out[i], np.nanmax(t) - np.nanmin(t)])

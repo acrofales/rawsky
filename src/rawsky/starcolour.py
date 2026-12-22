@@ -128,6 +128,10 @@ PAINT_OVER = 100.0
 (22 Dec 2026): a bright star's glow is one colour, but stars of comparable brightness (the Trapezium) keep theirs."""
 HALO_SIGMA = 1.0
 """A star's light is painted where it is above this many sky sigmas: below the noise the glow is not visible."""
+TAIL_FIT_HFR = (2.0, 4.0)
+"""`paint` fits a power law to the PSF's halo over this range (in HFR) and uses it beyond: the PSF stars' halo is lost
+in the noise further out. On the Double Cluster the range 2-4 HFR (slope -3.9) took the glow check from 9 to 0 flags of
+19 (2-5: 0, 3-6: 1; recipes validation/m3/b_paint_vsA.py)."""
 
 
 @dataclass(frozen=True)
@@ -598,6 +602,31 @@ def shrink(t, flux, r, noise, *, n_ref=SHRINK_N_REF) -> np.ndarray:
     return t * tau2 / (tau2 + var_t)
 
 
+def _paint_profile(model, shape, tail_fit=TAIL_FIT_HFR):
+    """The green PSF as a radial profile for painting, with its far halo a power law fitted to the measured halo.
+
+    The PSF comes from stars faint enough to be unclipped, so beyond a few HFR their halo is under the noise and the
+    stamp-edge sky leaves it negative; a bright star's glow is real there. -> f(r), light per pixel at radius r for unit
+    flux."""
+    H, W = shape[:2]
+    R = model.radius
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
+    rr = np.hypot(yy, xx)
+    c = model.psf[1].evaluate(xx + W / 2, yy + H / 2, 1.0, W / 2, H / 2)
+    rb = np.arange(R + 1)
+    prof = np.array([c[(rr >= r) & (rr < r + 1)].mean() for r in rb])
+    rc = rb + 0.5
+    lo, hi = tail_fit[0] * model.hfr, tail_fit[1] * model.hfr
+    k = (rc >= lo) & (rc <= hi) & (prof > 0)
+    if k.sum() < 2:
+        return lambda r: np.interp(r, rc, np.maximum(prof, 0))
+    slope, icpt = np.polyfit(np.log(rc[k]), np.log(prof[k]), 1)
+    meas = lambda r: np.interp(r, rc, np.maximum(prof, 0))
+    # beyond the fit range the larger of the measured halo and the power law: the tail only fills in where the
+    # measurement has failed
+    return lambda r: np.where(r <= hi, meas(r), np.maximum(meas(r), np.exp(icpt) * np.maximum(r, hi) ** slope))
+
+
 def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=HALO_SIGMA) -> np.ndarray:
     """Which colour each pixel gets: a map of t (NaN where no star is visible).
 
@@ -637,6 +666,7 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
     fg = np.asarray(flux, float)[:, 1]
     t = np.where(np.isfinite(t), np.asarray(t, float), 0.0)
     floor = halo_sigma * float(model.noise[1])
+    prof = _paint_profile(model, shape)
     best = np.zeros((H, W))  # strongest visible light so far
     owner = np.full((H, W), -1)
     top = np.zeros((H, W))  # flux of the brightest star whose halo covers the pixel
@@ -651,7 +681,7 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
         if y0 >= y1 or x0 >= x1:
             continue
         gy, gx = np.mgrid[y0:y1, x0:x1].astype(float)
-        light = fg[i] * model.psf[1].evaluate(gx, gy, 1.0, x, y)
+        light = fg[i] * prof(np.hypot(gx - x, gy - y))
         seen = light > floor
         b, o = best[y0:y1, x0:x1], owner[y0:y1, x0:x1]
         win = seen & (light > b)

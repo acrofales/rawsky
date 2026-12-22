@@ -366,3 +366,25 @@ def test_apply_keeps_luminance_and_t_zero_is_grey():
     assert np.array_equal(out[18:, 18:], rgb[18:, 18:])  # unpainted pixels unchanged
     b_over_r = out[10, 10, 2] / out[10, 10, 0]
     assert b_over_r == pytest.approx(np.exp(0.5), rel=1e-6)
+
+
+def test_paint_bright_star_owns_its_far_halo_when_the_psf_tail_is_unmeasured():
+    """Real PSFs come from faint stars: past ~5 HFR their halo is below the noise and the stamp-edge sky makes it
+    negative (DC, Phase B). The bright star must still own its glow there, not its faint neighbours or nobody."""
+    import dataclasses
+
+    from astropy.nddata import NDData
+    from photutils.psf import GriddedPSFModel
+
+    m = S.exact_model()
+    d = np.array(m.psf[1].data)
+    n = d.shape[-1]
+    yy, xx = np.mgrid[:n, :n]
+    rr = np.hypot(yy - n // 2, xx - n // 2) / m.psf[1].oversampling[0]
+    d = d - d[0][(rr > 19.5) & (rr < 20.5)].mean()  # an over-subtracted sky: the halo is negative beyond 20 px
+    g = GriddedPSFModel(NDData(d, meta={"grid_xypos": [(0.0, 0.0)], "oversampling": m.psf[1].oversampling[0]}))
+    m = dataclasses.replace(m, psf=(m.psf[0], g, m.psf[2]))
+    flux = np.c_[[1e6, 3e4]] * np.ones(3)
+    tm = SC.paint(PAINT_SHAPE, np.array([[100.0, 100.0], [130.0, 100.0]]), flux, np.array([0.3, -0.4]), m, halo_sigma=1e-9)
+    assert tm[100, 70] == 0.3  # 30 px out on the far side: the bright star's glow
+    assert tm[100, 130] == -0.4  # the neighbour (30x fainter) keeps its own core
