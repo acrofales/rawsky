@@ -123,6 +123,11 @@ WHITE_MIN_STARS = 20
 about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
 SHRINK_N_REF = 200
 """Brightest stars that set the natural spread of colours in `shrink` (the frozen recipe's 200)."""
+PAINT_OVER = 100.0
+"""Default flux ratio (5 mag) above which a bright star paints over the fainter stars inside its halo. Andrew's call
+(22 Dec 2026): a bright star's glow is one colour, but stars of comparable brightness (the Trapezium) keep theirs."""
+HALO_SIGMA = 1.0
+"""A star's light is painted where it is above this many sky sigmas: below the noise the glow is not visible."""
 
 
 @dataclass(frozen=True)
@@ -591,6 +596,89 @@ def shrink(t, flux, r, noise, *, n_ref=SHRINK_N_REF) -> np.ndarray:
     bright = bright[ok[bright]]
     tau2 = mad_std(t[bright]) ** 2
     return t * tau2 / (tau2 + var_t)
+
+
+def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=HALO_SIGMA) -> np.ndarray:
+    """Which colour each pixel gets: a map of t (NaN where no star is visible).
+
+    Each pixel takes the colour of the star whose modelled light there is strongest (green PSF x the star's green
+    flux), counted only where that light is above `halo_sigma` x the sky noise: the star's visible extent, set by
+    its own flux and the measured PSF. A star at least `paint_over` times fainter than a star whose halo it sits in
+    loses its pixels to the bright star, so a bright star's glow is one colour instead of a mottle of its faint
+    neighbours' colours. Stars closer in brightness keep their own colour (the Trapezium stays four stars). Stars
+    without a measured colour (NaN t: clipped out to their wings) are painted white.
+
+    Parameters
+    ----------
+    shape : (H, W, ...)
+        Image shape.
+    stars_xy : (n, 2) array
+        Star positions, px.
+    flux : (n, 3) array
+        Total fluxes (``Fluxes.flux``); the green flux sets each star's light.
+    t : array
+        Colour to paint per star, relative to white (after `shrink`).
+    model : PsfModel
+        The PSF (green) and sky noise.
+    paint_over : float
+        Flux ratio above which a bright star paints over a fainter star inside its halo (100 = 5 mag).
+    halo_sigma : float
+        A star's light counts where it is above this many sky sigmas.
+
+    Example
+    -------
+    >>> tmap = paint(img.shape, xy, f.flux, t, model)
+    >>> coloured = apply(star_layer, tmap)
+    """
+    if paint_over < 1 or halo_sigma <= 0:
+        raise ValueError(f"need paint_over >= 1 and halo_sigma > 0 (got {paint_over}, {halo_sigma})")
+    H, W = shape[:2]
+    xy = np.asarray(stars_xy, float)
+    fg = np.asarray(flux, float)[:, 1]
+    t = np.where(np.isfinite(t), np.asarray(t, float), 0.0)
+    floor = halo_sigma * float(model.noise[1])
+    best = np.zeros((H, W))  # strongest visible light so far
+    owner = np.full((H, W), -1)
+    top = np.zeros((H, W))  # flux of the brightest star whose halo covers the pixel
+    top_id = np.full((H, W), -1)
+    R = model.radius
+    for i in np.argsort(-np.nan_to_num(fg, nan=-1.0)):
+        if not fg[i] > 0:
+            continue
+        x, y = xy[i]
+        X, Y = int(np.rint(x)), int(np.rint(y))
+        y0, y1, x0, x1 = max(Y - R, 0), min(Y + R + 1, H), max(X - R, 0), min(X + R + 1, W)
+        if y0 >= y1 or x0 >= x1:
+            continue
+        gy, gx = np.mgrid[y0:y1, x0:x1].astype(float)
+        light = fg[i] * model.psf[1].evaluate(gx, gy, 1.0, x, y)
+        seen = light > floor
+        b, o = best[y0:y1, x0:x1], owner[y0:y1, x0:x1]
+        win = seen & (light > b)
+        b[win], o[win] = light[win], i
+        tp, ti = top[y0:y1, x0:x1], top_id[y0:y1, x0:x1]
+        first = seen & (ti < 0)  # brightest first: the first halo to reach a pixel is its brightest
+        tp[first], ti[first] = fg[i], i
+    over = (owner >= 0) & (top_id >= 0) & (fg[np.maximum(owner, 0)] * paint_over <= top)
+    owner = np.where(over, top_id, owner)
+    return np.where(owner >= 0, t[np.maximum(owner, 0)], np.nan)
+
+
+def apply(stars_rgb, t_map) -> np.ndarray:
+    """Colour a star layer: each painted pixel keeps its luminance (mean of R, G, B) and takes the colour t of its
+    star on the orange-white-blue line (B/R = e^t, G the geometric mean), as the frozen recipe did. Pixels with NaN
+    t are left as they are.
+
+    Example
+    -------
+    >>> coloured = apply(star_layer, paint(star_layer.shape, xy, f.flux, t, model))
+    """
+    rgb = np.asarray(stars_rgb, np.float32)
+    L = np.clip(rgb, 0, None).mean(2)
+    tm = np.nan_to_num(t_map, nan=0.0)
+    col = np.stack([np.exp(-tm / 2), np.ones_like(tm), np.exp(tm / 2)], -1)
+    col = col / col.mean(-1, keepdims=True)
+    return np.where(np.isfinite(t_map)[..., None], L[..., None] * col, rgb).astype(np.float32)
 
 
 def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Table:

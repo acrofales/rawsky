@@ -307,3 +307,62 @@ def test_shrink_keeps_nan():
     t = np.array([0.1, np.nan, 0.2] * 100)
     out = SC.shrink(t, np.full((300, 3), 1e5), np.full(300, 6.0), np.ones(3))
     assert np.isnan(out[1]) and np.isfinite(out[0])
+
+
+# --- paint, apply ---------------------------------------------------------------------------------------------------
+
+PAINT_SHAPE = (200, 200)
+
+
+def _paint(xy, gflux, t, **kw):
+    flux = np.c_[gflux, gflux, gflux].astype(float)
+    return SC.paint(PAINT_SHAPE, np.asarray(xy, float), flux, np.asarray(t, float), S.exact_model(), **kw)
+
+
+def test_paint_bright_star_paints_over_a_much_fainter_one_in_its_halo():
+    tm = _paint([[100, 100], [112, 100]], [1e5, 500], [0.3, -0.4])  # 200x fainter, 12 px out, inside the halo
+    owned = np.isfinite(tm)
+    assert owned[100, 112]  # the faint star's pixel is painted ...
+    assert np.all(tm[owned] == 0.3)  # ... with the bright star's colour: one colour, no patch
+
+
+def test_paint_keeps_the_faint_star_with_paint_over_higher():
+    tm = _paint([[100, 100], [112, 100]], [1e5, 500], [0.3, -0.4], paint_over=1000.0)
+    assert tm[100, 112] == -0.4
+
+
+def test_paint_stars_of_comparable_brightness_keep_their_own_colour():
+    xy = [[100, 100], [108, 100], [100, 107], [106, 109]]  # a Trapezium: within 1.5 mag, 6-10 px apart
+    t = [0.3, -0.2, 0.1, -0.5]
+    tm = _paint(xy, [1e5, 5e4, 3e4, 2.5e4], t)
+    assert [tm[y, x] for x, y in xy] == t
+
+
+def test_paint_pair_at_ratio_3_has_two_colours():
+    tm = _paint([[90, 100], [104, 100]], [3e4, 1e4], [0.4, -0.4])
+    assert tm[100, 90] == 0.4 and tm[100, 104] == -0.4
+
+
+def test_paint_no_star_no_paint_and_nan_colour_paints_white():
+    tm = _paint([[50, 50], [150, 150]], [1e5, 1e5], [0.2, np.nan])
+    assert np.isnan(tm[100, 10])  # far from every star
+    assert tm[150, 150] == 0.0  # a star without a measured colour is painted white
+
+
+def test_paint_rejects_bad_paint_over():
+    with pytest.raises(ValueError):
+        _paint([[50, 50]], [1e5], [0.1], paint_over=0.5)
+
+
+def test_apply_keeps_luminance_and_t_zero_is_grey():
+    rng = np.random.default_rng(3)
+    rgb = rng.uniform(0, 1, (20, 20, 3)).astype(np.float32)
+    tm = np.full((20, 20), np.nan)
+    tm[5:15, 5:15] = 0.5
+    tm[0:3, 0:3] = 0.0
+    out = SC.apply(rgb, tm)
+    assert np.allclose(out.mean(2)[5:15, 5:15], rgb.mean(2)[5:15, 5:15], rtol=1e-6)
+    assert np.allclose(out[0:3, 0:3, 0], out[0:3, 0:3, 2]) and np.allclose(out[0:3, 0:3, 0], out[0:3, 0:3, 1])
+    assert np.array_equal(out[18:, 18:], rgb[18:, 18:])  # unpainted pixels unchanged
+    b_over_r = out[10, 10, 2] / out[10, 10, 0]
+    assert b_over_r == pytest.approx(np.exp(0.5), rel=1e-6)
