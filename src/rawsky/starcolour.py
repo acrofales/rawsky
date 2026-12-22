@@ -47,6 +47,9 @@ ISOLATION_DMAG = 4.0
 STARS_PER_CELL = 100
 """Stars stacked into each grid point's PSF: the nearest usable stars to that point. Phase A stacked 100 per zone; on M33
 100 per point gave colour scatter 0.0457 against 0.0461 with 30 (Phase B, b_flux_diag.py)."""
+MIN_PSF_STARS = 30
+"""Fewer usable stars than this (or than stars_per_cell, if smaller): no PSF. Phase A needed 30 per zone for a stable halo
+(fewer -> it used the whole field's stars)."""
 PSF_MIN_SNR = 50.0
 """A PSF star's peak is at least this many sky sigmas above the sky (Phase A kept stars with a 50-sigma total)."""
 SAT_PERCENTILE = 99.999
@@ -239,8 +242,11 @@ def psf_model(
         peak = img[Y - 2 : Y + 3, X - 2 : X + 3].reshape(-1, 3).max(0)
         use[i] = np.all(peak < LINEAR_FRACTION * sat) and peak[1] - bg[Y, X, 1] > PSF_MIN_SNR * noise[1]
     k = np.nonzero(use)[0]
-    if len(k) < stars_per_cell:
-        raise ValueError(f"{len(k)} usable stars for the PSF, need {stars_per_cell} (isolated, unclipped, bright enough)")
+    if len(k) < min(stars_per_cell, MIN_PSF_STARS):
+        raise ValueError(
+            f"{len(k)} usable stars for the PSF, need {min(stars_per_cell, MIN_PSF_STARS)} (isolated, unclipped, bright enough)"
+        )
+    n_stack = min(stars_per_cell, len(k))  # sparse fields: fewer stars per point, each spread wider (see Limits)
     pts = [((i + 0.5) * W / grid, (j + 0.5) * H / grid) for j in range(grid) for i in range(grid)]
     planes = [[] for _ in range(3)]
     used = []
@@ -249,7 +255,7 @@ def psf_model(
     edge = np.hypot(yy, xx) > radius - EDGE_RING
     core = np.hypot(yy, xx) <= CENTROID_RADIUS
     for px, py in pts:
-        near = k[np.atleast_1d(tree.query([px, py], stars_per_cell)[1])]
+        near = k[np.atleast_1d(tree.query([px, py], n_stack)[1])]
         used.append(near)
         stack = []
         for x, y in xy[near]:

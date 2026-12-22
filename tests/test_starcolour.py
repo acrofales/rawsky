@@ -248,3 +248,9 @@ def test_star_fluxes_position_check_skips_stars_at_the_edge():
     img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
     f = SC.star_fluxes(img, _stars(xy, flux), S.exact_model(), score_g_max=30)
     assert len(f.index) == 7
+
+
+def test_psf_model_sparse_field_stacks_the_stars_it_has(lattice_field):
+    img, stars = lattice_field
+    m = SC.psf_model(img, stars[:60], grid=1, sat=NO_CLIP)  # fewer than STARS_PER_CELL, more than MIN_PSF_STARS
+    assert 30 <= len(m.used[0]) <= 60
