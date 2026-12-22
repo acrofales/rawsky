@@ -385,7 +385,9 @@ def test_paint_bright_star_owns_its_far_halo_when_the_psf_tail_is_unmeasured():
     g = GriddedPSFModel(NDData(d, meta={"grid_xypos": [(0.0, 0.0)], "oversampling": m.psf[1].oversampling[0]}))
     m = dataclasses.replace(m, psf=(m.psf[0], g, m.psf[2]))
     flux = np.c_[[1e6, 3e4]] * np.ones(3)
-    tm = SC.paint(PAINT_SHAPE, np.array([[100.0, 100.0], [130.0, 100.0]]), flux, np.array([0.3, -0.4]), m, halo_sigma=1e-9)
+    tm = SC.paint(
+        PAINT_SHAPE, np.array([[100.0, 100.0], [130.0, 100.0]]), flux, np.array([0.3, -0.4]), m, halo_sigma=1e-9, paint_over=100.0
+    )
     assert tm[100, 70] == 0.3  # 30 px out on the far side: the bright star's glow
     assert tm[100, 130] == -0.4  # the neighbour (30x fainter) keeps its own core
 
@@ -402,3 +404,10 @@ def test_star_fluxes_circle_follows_the_star_own_light():
     assert SC.R_MIN < r[1] < r[2] <= m.radius
     loose = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, circle_sigma=1.0).r
     assert loose[1] > r[1]  # a lower threshold reaches further out
+
+
+def test_paint_default_paints_over_stars_more_than_2_5_mag_fainter():
+    tm = _paint([[100, 100], [110, 100]], [1e5, 5e3], [0.3, -0.4])  # 20x fainter (3.3 mag), 10 px out
+    assert tm[100, 110] == 0.3
+    tm = _paint([[100, 100], [110, 100]], [1e5, 2e4], [0.3, -0.4])  # 5x fainter (1.7 mag): keeps its own
+    assert tm[100, 110] == -0.4

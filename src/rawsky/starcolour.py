@@ -125,9 +125,11 @@ WHITE_MIN_STARS = 20
 about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
 SHRINK_N_REF = 200
 """Brightest stars that set the natural spread of colours in `shrink` (the frozen recipe's 200)."""
-PAINT_OVER = 100.0
-"""Default flux ratio (5 mag) above which a bright star paints over the fainter stars inside its halo. Andrew's call
-(22 Dec 2026): a bright star's glow is one colour, but stars of comparable brightness (the Trapezium) keep theirs."""
+PAINT_OVER = 10.0
+"""Default flux ratio (2.5 mag) above which a bright star paints over the fainter stars inside its halo. Andrew's call
+(22 Dec 2026) from 1:1 sheets at 10x / 100x / 1000x of the Double Cluster h core and the Trapezium (recipes
+validation/m3/sheets/b_paint_*.jpg): at 100x and up, faint stars inside bright glows show as blue specks; 10x looked
+best on both. Glow flags were the same at all three. Stars within 2.5 mag of each other keep their own colour."""
 HALO_SIGMA = 1.0
 """A star's light is painted where it is above this many sky sigmas: below the noise the glow is not visible."""
 TAIL_FIT_HFR = (2.0, 4.0)
@@ -674,7 +676,7 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
     model : PsfModel
         The PSF (green) and sky noise.
     paint_over : float
-        Flux ratio above which a bright star paints over a fainter star inside its halo (100 = 5 mag).
+        Flux ratio above which a bright star paints over a fainter star inside its halo (10 = 2.5 mag).
     halo_sigma : float
         A star's light counts where it is above this many sky sigmas.
 
