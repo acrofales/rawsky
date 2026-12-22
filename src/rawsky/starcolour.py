@@ -32,7 +32,8 @@ from astropy.nddata import NDData
 from astropy.stats import SigmaClip
 from astropy.table import Table
 from photutils.background import Background2D, MedianBackground
-from photutils.psf import EPSFBuilder, EPSFStar, EPSFStars, GriddedPSFModel
+from photutils.psf import GriddedPSFModel
+from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
 PSF_RADIUS = 45
@@ -43,9 +44,9 @@ ISOLATION_PX = 50.0
 the 5 px Phase A used (bench.isolated), so no neighbour's core falls in the stamp."""
 ISOLATION_DMAG = 4.0
 """Neighbours fainter than this (< 2.5 % of the star's flux) are allowed in a PSF star's stamp (Phase A)."""
-STARS_PER_CELL = 30
-"""Stars stacked into each grid point's ePSF: the nearest usable stars to that point. Phase A needed at least 30 per
-zone for a stable halo (fewer -> it used all zones' stars)."""
+STARS_PER_CELL = 100
+"""Stars stacked into each grid point's PSF: the nearest usable stars to that point. Phase A stacked 100 per zone; on M33
+100 per point gave colour scatter 0.0457 against 0.0461 with 30 (Phase B, b_flux_diag.py)."""
 PSF_MIN_SNR = 50.0
 """A PSF star's peak is at least this many sky sigmas above the sky (Phase A kept stars with a 50-sigma total)."""
 SAT_PERCENTILE = 99.999
@@ -54,6 +55,11 @@ SAT_FRACTION = 0.98
 x 0.98, checked on the Phase A fields (bench.model). Pass `sat` when the camera's level is known."""
 LINEAR_FRACTION = 0.5
 """PSF stars peak below this fraction of saturation, clear of the sensor's non-linear top (Phase A, bench.model)."""
+CENTROID_RADIUS = 5
+"""PSF stamps are centred on the green centroid within this radius, px (Phase A, bench.model)."""
+SHIFT_ORDER = 3
+"""Spline order of the sub-pixel centring shift. Phase A shifted bilinearly (order 1), which softens the core: 3 % of a
+3.5 px FWHM core moved out of the central 3 px (tests)."""
 EDGE_RING = 4
 """PSF stamps: the sky is the median of the outer EDGE_RING px of each stamp (Phase A, bench.model)."""
 SKY_BOX = 64
@@ -61,8 +67,35 @@ SKY_BOX = 64
 core and small enough to follow a galaxy's disk."""
 SKY_MASK_R = 10
 """Catalogue stars are masked out to this radius, px, before the sky is measured (Phase A, psf_fit.background)."""
+SKY_EXCLUDE_PERCENT = 50.0
+"""A sky box is used when at most this share of it is masked; photutils fills the others from their neighbours. Its
+default (10 %) leaves no box in a cluster core or a dense star field (tests: one star per 60 px)."""
 GAIA_EPOCH = 2016.0
 """Gaia DR3 reference epoch (Gaia Collaboration, Vallenari et al. 2023)."""
+FIT_RADIUS = 12
+"""Pixels within this radius of each star enter the joint fit (core and inner halo; Phase A psf_fit.R_FIT). The fitted
+flux is the PSF's whole-stamp total, so the outer halo is accounted for by the PSF model itself."""
+FIT_DEPTH = 2.0
+"""The fit models stars this many magnitudes fainter than the faintest scored star. Phase A, Double Cluster: adding Gaia
+stars G 14-16 to a G <= 14 score cut the colour scatter 0.100 -> 0.082 (0.15-0.35 deg from the core 0.106 -> 0.064):
+unmodelled faint stars put their light into their neighbours' circles."""
+CLIP_FRACTION = 0.95
+"""Pixels at or above this fraction of the saturation level are left out of the fit (Phase A psf_fit)."""
+MIN_WING = 0.05
+"""A star whose unclipped fit pixels hold less of its PSF than this is not measured (NaN): its flux would be
+extrapolated 20x or more from the faint wing."""
+R_MIN = 4.0
+"""Smallest circle, px. Phase A: below 4 px the circle misses the leftover of a 2-3 px HFR core (Hyades r 4 was right,
+r 3 was not tried)."""
+CAP_HFR = 3.0
+"""Largest circle = CAP_HFR x the field's half-flux radius. Provisional: Phase A's candidate rule (M31 ~9 px, DC ~8,
+M33 ~7 were each field's best); Phase B Task 4 measures it on five fields."""
+NEIGHBOUR_DMAG = 2.0
+"""For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
+and their leftover is small (Phase A psf_fit.nn_dist)."""
+MAX_OFFSET_PX = 1.0
+"""A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of the core
+(Phase A matched Gaia to 0.4 px)."""
 
 
 @dataclass(frozen=True)
@@ -110,7 +143,13 @@ def sky(img, xy, *, box=SKY_BOX, mask_r=SKY_MASK_R):
     noise = np.empty(3)
     for c in range(3):
         b = Background2D(
-            img[..., c], box, mask=mask, filter_size=3, sigma_clip=SigmaClip(3.0), bkg_estimator=MedianBackground()
+            img[..., c],
+            box,
+            mask=mask,
+            filter_size=3,
+            sigma_clip=SigmaClip(3.0),
+            bkg_estimator=MedianBackground(),
+            exclude_percentile=SKY_EXCLUDE_PERCENT,
         )
         bg[..., c] = b.background
         noise[c] = b.background_rms_median
@@ -133,13 +172,13 @@ def psf_model(
     radius=PSF_RADIUS,
     isolation_px=ISOLATION_PX,
     isolation_dmag=ISOLATION_DMAG,
-    oversampling=1,
     sat=None,
 ) -> PsfModel:
     """Measure the PSF per channel on isolated stars, on a grid x grid set of points across the field.
 
-    Each grid point's PSF is a photutils ePSF (EPSFBuilder) of the `stars_per_cell` usable stars nearest to it;
-    between the points photutils' GriddedPSFModel interpolates. A refractor's halo changes across the field
+    Each grid point's PSF stacks the `stars_per_cell` usable stars nearest to it: each stamp's sky (its edge)
+    removed, all channels shifted by the green centroid, each channel divided by its own total, then the median
+    (Phase A's method, bench.model). Between the points photutils' GriddedPSFModel interpolates. A refractor's halo changes across the field
     (Phase A: Pleiades blue halo x4 at the centre, x2 at the edge), so `grid` = 1 is only right for small fields.
 
     Parameters
@@ -156,8 +195,6 @@ def psf_model(
         Stamp half-width, px.
     isolation_px, isolation_dmag : float
         PSF stars have no catalogue star brighter than G + `isolation_dmag` within `isolation_px`.
-    oversampling : int
-        ePSF oversampling. 1 recovers a 3.5 px FWHM PSF to 0.5 % per ring (tests); raise it for sharper cores.
     sat : 3 floats, optional
         Saturation level per channel; default from the data (`SAT_PERCENTILE`, `SAT_FRACTION`). On data with no
         clipped stars (HDR, synthetic) pass the real level, or the brightest half of the stars is left out.
@@ -171,10 +208,12 @@ def psf_model(
       from the point and the model follows the field less closely (tests: 10 stars per point were needed on a
       field with one star per 140 px).
 
-    Library check (milestone 3 Phase B, recipes ``validation/m3/b_psf_builder.py``): on the same stars, photutils'
-    EPSFBuilder and Phase A's own stacking (green-centroid shift, median) give halo-to-core B/R within 4 points
-    of each other on the Double Cluster, M33 and M31. That is far less than the 25 points by which that measure
-    changes between two samples of the same field's stars, so photutils is used.
+    Why not photutils' EPSFBuilder (milestone 3 Phase B, recipes ``validation/m3/b_flux_diag.py``): measured with
+    `star_fluxes` on the real M33 stack (circle 6 px, same stars, same grid), EPSFBuilder's per-channel PSFs give
+    a colour scatter of 0.058 against Gaia BP-RP, this stacking 0.045. EPSFBuilder centres and fits each channel on
+    its own; shifting every channel by the green centroid keeps the channels registered to each other, which is
+    what a colour needs. photutils' GriddedPSFModel is kept for the layout: Phase A's radial zones did a little
+    better on M33 (0.043), but a grid also follows tilted or off-axis optics, which radial zones cannot.
 
     Example
     -------
@@ -182,8 +221,8 @@ def psf_model(
     >>> model.hfr
     2.7
     """
-    if int(grid) < 1 or int(stars_per_cell) < 1 or int(oversampling) < 1:
-        raise ValueError(f"grid, stars_per_cell and oversampling must be >= 1 (got {grid}, {stars_per_cell}, {oversampling})")
+    if int(grid) < 1 or int(stars_per_cell) < 1:
+        raise ValueError(f"grid and stars_per_cell must be >= 1 (got {grid}, {stars_per_cell})")
     img = np.asarray(img, np.float32)
     H, W = img.shape[:2]
     xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
@@ -192,7 +231,7 @@ def psf_model(
     if sat is None:
         sat = np.array([np.percentile(img[::3, ::3, c], SAT_PERCENTILE) for c in range(3)]) * SAT_FRACTION
     sat = np.asarray(sat, float)
-    m = radius + 2
+    m = radius + 3  # the stamp plus the 2 px the centring shift needs
     inside = (xy[:, 0] >= m) & (xy[:, 1] >= m) & (xy[:, 0] < W - m) & (xy[:, 1] < H - m)
     use = inside & _isolated(xy, g, isolation_px, isolation_dmag)
     for i in np.nonzero(use)[0]:
@@ -208,28 +247,233 @@ def psf_model(
     tree = cKDTree(xy[k])
     yy, xx = np.mgrid[-radius : radius + 1, -radius : radius + 1].astype(float)
     edge = np.hypot(yy, xx) > radius - EDGE_RING
+    core = np.hypot(yy, xx) <= CENTROID_RADIUS
     for px, py in pts:
         near = k[np.atleast_1d(tree.query([px, py], stars_per_cell)[1])]
         used.append(near)
+        stack = []
+        for x, y in xy[near]:
+            X, Y = int(np.rint(x)), int(np.rint(y))
+            q = img[Y - radius - 2 : Y + radius + 3, X - radius - 2 : X + radius + 3].astype(np.float32)
+            # local sky from the stamp's edge (Phase A bench.model): a wider sky estimate would take the halo for sky
+            q = q - np.median(q[2:-2, 2:-2][edge], 0)
+            gc = np.clip(q[2:-2, 2:-2, 1], 0, None) * core
+            cy, cx = (gc * yy).sum() / gc.sum(), (gc * xx).sum() / gc.sum()
+            # every channel shifted by the green centroid: the channels keep their offsets from each other
+            q = ndi.shift(q, (-cy, -cx, 0), order=SHIFT_ORDER, mode="nearest")
+            q = q[2:-2, 2:-2]
+            stack.append(q / q.sum((0, 1)))
+        p = np.median(stack, 0)
         for c in range(3):
-            st = []
-            for x, y in xy[near]:
-                X, Y = int(np.rint(x)), int(np.rint(y))
-                q = img[Y - radius : Y + radius + 1, X - radius : X + radius + 1, c]
-                # local sky from the stamp's edge (Phase A bench.model): a wider sky estimate would take the halo for sky
-                st.append(EPSFStar(q - np.median(q[edge]), cutout_center=(x - X + radius, y - Y + radius), origin=(X - radius, Y - radius)))
-            epsf, _ = EPSFBuilder(oversampling=oversampling, progress_bar=False)(EPSFStars(st))
-            planes[c].append(epsf.data / epsf.data.sum() * oversampling**2)
-    psf = tuple(
-        GriddedPSFModel(NDData(np.array(planes[c]), meta={"grid_xypos": pts, "oversampling": oversampling}))
-        for c in range(3)
-    )
+            planes[c].append(p[..., c] / p[..., c].sum())
+    psf = tuple(GriddedPSFModel(NDData(np.array(planes[c]), meta={"grid_xypos": pts, "oversampling": 1})) for c in range(3))
     xc, yc = W / 2, H / 2
     p = psf[1].evaluate(xx + xc, yy + yc, 1.0, xc, yc).ravel()
     r = np.hypot(yy, xx).ravel()
     o = np.argsort(r)
     cum = np.cumsum(p[o]) / p.sum()
     return PsfModel(psf, sat, noise, float(np.interp(0.5, cum, r[o])), int(radius), tuple(used))
+
+
+@dataclass(frozen=True)
+class Fluxes:
+    flux: np.ndarray  # (n, 3) total flux per channel of the scored stars, in the PSF's units; NaN when not measured
+    r: np.ndarray  # (n,) circle radius used, px
+    clipped: np.ndarray  # (n,) a clipped pixel inside the circle: the plain fit was used
+    index: np.ndarray  # (n,) row of each scored star in `stars`
+    left: np.ndarray  # (H, W, 3) sky-subtracted image minus every fitted star (whole PSF stamp)
+    noise: np.ndarray  # (3,) sky noise per pixel
+
+
+def _disc(r):
+    k = int(np.ceil(r))
+    dy, dx = np.mgrid[-k : k + 1, -k : k + 1]
+    m = np.hypot(dy, dx) <= r
+    return dy[m], dx[m]
+
+
+def _render(model, xy, F, shape, outside=None):
+    """Image of every star's PSF x its flux over its whole stamp; with `outside`, only the stamp pixels farther than
+    that from the star's (rounded) centre: the part its fit disc leaves out."""
+    H, W = shape[:2]
+    out = np.zeros((H, W, 3))
+    R = model.radius
+    for i, (x, y) in enumerate(xy):
+        X, Y = int(np.rint(x)), int(np.rint(y))
+        y0, y1, x0, x1 = max(Y - R, 0), min(Y + R + 1, H), max(X - R, 0), min(X + R + 1, W)
+        if y0 >= y1 or x0 >= x1 or not np.any(F[i]):
+            continue
+        gy, gx = np.mgrid[y0:y1, x0:x1].astype(float)
+        far = np.hypot(gy - Y, gx - X) > outside if outside is not None else True
+        for c in range(3):
+            if F[i, c]:
+                out[y0:y1, x0:x1, c] += np.where(far, F[i, c] * model.psf[c].evaluate(gx, gy, 1.0, x, y), 0.0)
+    return out
+
+
+def _fit(resid, clip, model, xy, fit_radius):
+    """Joint linear least squares at fixed positions, per channel (normal equations, one sparse LU factorisation per
+    channel, reused by both passes). -> flux (n, 3), unmeasured (n, 3), left image.
+
+    Each star's design column covers its fit disc. Pixels in one star's disc also hold its neighbours' halos beyond
+    *their* discs, so the fit runs twice: the second time with every star's outer halo (from the first fluxes)
+    subtracted. Without this, a faint star 15 px from one 100x brighter absorbs that star's blue halo (tests: +2.3 %
+    in B; the Phase A prototype fitted once).
+
+    Why not photutils' PSFPhotometry (positions fixed, SourceGrouper): on the Double Cluster twin (5943 stars) it
+    needed 650 s per channel and was stopped at the 30 min limit; this solve takes about 1 min for all three."""
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+
+    H, W = resid.shape[:2]
+    n = len(xy)
+    dy, dx = _disc(fit_radius)
+    bad = np.zeros((n, 3), bool)
+    systems = []
+    for c in range(3):
+        rows, cols, vals = [], [], []
+        for i, (x, y) in enumerate(xy):
+            px, py = int(np.rint(x)) + dx, int(np.rint(y)) + dy
+            ok = (px >= 0) & (py >= 0) & (px < W) & (py < H)
+            if not ok.any():
+                continue
+            rows.append(py[ok] * W + px[ok])
+            cols.append(np.full(ok.sum(), i))
+            vals.append(model.psf[c].evaluate(px[ok].astype(float), py[ok].astype(float), 1.0, x, y))
+        rows, cols, vals = np.concatenate(rows), np.concatenate(cols), np.concatenate(vals)
+        keep = ~clip[..., c].ravel()[rows]
+        share = np.bincount(cols[keep], vals[keep], n) / np.maximum(np.bincount(cols, vals, n), 1e-30)
+        bad[:, c] = share < MIN_WING
+        used, inv = np.unique(rows[keep], return_inverse=True)
+        A = sparse.csr_matrix((vals[keep], (inv, cols[keep])), shape=(len(used), n))
+        AtA = (A.T @ A).tocsc()
+        AtA = AtA + sparse.diags((AtA.diagonal() == 0).astype(float))  # stars with no unclipped pixel: flux 0 (flagged bad)
+        systems.append((A, used, splu(AtA)))
+
+    def solve(img):
+        F = np.zeros((n, 3))
+        for c, (A, used, lu) in enumerate(systems):
+            F[:, c] = lu.solve(A.T @ img[..., c].ravel()[used].astype(np.float64))
+        return F
+
+    F = solve(resid)
+    F = solve(resid - _render(model, xy, F, resid.shape, outside=fit_radius))
+    return F, bad, resid - _render(model, xy, F, resid.shape)
+
+
+def _check_positions(resid_g, xy, ok):
+    """Warn when the catalogue sits off the stars (photutils centroids of up to 200 isolated, unclipped stars)."""
+    import warnings
+
+    from photutils.centroids import centroid_quadratic, centroid_sources
+
+    k = np.nonzero(ok)[0][:200]
+    if len(k) < 5:
+        return
+    cx, cy = centroid_sources(resid_g, xy[k, 0], xy[k, 1], box_size=11, centroid_func=centroid_quadratic)
+    d = np.nanmedian(np.hypot(cx - xy[k, 0], cy - xy[k, 1]))
+    if d > MAX_OFFSET_PX:
+        warnings.warn(f"the catalogue sits {d:.1f} px off the stars (median of {len(k)}): check the plate solve", UserWarning, stacklevel=3)
+
+
+def star_fluxes(
+    img,
+    stars,
+    model,
+    *,
+    score_g_max,
+    fit_depth=FIT_DEPTH,
+    r_min=R_MIN,
+    r_cap=None,
+    neighbour_dmag=NEIGHBOUR_DMAG,
+    fit_radius=FIT_RADIUS,
+) -> Fluxes:
+    """Total light per channel of each catalogue star: a joint fit of every star, then each star's own leftover.
+
+    1. Every star down to ``score_g_max + fit_depth`` is fitted at once at its catalogue position with the PSF model
+       (one sparse linear least-squares solve per channel; clipped pixels left out). This assigns each pixel's light
+       to the stars that sent it, so neighbours no longer bleed into each other.
+    2. For each scored star (down to `score_g_max`, centre on the frame): its fitted flux plus the leftover light
+       inside a circle of half the distance to its nearest comparable neighbour, from `r_min` to `r_cap`. The
+       leftover holds whatever the average PSF got wrong about this star (focus, a position 0.4 px off on an
+       undersampled core), so its own shape no longer biases its colour. Stars with a clipped pixel in the circle,
+       or a circle off the frame, keep the plain fit.
+
+    Measure on the linear stack before star removal (StarNet redraws stars: Phase A, M33's star layer doubled the
+    fit's scatter, 0.072 -> 0.135).
+
+    Parameters
+    ----------
+    img : (H, W, 3) array
+        Linear stack.
+    stars : table
+        ``x``, ``y``, ``g`` (as `gaia_stars` returns them, fetched to ``score_g_max + fit_depth``).
+    model : PsfModel
+        From `psf_model`.
+    score_g_max : float
+        Faintest G magnitude returned.
+    fit_depth : float
+        Extra magnitudes fitted but not returned.
+    r_min, r_cap : float
+        Circle limits, px. ``r_cap=None``: `CAP_HFR` x ``model.hfr``.
+    neighbour_dmag : float
+        A neighbour for the circle is at most this much fainter.
+    fit_radius : float
+        Pixels within this radius of each star enter the fit.
+
+    Returns
+    -------
+    Fluxes. Stars with too little unclipped light have NaN flux.
+
+    Phase A evidence (recipes ``validation/m3/findings.md``): at each field's best circle, Spearman of colour vs Gaia
+    BP-RP / scatter: M31 -0.95 / 0.027 (aperture -0.90 / 0.035), M33 -0.91 / 0.044 (-0.77 / 0.070), Double Cluster
+    -0.90 / 0.086 (-0.60 / 0.179).
+
+    Example
+    -------
+    >>> stars = gaia_stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
+    >>> f = star_fluxes(img, stars, psf_model(img, stars[stars["g"] <= 14]), score_g_max=14)
+    >>> t = colour_t(f.flux)
+    """
+    if fit_depth < 0 or r_min <= 0 or (r_cap is not None and r_cap < r_min):
+        raise ValueError(f"need fit_depth >= 0 and 0 < r_min <= r_cap (got {fit_depth}, {r_min}, {r_cap})")
+    img = np.asarray(img, np.float32)
+    H, W = img.shape[:2]
+    xy_all = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
+    g_all = np.asarray(stars["g"], float)
+    fi = np.nonzero(g_all <= score_g_max + fit_depth)[0]
+    xy, g = xy_all[fi], g_all[fi]
+    bg, noise = sky(img, xy)
+    resid = img - bg
+    clip = img >= CLIP_FRACTION * np.asarray(model.sat, float)
+    F, bad, left = _fit(resid, clip, model, xy, fit_radius)
+    s = np.nonzero((g <= score_g_max) & (xy[:, 0] >= 0) & (xy[:, 1] >= 0) & (xy[:, 0] < W) & (xy[:, 1] < H))[0]
+    cap = max(CAP_HFR * model.hfr, r_min) if r_cap is None else float(r_cap)
+    tree = cKDTree(xy)
+    nn = np.full(len(s), np.inf)
+    for a, (i, js) in enumerate(zip(s, tree.query_ball_point(xy[s], 2 * cap))):
+        d = [np.hypot(*(xy[j] - xy[i])) for j in js if j != i and g[j] < g[i] + neighbour_dmag]
+        nn[a] = min(d) if d else np.inf
+    r = np.clip(nn / 2, r_min, cap)
+    out = F[s].copy()
+    clipped = np.zeros(len(s), bool)
+    anyclip = clip.any(2)
+    for a, i in enumerate(s):
+        X, Y = np.rint(xy[i]).astype(int)
+        dy, dx = _disc(r[a])
+        py, px = Y + dy, X + dx
+        if px.min() < 0 or py.min() < 0 or px.max() >= W or py.max() >= H:
+            continue
+        if anyclip[py, px].any():
+            clipped[a] = True
+            continue
+        out[a] += left[py, px].sum(0)
+    out[bad[s].any(1)] = np.nan
+    clipped |= bad[s].any(1)
+    xs = xy[s]
+    inner = (xs[:, 0] >= 6) & (xs[:, 1] >= 6) & (xs[:, 0] < W - 6) & (xs[:, 1] < H - 6)  # the centroid box fits
+    _check_positions(resid[..., 1], xs, inner & ~clipped & (nn > 2 * r_min) & (F[s, 1] > 50 * noise[1]))
+    return Fluxes(out, r, clipped, fi[s], left, noise)
 
 
 def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Table:

@@ -73,7 +73,7 @@ def test_psf_model_follows_the_halo_across_the_field(lattice_field):
 
 def test_psf_model_measures_noise_and_saturation(lattice_field):
     img, stars = lattice_field
-    m = SC.psf_model(img, stars, grid=1)
+    m = SC.psf_model(img, stars, grid=1, sat=NO_CLIP)
     assert np.allclose(m.noise, 1.0, rtol=0.05)
     assert m.sat.shape == (3,)
     assert SC.psf_model(img, stars, grid=1, sat=(1e4, 1e4, 1e4)).sat.tolist() == [1e4, 1e4, 1e4]
@@ -83,7 +83,7 @@ def test_hfr_of_a_gaussian():
     xy = S.lattice(SHAPE)
     flux = 10 ** np.random.default_rng(2).uniform(4.3, 5.0, len(xy))
     img = S.render(xy, flux, SHAPE, fwhm=4.0, halo=False)
-    m = SC.psf_model(img, _stars(xy, flux), grid=1)
+    m = SC.psf_model(img, _stars(xy, flux), grid=1, sat=NO_CLIP)
     assert abs(m.hfr - 2.0) < 0.04
 
 
@@ -149,3 +149,102 @@ def test_gaia_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path):
     ).write(cache)
     s = SC.gaia_stars(_wcs(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(s) == 1 and s["y"][0] > 1000
+
+
+# --- star_fluxes -------------------------------------------------------------------------------------------------
+
+PAIR_SHAPE = (300, 400)
+
+
+def _pair_case(ratio, sep, fwhm=3.5, halo=True, seed=0):
+    xy = np.array([[180.3, 150.6], [180.3 + sep, 150.6 + 0.4]])
+    flux = np.array([[2e5, 2e5, 2e5], [2e5 / ratio] * 3]) * np.array([1.0, 1.0, 1.3])  # bluish
+    img = S.render(xy, flux, PAIR_SHAPE, fwhm=fwhm, halo=halo, fixed_rad=0.0, seed=seed)
+    return img, _stars(xy, flux[:, 1]), flux
+
+
+@pytest.mark.parametrize("ratio", [1, 10, 100])
+@pytest.mark.parametrize("sep", [3, 6, 10, 15])
+def test_star_fluxes_separates_blended_pairs(ratio, sep):
+    img, stars, flux = _pair_case(ratio, sep)
+    f = SC.star_fluxes(img, stars, S.exact_model(), score_g_max=30)
+    assert f.index.tolist() == [0, 1]
+    assert np.all(np.abs(f.flux / flux - 1) < 0.02), (f.flux, flux)
+
+
+@pytest.mark.parametrize("sep", [3, 6, 10])
+def test_star_fluxes_tight_psf_without_halo(sep):
+    img, stars, flux = _pair_case(10, sep, fwhm=2.0, halo=False)
+    m = S.exact_model(fwhm=2.0, halo=False)
+    f = SC.star_fluxes(img, stars, m, score_g_max=30)
+    assert np.all(np.abs(f.flux / flux - 1) < 0.02), (f.flux, flux)
+    assert np.all(f.r >= SC.R_MIN)
+
+
+def test_star_fluxes_clipped_core_uses_the_wings():
+    xy = np.array([[200.2, 150.7]])
+    flux = np.array([1e6])
+    peak = 1e6 * S.psf(0.2, 0.7, 0.0)[S.R_STAMP, S.R_STAMP, 1]
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0, clip=100 + 0.3 * peak)
+    m = S.exact_model(sat=100 + 0.3 * peak)
+    f = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30)
+    assert f.clipped[0]
+    assert np.all(np.abs(f.flux[0] / 1e6 - 1) < 0.02), f.flux
+
+
+def test_star_fluxes_star_clipped_out_to_its_wings_is_nan():
+    xy = np.array([[200.2, 150.7]])
+    img = S.render(xy, np.array([1e9]), PAIR_SHAPE, fixed_rad=0.0, clip=150.0)
+    f = SC.star_fluxes(img, _stars(xy, np.array([1e9])), S.exact_model(sat=150.0), score_g_max=30)
+    assert f.clipped[0] and np.all(np.isnan(f.flux[0]))
+
+
+def test_star_fluxes_needs_the_faint_stars_in_the_fit():
+    """A star 2.5 mag fainter, 6 px away and below the scored depth: fitted (not scored) it leaves the bright star's
+    flux right; left out of the fit (fit_depth=0) its light lands in the bright star's circle."""
+    xy = np.array([[200.0, 150.0], [206.0, 150.0]])
+    flux = np.array([1e5, 1e4])
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    stars = _stars(xy, flux)
+    g_bright = stars["g"][0]
+    deep = SC.star_fluxes(img, stars, S.exact_model(), score_g_max=g_bright + 0.5, fit_depth=2.0)
+    assert deep.index.tolist() == [0]
+    assert np.all(np.abs(deep.flux[0] / 1e5 - 1) < 0.02)
+    shallow = SC.star_fluxes(img, stars, S.exact_model(), score_g_max=g_bright + 0.5, fit_depth=0.0)
+    assert np.any(np.abs(shallow.flux[0] / 1e5 - 1) > 0.02)
+
+
+def test_star_fluxes_edge_stars():
+    xy = np.array([[-5.0, 150.0], [3.0, 100.0], [200.0, 150.0]])
+    flux = np.array([1e5, 1e5, 1e5])
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    f = SC.star_fluxes(img, _stars(xy, flux), S.exact_model(), score_g_max=30)
+    assert f.index.tolist() == [1, 2]  # the star centred off the frame is fitted but not returned
+    assert abs(f.flux[1, 1] / 1e5 - 1) < 0.02
+
+
+def test_star_fluxes_warns_when_the_catalogue_is_off():
+    xy = S.lattice(PAIR_SHAPE, spacing=60, margin=30)
+    flux = np.full(len(xy), 1e5)
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    with pytest.warns(UserWarning, match="px off"):
+        SC.star_fluxes(img, _stars(xy + [1.5, 0.0], flux), S.exact_model(), score_g_max=30)
+
+
+def test_star_fluxes_circle_rule():
+    xy = np.array([[100.0, 150.0], [112.0, 150.0], [300.0, 150.0], [300.0, 154.0]])
+    flux = np.array([1e5, 1e5, 1e5, 1e3])  # the last is 5 mag fainter: not a neighbour for the circle
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    m = S.exact_model()
+    f = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, r_cap=9.0)
+    assert f.r[:2].tolist() == [6.0, 6.0]  # half of 12 px
+    assert f.r[2] == 9.0  # the 4 px neighbour is 5 mag fainter: capped
+    assert SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30).r[2] == pytest.approx(SC.CAP_HFR * m.hfr)
+
+
+def test_star_fluxes_position_check_skips_stars_at_the_edge():
+    xy = np.array([[2.0, 150.0], [397.5, 100.0], [200.0, 150.0], [100.0, 60.0], [300.0, 240.0], [60.0, 240.0], [340.0, 60.0]])
+    flux = np.full(len(xy), 1e5)
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    f = SC.star_fluxes(img, _stars(xy, flux), S.exact_model(), score_g_max=30)
+    assert len(f.index) == 7
