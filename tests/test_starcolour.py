@@ -1,0 +1,151 @@
+import numpy as np
+import pytest
+import starfield as S
+from astropy.table import Table
+from astropy.wcs import WCS
+
+from rawsky import starcolour as SC
+
+SHAPE = (1800, 2400)
+RINGS = ((0, 3), (3, 8), (8, 20), (20, 45))
+NO_CLIP = (1e9, 1e9, 1e9)  # the synthetic fields are not clipped: give the true level, as with a known camera
+
+
+def _stars(xy, flux):
+    return Table({"x": xy[:, 0], "y": xy[:, 1], "g": 25 - 2.5 * np.log10(flux)})
+
+
+@pytest.fixture(scope="module")
+def lattice_field():
+    xy = S.lattice(SHAPE)
+    flux = 10 ** np.random.default_rng(2).uniform(4.3, 5.0, len(xy))
+    return S.render(xy, flux, SHAPE), _stars(xy, flux)
+
+
+def _rings(p):
+    R = p.shape[0] // 2
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1]
+    rr = np.hypot(yy, xx)
+    p = p / p.sum()
+    return np.array([p[(rr >= a) & (rr < b)].sum() for a, b in RINGS])
+
+
+def _true_mean(xy, idx, yy, xx):
+    """Mean true PSF of the stars `idx`, minus its stamp-edge level (which no stamp can hold)."""
+    p = np.mean([S.psf(0, 0, S.field_radius(x, y, SHAPE)) for x, y in xy[idx]], 0)
+    return p - np.median(p[np.hypot(yy, xx) > S.R_STAMP - SC.EDGE_RING], 0)
+
+
+def test_psf_model_recovers_each_grid_points_psf(lattice_field):
+    """Each grid point's ePSF is the mean PSF of the stars nearest it; its rings match within 2 %."""
+    img, stars = lattice_field
+    m = SC.psf_model(img, stars, grid=3, sat=NO_CLIP)
+    R = S.R_STAMP
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
+    xy = np.c_[stars["x"], stars["y"]]
+    H, W = SHAPE
+    for p, (x0, y0) in ((4, (W / 2, H / 2)), (0, (W / 6, H / 6)), (5, (5 * W / 6, H / 2)), (8, (5 * W / 6, 5 * H / 6))):
+        true = _true_mean(xy, m.used[p], yy, xx)  # grid points are row by row: index = row * grid + column
+        for c in range(3):
+            got = _rings(m.psf[c].evaluate(xx + x0, yy + y0, 1.0, x0, y0))
+            want = _rings(true[..., c])
+            big = want >= 0.05
+            assert np.all(np.abs(got - want)[big] <= 0.02 * want[big]), (x0, y0, c, got, want)
+            assert np.all(np.abs(got - want)[~big] <= 0.002), (x0, y0, c, got, want)
+
+
+def test_psf_model_follows_the_halo_across_the_field(lattice_field):
+    """Blue halo (8-45 px) stronger at the centre than in the corner, by at least half the true difference."""
+    img, stars = lattice_field
+    m = SC.psf_model(img, stars, grid=3, sat=NO_CLIP)
+    R = S.R_STAMP
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
+    xy = np.c_[stars["x"], stars["y"]]
+    H, W = SHAPE
+
+    def halo(p):
+        return _rings(p)[2:].sum()
+
+    got = [halo(m.psf[2].evaluate(xx + x, yy + y, 1.0, x, y)) for x, y in ((W / 2, H / 2), (W / 6, H / 6))]
+    want = [halo(_true_mean(xy, m.used[p], yy, xx)[..., 2]) for p in (4, 0)]
+    assert got[0] - got[1] > 0.5 * (want[0] - want[1]) > 0
+
+
+def test_psf_model_measures_noise_and_saturation(lattice_field):
+    img, stars = lattice_field
+    m = SC.psf_model(img, stars, grid=1)
+    assert np.allclose(m.noise, 1.0, rtol=0.05)
+    assert m.sat.shape == (3,)
+    assert SC.psf_model(img, stars, grid=1, sat=(1e4, 1e4, 1e4)).sat.tolist() == [1e4, 1e4, 1e4]
+
+
+def test_hfr_of_a_gaussian():
+    xy = S.lattice(SHAPE)
+    flux = 10 ** np.random.default_rng(2).uniform(4.3, 5.0, len(xy))
+    img = S.render(xy, flux, SHAPE, fwhm=4.0, halo=False)
+    m = SC.psf_model(img, _stars(xy, flux), grid=1)
+    assert abs(m.hfr - 2.0) < 0.04
+
+
+def test_psf_model_raises_with_too_few_isolated_stars(lattice_field):
+    img, stars = lattice_field
+    with pytest.raises(ValueError, match=r"\d+ usable stars for the PSF, need 30"):
+        SC.psf_model(img, stars[:20], grid=3, stars_per_cell=30)
+
+
+def test_psf_model_rejects_bad_grid(lattice_field):
+    img, stars = lattice_field
+    with pytest.raises(ValueError):
+        SC.psf_model(img, stars, grid=0)
+
+
+def _wcs(shape=(1000, 1000), scale=2.0, ra=60.0, dec=20.0):
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.crval = [ra, dec]
+    w.wcs.crpix = [shape[1] / 2 + 0.5, shape[0] / 2 + 0.5]
+    w.wcs.cdelt = [-scale / 3600, scale / 3600]
+    return w
+
+
+def test_gaia_stars_applies_proper_motion_from_the_cache(tmp_path):
+    cache = tmp_path / "gaia.ecsv"
+    Table(
+        {
+            "ra": [60.0, 60.0, 60.1, 75.0],
+            "dec": [20.0, 20.01, 20.0, 20.0],
+            "pmra": [0.0, 0.0, 0.0, 0.0],
+            "pmdec": [0.0, 100.0, np.nan, 0.0],  # mas/yr; NaN = no proper motion in Gaia (2-parameter solution)
+            "phot_g_mean_mag": [10.0, 11.0, 12.0, 9.0],
+            "bp_rp": [0.8, 1.2, np.nan, 0.5],
+            "phot_bp_rp_excess_factor": [1.2, 1.25, np.nan, 1.2],
+        }
+    ).write(cache)
+    w = _wcs()
+    s16 = SC.gaia_stars(w, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    s26 = SC.gaia_stars(w, (1000, 1000), g_max=13, epoch=2026.0, cache=cache)
+    assert len(s26) == 3  # the star 15 degrees away is off the frame
+    assert set(s26.colnames) >= {"x", "y", "g", "bp_rp", "excess"}
+    dy = s26["y"][1] - s16["y"][1]
+    assert abs(dy - 0.5) < 0.01  # 100 mas/yr x 10 yr = 1 arcsec = 0.5 px north (+y here)
+    assert abs(s26["x"][1] - s16["x"][1]) < 0.01
+    assert abs(s26["y"][2] - s16["y"][2]) < 1e-6  # no proper motion: does not move
+    assert abs(s26["x"][0] - 499.5) < 1e-6 and abs(s26["y"][0] - 499.5) < 1e-6
+
+
+def test_gaia_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path):
+    cache = tmp_path / "gaia.ecsv"
+    dec_edge = 20.0 + (500 + 20) * 2.0 / 3600  # 20 px beyond the top edge
+    Table(
+        {
+            "ra": [60.0],
+            "dec": [dec_edge],
+            "pmra": [0.0],
+            "pmdec": [0.0],
+            "phot_g_mean_mag": [10.0],
+            "bp_rp": [0.8],
+            "phot_bp_rp_excess_factor": [1.2],
+        }
+    ).write(cache)
+    s = SC.gaia_stars(_wcs(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    assert len(s) == 1 and s["y"][0] > 1000
