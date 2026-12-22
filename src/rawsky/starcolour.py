@@ -23,13 +23,28 @@ Method (milestone 3 Phase A, recipes ``validation/m3/findings.md``):
    stars inside its halo; luminance is unchanged.
 
 Gaia is used to place the stars and to choose the Sun-like reference stars. It never sets a star's colour.
+
+Left out on purpose, each measured in Phase A against Gaia on real fields and on synthetic twins:
+
+- averaging the colours of close pairs (and its ``pair_good`` repair): the joint fit separates pairs instead;
+  averaging greyed out real colour differences.
+- a white from the 200 brightest stars, then a per-image white shift: replaced by `sun_white`, which needs no
+  tuning per image.
+- clamping t to a percentile range: it hid measurement errors rather than fixing them.
+- the clipped-core wing ring: the fit leaves clipped pixels out and uses the wings directly.
+- capping blue at max(R, G) in star halos (the older M31 recipe): it removed real colour. The hottest stars kept
+  79 % of their blue, and after re-whitening red stars were shifted +0.07 in t.
+
+Where it fails: catalogue positions off by more than ~1 px (a bad plate solve; `star_fluxes` warns); stars fully
+clipped out to their wings (NaN); very crowded cores, where Phase A's Double Cluster core still scattered 0.13 in t
+with a deep catalogue (the halo model is the suspect).
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 from astropy.nddata import NDData
-from astropy.stats import SigmaClip
+from astropy.stats import SigmaClip, mad_std
 from astropy.table import Table
 from photutils.background import Background2D, MedianBackground
 from photutils.psf import GriddedPSFModel
@@ -99,6 +114,15 @@ and their leftover is small (Phase A psf_fit.nn_dist)."""
 MAX_OFFSET_PX = 1.0
 """A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of the core
 (Phase A matched Gaia to 0.4 px)."""
+SUN_RANGE = (0.72, 0.92)
+"""Gaia BP-RP of "Sun-like" for the white point: the Sun's 0.82 (Casagrande & VandenBerg 2018) +- 0.10."""
+WHITE_ISOLATION_PX = 40.0
+"""White-point stars have no comparable neighbour within this many px (Phase A, diag_fit.to_t): a blend's colour is mixed."""
+WHITE_MIN_STARS = 20
+"""Fewer white-point stars than this raises. The median of 20 stars with Phase A's ~0.03-0.08 per-star scatter is good to
+about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
+SHRINK_N_REF = 200
+"""Brightest stars that set the natural spread of colours in `shrink` (the frozen recipe's 200)."""
 
 
 @dataclass(frozen=True)
@@ -289,6 +313,7 @@ class Fluxes:
     index: np.ndarray  # (n,) row of each scored star in `stars`
     left: np.ndarray  # (H, W, 3) sky-subtracted image minus every fitted star (whole PSF stamp)
     noise: np.ndarray  # (3,) sky noise per pixel
+    nn: np.ndarray  # (n,) distance to the nearest comparable neighbour, px (inf when none within 2 x the cap)
 
 
 def _disc(r):
@@ -479,7 +504,93 @@ def star_fluxes(
     xs = xy[s]
     inner = (xs[:, 0] >= 6) & (xs[:, 1] >= 6) & (xs[:, 0] < W - 6) & (xs[:, 1] < H - 6)  # the centroid box fits
     _check_positions(resid[..., 1], xs, inner & ~clipped & (nn > 2 * r_min) & (F[s, 1] > 50 * noise[1]))
-    return Fluxes(out, r, clipped, fi[s], left, noise)
+    return Fluxes(out, r, clipped, fi[s], left, noise, nn)
+
+
+def colour_t(flux) -> np.ndarray:
+    """Star colour t = ln(B/R) from total fluxes (n, 3); 0 is the camera's grey. NaN where B or R is not positive.
+
+    Example
+    -------
+    >>> t = colour_t(f.flux)
+    """
+    flux = np.asarray(flux, float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ok = (flux[:, 0] > 0) & (flux[:, 2] > 0)
+        return np.where(ok, np.log(np.where(ok, flux[:, 2], 1.0) / np.where(ok, flux[:, 0], 1.0)), np.nan)
+
+
+def sun_white(t, bp_rp, nn, *, sun_range=SUN_RANGE, isolation_px=WHITE_ISOLATION_PX, min_stars=WHITE_MIN_STARS) -> float:
+    """The t of white: the median colour of isolated stars with the Sun's colour (Gaia BP-RP in `sun_range`).
+
+    Gaia only chooses which stars are Sun-like; their colour comes from the image. One white per image: Phase A found
+    white flat across the field to 0.007 in t on four fields, 0.028 on the Double Cluster (recipes ``white_zones.py``).
+
+    Parameters
+    ----------
+    t : array
+        Colour per star (`colour_t`).
+    bp_rp : array
+        Gaia BP-RP per star (NaN allowed).
+    nn : array
+        Distance to the nearest comparable neighbour, px (``Fluxes.nn``).
+    sun_range : (lo, hi)
+        BP-RP of "Sun-like".
+    isolation_px : float
+        Only stars with no comparable neighbour this close.
+    min_stars : int
+        Fewer such stars than this raises: the white would be noise.
+
+    Example
+    -------
+    >>> white = sun_white(colour_t(f.flux), stars["bp_rp"][f.index], f.nn)
+    """
+    t, bp, nn = (np.asarray(a, float) for a in (t, bp_rp, nn))
+    k = np.isfinite(t) & (bp >= sun_range[0]) & (bp <= sun_range[1]) & (nn > isolation_px)
+    if k.sum() < min_stars:
+        raise ValueError(
+            f"{k.sum()} isolated Sun-like stars (BP-RP {sun_range[0]}-{sun_range[1]}, no neighbour within {isolation_px} px),"
+            f" need {min_stars}: widen sun_range, lower isolation_px, or set the white yourself"
+        )
+    return float(np.median(t[k]))
+
+
+def shrink(t, flux, r, noise, *, n_ref=SHRINK_N_REF) -> np.ndarray:
+    """Pull each star's colour toward white by its own measurement noise: t x tau^2 / (tau^2 + sigma_t^2).
+
+    sigma_t is the star's colour noise from the sky noise in its circle (B and R); tau is the spread of colours of the
+    `n_ref` brightest stars (robust). A bright star keeps its colour; a star whose colour is mostly noise goes to
+    white instead of to a random tint. Pass t relative to white (``colour_t(...) - white``).
+
+    Ported from the frozen recipe (m31_keeper/process.py, ``shrink='noise'``), which Phase A found sound; the circle
+    area is now each star's own (`star_fluxes` circles differ per star) instead of one fixed aperture.
+
+    Parameters
+    ----------
+    t : array
+        Colour relative to white.
+    flux : (n, 3) array
+        Total fluxes (``Fluxes.flux``).
+    r : array
+        Circle radius per star, px (``Fluxes.r``).
+    noise : 3 floats
+        Sky noise per pixel (``Fluxes.noise``).
+    n_ref : int
+        Brightest stars that set the natural spread of colours.
+
+    Example
+    -------
+    >>> t = shrink(colour_t(f.flux) - white, f.flux, f.r, f.noise)
+    """
+    t, flux = np.asarray(t, float), np.asarray(flux, float)
+    area = np.array([len(_disc(ri)[0]) for ri in np.asarray(r, float)])
+    with np.errstate(invalid="ignore", divide="ignore"):
+        var_t = area * ((noise[0] / flux[:, 0]) ** 2 + (noise[2] / flux[:, 2]) ** 2)
+    ok = np.isfinite(t)
+    bright = np.argsort(np.where(ok, np.nansum(flux, 1), -np.inf))[-n_ref:]
+    bright = bright[ok[bright]]
+    tau2 = mad_std(t[bright]) ** 2
+    return t * tau2 / (tau2 + var_t)
 
 
 def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Table:

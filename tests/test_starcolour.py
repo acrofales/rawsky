@@ -254,3 +254,56 @@ def test_psf_model_sparse_field_stacks_the_stars_it_has(lattice_field):
     img, stars = lattice_field
     m = SC.psf_model(img, stars[:60], grid=1, sat=NO_CLIP)  # fewer than STARS_PER_CELL, more than MIN_PSF_STARS
     assert 30 <= len(m.used[0]) <= 60
+
+
+# --- colour_t, sun_white, shrink ----------------------------------------------------------------------------------
+
+
+def test_colour_t_is_ln_b_over_r_and_nan_without_light():
+    t = SC.colour_t(np.array([[100.0, 1.0, 100.0 * np.e], [0.0, 1.0, 5.0], [np.nan, 1.0, 2.0]]))
+    assert t[0] == pytest.approx(1.0)
+    assert np.isnan(t[1]) and np.isnan(t[2])
+
+
+def test_sun_white_is_the_median_of_isolated_sun_like_stars():
+    rng = np.random.default_rng(0)
+    bp = np.r_[np.full(50, 0.82), rng.uniform(0.0, 0.6, 200), np.full(30, 0.8)]
+    t = np.r_[0.10 + rng.normal(0, 0.01, 50), rng.uniform(0.2, 0.6, 200), np.full(30, 0.5)]
+    nn = np.r_[np.full(250, 100.0), np.full(30, 8.0)]  # the last 30 Sun-like stars are crowded (blended colours)
+    assert SC.sun_white(t, bp, nn) == pytest.approx(0.10, abs=0.005)
+
+
+def test_sun_white_raises_with_too_few_stars():
+    with pytest.raises(ValueError, match="19 isolated Sun-like stars"):
+        SC.sun_white(np.zeros(19), np.full(19, 0.82), np.full(19, 100.0))
+
+
+def test_shrink_matches_the_frozen_formula():
+    """recipes m31_keeper/process.py:star_total_colour, shrink='noise', fixed 10 px aperture (317 pixels)."""
+    rng = np.random.default_rng(1)
+    tot = 10 ** rng.uniform(2, 5, (300, 3))
+    t = np.log(tot[:, 2] / tot[:, 0])
+    noise = np.array([2.0, 1.5, 3.0])
+    bright = np.argsort(tot.sum(1))[-200:]
+    tau2 = (1.4826 * np.median(np.abs(t[bright] - np.median(t[bright])))) ** 2
+    var_t = 317 * ((noise[0] / tot[:, 0]) ** 2 + (noise[2] / tot[:, 2]) ** 2)
+    want = t * tau2 / (tau2 + var_t)
+    got = SC.shrink(t, tot, np.full(300, 10.0), noise)
+    assert np.allclose(got, want, rtol=1e-6, atol=1e-12)
+
+
+def test_shrink_leaves_bright_stars_and_pulls_noisy_ones_to_white():
+    rng = np.random.default_rng(2)
+    n = 400
+    tot = np.c_[np.full(n, 1e6), np.full(n, 1e6), np.full(n, 1e6)]
+    t = rng.normal(0, 0.2, n)
+    tot[-1] = [30.0, 30.0, 30.0]  # very faint: sigma_t >> the spread of colours
+    out = SC.shrink(t, tot, np.full(n, 6.0), np.ones(3))
+    assert np.allclose(out[:-1], t[:-1], atol=1e-3)
+    assert abs(out[-1]) < 0.5 * abs(t[-1])
+
+
+def test_shrink_keeps_nan():
+    t = np.array([0.1, np.nan, 0.2] * 100)
+    out = SC.shrink(t, np.full((300, 3), 1e5), np.full(300, 6.0), np.ones(3))
+    assert np.isnan(out[1]) and np.isfinite(out[0])
