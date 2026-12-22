@@ -113,6 +113,10 @@ no single multiple of the HFR (2x, 3x, 4x) passed on any four. Provisional until
 NEIGHBOUR_DMAG = 2.0
 """For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
 and their leftover is small (Phase A psf_fit.nn_dist)."""
+CLIP_GROW = 0
+"""Pixels within this many px of a clipped pixel are also left out of the fit. In a stack the ring round a clipped core
+was clipped in some subs (seeing, tracking, registration) and reads low; the sensor itself stayed linear to the plateau
+on the G9 stacks (Phase B, recipes validation/m3/b_sat_trust.py). Set from the data; PROVISIONAL value."""
 MAX_OFFSET_PX = 1.0
 """A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of the core
 (Phase A matched Gaia to 0.4 px)."""
@@ -132,10 +136,27 @@ validation/m3/sheets/b_paint_*.jpg): at 100x and up, faint stars inside bright g
 best on both. Glow flags were the same at all three. Stars within 2.5 mag of each other keep their own colour."""
 HALO_SIGMA = 1.0
 """A star's light is painted where it is above this many sky sigmas: below the noise the glow is not visible."""
-TAIL_FIT_HFR = (2.0, 4.0)
-"""`paint` fits a power law to the PSF's halo over this range (in HFR) and uses it beyond: the PSF stars' halo is lost
-in the noise further out. On the Double Cluster the range 2-4 HFR (slope -3.9) took the glow check from 9 to 0 flags of
-19 (2-5: 0, 3-6: 1; recipes validation/m3/b_paint_vsA.py)."""
+HALO_RADIUS = 120
+"""How far out the far halo is measured and drawn, px. On the Double Cluster (G9 + Evolux 62ED, 1.9"/px) a G 6 star's
+halo is still 0.1 sky sigma at 100 px (recipes validation/m3/b_halo_proto.py). Scale it with the optics."""
+HALO_STARS = 40
+"""Brightest usable stars whose halos are stacked (median) into the far halo (the DC prototype used 40)."""
+HALO_MIN_STARS = 5
+"""Fewer usable bright stars than this: no far halo is measured and the PSF alone is used (a field without bright
+stars has no far halos worth drawing)."""
+HALO_JOIN_HFR = (2.0, 4.0)
+"""Each bright star's halo is scaled, per channel, to the PSF over this range of radii (in HFR): out of the clipped
+core, and still where the PSF stars measure the PSF well (no negative pixels inside 12 px on the DC)."""
+HALO_ISOLATION_PX = 30.0
+HALO_ISOLATION_DMAG = 1.0
+"""A halo star has no star brighter than its own G + HALO_ISOLATION_DMAG within HALO_ISOLATION_PX (DC prototype)."""
+HALO_MASK_PX = 8.0
+"""Other stars are masked within this many px when a halo is measured (ring medians take care of the rest)."""
+HALO_SKY_RING = 10
+"""A halo star's sky is the median of the outer HALO_SKY_RING px of its stamp."""
+HALO_RENDER_SIGMA = 0.05
+"""A star's far halo is drawn when its light at `halo_from` is above this many sky sigmas (fainter halos are far below
+the noise everywhere and cost time)."""
 
 
 @dataclass(frozen=True)
@@ -146,6 +167,8 @@ class PsfModel:
     hfr: float  # green half-flux radius at the field centre, px
     radius: int  # stamp half-width, px
     used: tuple  # per grid point, the indices (into `stars`) of the stars stacked into its ePSF
+    halo: np.ndarray | None = None  # (n, 3) light per pixel in 1 px rings for unit flux, measured on bright stars
+    halo_from: float = FIT_RADIUS  # beyond this radius stars are drawn with `halo`, inside it with `psf`
 
 
 def sky(img, xy, *, box=SKY_BOX, mask_r=SKY_MASK_R):
@@ -213,6 +236,8 @@ def psf_model(
     isolation_px=ISOLATION_PX,
     isolation_dmag=ISOLATION_DMAG,
     sat=None,
+    halo_radius=HALO_RADIUS,
+    halo_stars=HALO_STARS,
 ) -> PsfModel:
     """Measure the PSF per channel on isolated stars, on a grid x grid set of points across the field.
 
@@ -315,7 +340,63 @@ def psf_model(
     r = np.hypot(yy, xx).ravel()
     o = np.argsort(r)
     cum = np.cumsum(p[o]) / p.sum()
-    return PsfModel(psf, sat, noise, float(np.interp(0.5, cum, r[o])), int(radius), tuple(used))
+    hfr = float(np.interp(0.5, cum, r[o]))
+    halo = _measure_halo(img, xy, g, psf, hfr, sat, int(halo_radius), int(halo_stars))
+    # past the join range the bright stars measure the wings better than the faint PSF stars do
+    return PsfModel(psf, sat, noise, hfr, int(radius), tuple(used), halo, HALO_JOIN_HFR[1] * hfr if halo is not None else FIT_RADIUS)
+
+
+def _measure_halo(img, xy, g, psf, hfr, sat, R, n_stars):
+    """The far halo per channel from the brightest isolated stars whose core reaches LINEAR_FRACTION of saturation (the
+    stars the PSF leaves out): ring medians (other stars masked, sky from the stamp
+    edge), each channel scaled to the PSF over `HALO_JOIN_HFR`, median over stars. -> (R + 1, 3) light per pixel for
+    unit flux, or None with fewer than `HALO_MIN_STARS` usable stars.
+
+    The PSF stars are unclipped, so faint: beyond a few HFR their halo is under the noise and the stamp-edge sky makes
+    it negative. The bright stars' wings are far above the noise there, and only their clipped cores are lost, which
+    the join range avoids. On the Double Cluster this halo (B/R 4.8 at 15 px) took the stars inside bright glows from
+    19.9 % to 12.3 % wrong side (recipes validation/m3/b_halo_proto.py)."""
+    H, W = img.shape[:2]
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
+    rr = np.hypot(yy, xx)
+    join = (np.arange(R + 1) + 0.5 >= HALO_JOIN_HFR[0] * hfr) & (np.arange(R + 1) + 0.5 <= HALO_JOIN_HFR[1] * hfr)
+    tree = cKDTree(xy)
+    profs = []
+    for i in np.argsort(g):
+        if len(profs) >= n_stars:
+            break
+        x, y = xy[i]
+        if not (R + 2 <= x < W - R - 2 and R + 2 <= y < H - R - 2):
+            continue
+        near = [j for j in tree.query_ball_point(xy[i], R + HALO_MASK_PX) if j != i]
+        if any(g[j] < g[i] + HALO_ISOLATION_DMAG and np.hypot(*(xy[j] - xy[i])) < HALO_ISOLATION_PX for j in near):
+            continue
+        if not np.any(img[int(np.rint(y)) - 2 : int(np.rint(y)) + 3, int(np.rint(x)) - 2 : int(np.rint(x)) + 3].reshape(-1, 3).max(0) >= LINEAR_FRACTION * sat):
+            continue  # too faint to show a far halo: the PSF stars cover these (peak below LINEAR_FRACTION)
+        X, Y = int(np.rint(x)), int(np.rint(y))
+        q = img[Y - R : Y + R + 1, X - R : X + R + 1].astype(np.float64)
+        free = np.ones(rr.shape, bool)
+        for j in near:
+            free &= np.hypot(yy - (xy[j, 1] - Y), xx - (xy[j, 0] - X)) > HALO_MASK_PX
+        q = q - np.median(q[(rr > R - HALO_SKY_RING) & free], 0)
+        rt = np.hypot(yy - (y - Y), xx - (x - X))  # from the star's centre: on an r^-4 halo 0.5 px is 20 % at 10 px
+        rings = [(rt >= r) & (rt < r + 1) for r in range(R + 1)]
+        pr = np.array([q[m & free].mean(0) if (m & free).sum() > 8 else np.full(3, np.nan) for m in rings])
+        clipped = np.array([np.any(q[m] >= CLIP_FRACTION * sat) for m in rings])
+        k = join & ~clipped & np.all(np.isfinite(pr), 1)
+        if k.sum() < 3:
+            continue
+        mp = np.array([[psf[c].evaluate(xx[rings[r]] + X, yy[rings[r]] + Y, 1.0, x, y).mean() for c in range(3)] for r in np.nonzero(k)[0]])
+        scale = mp.sum(0) / pr[k].sum(0)
+        if np.all(scale > 0):
+            profs.append(pr * scale)
+    if len(profs) < HALO_MIN_STARS:
+        return None
+    P = np.array(profs)
+    seen = np.isfinite(P).any(0)  # the stamp corners: rings no star covers
+    out = np.zeros(P.shape[1:])
+    out[seen] = np.nanmedian(P[:, seen], 0)
+    return np.clip(out, 0, None)
 
 
 @dataclass(frozen=True)
@@ -337,21 +418,42 @@ def _disc(r):
 
 
 def _render(model, xy, F, shape, outside=None):
-    """Image of every star's PSF x its flux over its whole stamp; with `outside`, only the stamp pixels farther than
-    that from the star's (rounded) centre: the part its fit disc leaves out."""
+    """Image of every star's light x its flux: the PSF out to ``model.halo_from``, the measured far halo (if any) from
+    there to its end. With `outside`, only the pixels farther than that from the star's (rounded) centre: the part its
+    fit disc leaves out."""
     H, W = shape[:2]
     out = np.zeros((H, W, 3))
+    halo = model.halo
     R = model.radius
+    Rh = len(halo) - 1 if halo is not None else 0
+    lim = HALO_RENDER_SIGMA * float(model.noise[1])
     for i, (x, y) in enumerate(xy):
+        if not np.any(F[i]):
+            continue
         X, Y = int(np.rint(x)), int(np.rint(y))
         y0, y1, x0, x1 = max(Y - R, 0), min(Y + R + 1, H), max(X - R, 0), min(X + R + 1, W)
-        if y0 >= y1 or x0 >= x1 or not np.any(F[i]):
+        if y0 < y1 and x0 < x1:
+            gy, gx = np.mgrid[y0:y1, x0:x1].astype(float)
+            d = np.hypot(gy - Y, gx - X)  # the fit disc is a pixel set round the rounded centre
+            keep = d > outside if outside is not None else np.ones(d.shape, bool)
+            if halo is not None:
+                keep &= np.hypot(gy - y, gx - x) <= model.halo_from
+            for c in range(3):
+                if F[i, c]:
+                    out[y0:y1, x0:x1, c] += np.where(keep, F[i, c] * model.psf[c].evaluate(gx, gy, 1.0, x, y), 0.0)
+        if halo is None or not F[i, 1] * halo[min(int(model.halo_from), Rh), 1] > lim:
+            continue
+        y0, y1, x0, x1 = max(Y - Rh, 0), min(Y + Rh + 1, H), max(X - Rh, 0), min(X + Rh + 1, W)
+        if y0 >= y1 or x0 >= x1:
             continue
         gy, gx = np.mgrid[y0:y1, x0:x1].astype(float)
-        far = np.hypot(gy - Y, gx - X) > outside if outside is not None else True
+        d = np.hypot(gy - y, gx - x)
+        m = (d > model.halo_from) & (d <= Rh)
+        if outside is not None:
+            m &= np.hypot(gy - Y, gx - X) > outside
         for c in range(3):
             if F[i, c]:
-                out[y0:y1, x0:x1, c] += np.where(far, F[i, c] * model.psf[c].evaluate(gx, gy, 1.0, x, y), 0.0)
+                out[y0:y1, x0:x1, c][m] += F[i, c] * np.interp(d[m], np.arange(Rh + 1) + 0.5, halo[:, c])
     return out
 
 
@@ -383,7 +485,12 @@ def _fit(resid, clip, model, xy, fit_radius):
                 continue
             rows.append(py[ok] * W + px[ok])
             cols.append(np.full(ok.sum(), i))
-            vals.append(model.psf[c].evaluate(px[ok].astype(float), py[ok].astype(float), 1.0, x, y))
+            v = model.psf[c].evaluate(px[ok].astype(float), py[ok].astype(float), 1.0, x, y)
+            if model.halo is not None:  # the same light as _render: the measured halo beyond halo_from
+                d = np.hypot(px[ok] - x, py[ok] - y)
+                far = d > model.halo_from
+                v[far] = np.interp(d[far], np.arange(len(model.halo)) + 0.5, model.halo[:, c])
+            vals.append(v)
         rows, cols, vals = np.concatenate(rows), np.concatenate(cols), np.concatenate(vals)
         keep = ~clip[..., c].ravel()[rows]
         share = np.bincount(cols[keep], vals[keep], n) / np.maximum(np.bincount(cols, vals, n), 1e-30)
@@ -430,6 +537,7 @@ def star_fluxes(
     r_min=R_MIN,
     r_cap=None,
     circle_sigma=CIRCLE_SIGMA,
+    clip_grow=CLIP_GROW,
     neighbour_dmag=NEIGHBOUR_DMAG,
     fit_radius=FIT_RADIUS,
 ) -> Fluxes:
@@ -462,6 +570,8 @@ def star_fluxes(
         Extra magnitudes fitted but not returned.
     r_min, r_cap : float
         Circle limits, px. ``r_cap=None``: each star's own, from `circle_sigma` (up to the PSF radius).
+    clip_grow : int
+        Pixels within this many px of a clipped pixel are left out too (see `CLIP_GROW`).
     circle_sigma : float
         Sky sigmas above which a star's modelled light counts for its circle.
     neighbour_dmag : float
@@ -494,7 +604,14 @@ def star_fluxes(
     bg, noise = sky(img, xy)
     resid = img - bg
     clip = img >= CLIP_FRACTION * np.asarray(model.sat, float)
+    if clip_grow > 0:  # the ring round clipped pixels was clipped in some subs: read low (see CLIP_GROW)
+        disc = np.hypot(*np.mgrid[-clip_grow : clip_grow + 1, -clip_grow : clip_grow + 1]) <= clip_grow
+        clip = np.stack([ndi.binary_dilation(clip[..., c], structure=disc) for c in range(3)], -1)
     F, bad, left = _fit(resid, clip, model, xy, fit_radius)
+    if model.halo is not None:  # halos are not sky: measure the sky again with every star's far halo taken out, refit
+        bg, noise = sky(img - _render(model, xy, np.nan_to_num(np.maximum(F, 0)), img.shape, outside=model.halo_from), xy)
+        resid = img - bg
+        F, bad, left = _fit(resid, clip, model, xy, fit_radius)
     s = np.nonzero((g <= score_g_max) & (xy[:, 0] >= 0) & (xy[:, 1] >= 0) & (xy[:, 0] < W) & (xy[:, 1] < H))[0]
     cap = float(model.radius) if r_cap is None else float(r_cap)
     tree = cKDTree(xy)
@@ -628,29 +745,14 @@ def _radial_profile(model, shape):
     return rb + 0.5, np.array([c[(rr >= r) & (rr < r + 1)].mean() for r in rb])
 
 
-def _paint_profile(model, shape, tail_fit=TAIL_FIT_HFR):
-    """The green PSF as a radial profile for painting, with its far halo a power law fitted to the measured halo.
-
-    The PSF comes from stars faint enough to be unclipped, so beyond a few HFR their halo is under the noise and the
-    stamp-edge sky leaves it negative; a bright star's glow is real there. -> f(r), light per pixel at radius r for unit
-    flux."""
-    H, W = shape[:2]
-    R = model.radius
-    yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
-    rr = np.hypot(yy, xx)
-    c = model.psf[1].evaluate(xx + W / 2, yy + H / 2, 1.0, W / 2, H / 2)
-    rb = np.arange(R + 1)
-    prof = np.array([c[(rr >= r) & (rr < r + 1)].mean() for r in rb])
-    rc = rb + 0.5
-    lo, hi = tail_fit[0] * model.hfr, tail_fit[1] * model.hfr
-    k = (rc >= lo) & (rc <= hi) & (prof > 0)
-    if k.sum() < 2:
+def _paint_profile(model, shape):
+    """The green light per pixel at radius r for unit flux, for painting: the PSF's radial profile out to
+    ``model.halo_from``, the measured far halo beyond (the PSF stars' own halo is lost in the noise there). -> f(r)."""
+    rc, prof = _radial_profile(model, shape)
+    if model.halo is None:
         return lambda r: np.interp(r, rc, np.maximum(prof, 0))
-    slope, icpt = np.polyfit(np.log(rc[k]), np.log(prof[k]), 1)
-    meas = lambda r: np.interp(r, rc, np.maximum(prof, 0))
-    # beyond the fit range the larger of the measured halo and the power law: the tail only fills in where the
-    # measurement has failed
-    return lambda r: np.where(r <= hi, meas(r), np.maximum(meas(r), np.exp(icpt) * np.maximum(r, hi) ** slope))
+    hc = np.arange(len(model.halo)) + 0.5
+    return lambda r: np.where(r <= model.halo_from, np.interp(r, rc, np.maximum(prof, 0)), np.interp(r, hc, model.halo[:, 1], right=0.0))
 
 
 def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=HALO_SIGMA) -> np.ndarray:

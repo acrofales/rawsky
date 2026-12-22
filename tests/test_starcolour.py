@@ -411,3 +411,82 @@ def test_paint_default_paints_over_stars_more_than_2_5_mag_fainter():
     assert tm[100, 110] == 0.3
     tm = _paint([[100, 100], [110, 100]], [1e5, 2e4], [0.3, -0.4])  # 5x fainter (1.7 mag): keeps its own
     assert tm[100, 110] == -0.4
+
+
+def test_star_fluxes_leaves_out_the_smeared_ring_round_clipped_pixels():
+    """In a stack, pixels bordering a clipped core were clipped in some subs and are read low (Phase B: G9 stacks,
+    clipped stars 0.1-0.5 mag faint vs Gaia while unclipped stars to 0.95 of the plateau were linear). clip_grow
+    leaves that ring out of the fit."""
+    from scipy import ndimage as ndi
+
+    xy = np.array([[200.2, 150.7]])
+    flux = np.array([1e6])
+    sat = 100 + 0.6 * 1e6 * S.psf(0.2, 0.7, 0.0)[S.R_STAMP, S.R_STAMP, 1]
+    img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0, clip=sat)
+    clipped = (img >= sat).any(2)
+    ring = ndi.binary_dilation(clipped, iterations=1) & ~clipped
+    img[ring] *= 0.8  # the smeared ring reads low
+    m = S.exact_model(sat=sat)
+    kept = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, clip_grow=0).flux[0]
+    grown = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, clip_grow=1).flux[0]
+    assert np.all(kept / 1e6 < 0.97)  # the ring pulls the flux down
+    assert np.all(np.abs(grown / 1e6 - 1) < 0.02), grown
+
+
+# --- far halo measured on the bright stars ----------------------------------------------------------------------------
+
+HALO_SHAPE = (700, 900)
+
+
+def _halo_field(seed=5):
+    """Faint PSF stars on a lattice plus 9 very bright stars, clipped, isolated, all with the centre PSF."""
+    rng = np.random.default_rng(seed)
+    faint = S.lattice(HALO_SHAPE, spacing=70, margin=60, seed=seed)
+    bright = np.array([[x, y] for y in (170, 350, 530) for x in (180, 450, 720)], float) + rng.uniform(-3, 3, (9, 2))
+    faint = faint[np.min(np.hypot(*(faint[:, None] - bright[None]).transpose(2, 0, 1)), 1) > 60]
+    fl = np.r_[rng.uniform(2e4, 6e4, len(faint)), np.full(9, 3e7)]
+    xy = np.r_[faint, bright]
+    sat = 100 + 0.4 * 6e4 * S.psf(0, 0, 0)[S.R_STAMP, S.R_STAMP, 1] * 50  # clips the bright cores only
+    img = S.render(xy, fl, HALO_SHAPE, fixed_rad=0.0, clip=sat, seed=seed)
+    return img, _stars(xy, fl), sat
+
+
+def _ring_means(p, R):
+    yy, xx = np.mgrid[-S.R_STAMP : S.R_STAMP + 1, -S.R_STAMP : S.R_STAMP + 1]
+    rr = np.hypot(yy, xx)
+    return np.array([[p[(rr >= r) & (rr < r + 1), c].mean() for c in range(3)] for r in range(R)])
+
+
+def test_psf_model_measures_the_far_halo_on_the_bright_stars():
+    img, stars, sat = _halo_field()
+    m = SC.psf_model(img, stars, grid=1, sat=np.full(3, sat), halo_radius=60)  # sky ring beyond the 45 px stars
+    truth = _ring_means(S.psf(0, 0, 0), 46)
+    for r in (15, 20, 25, 30):
+        assert np.allclose(m.halo[r], truth[r], rtol=0.10), (r, m.halo[r], truth[r])
+
+
+def test_render_uses_the_halo_beyond_halo_from():
+    m = S.exact_model()
+    out = SC._render(m, np.array([[100.0, 100.0]]), np.array([[1e6, 1e6, 1e6]]), (200, 200))
+    truth = _ring_means(S.psf(0, 0, 0), 46)
+    yy, xx = np.mgrid[:200, :200]
+    rr = np.hypot(yy - 100, xx - 100)
+    ring = (rr >= 30) & (rr < 31)
+    assert np.allclose(out[ring].mean(0) / 1e6, truth[30], rtol=0.05)
+    assert m.halo_from == SC.FIT_RADIUS
+
+
+def test_star_fluxes_faint_star_in_a_bright_glow_keeps_its_colour():
+    """A star 600x fainter, 25 px from a clipped bright star, against the same star far from it, both measured with the
+    PSF and halo psf_model builds from the field: R, G, B agree within 2 % (Phase B: DC stars inside bright glows were
+    19.9 % wrong side). Compared star to star: what the PSF estimate gets wrong for every star, white removes."""
+    img, stars, sat = _halo_field()
+    bx, by = np.asarray(stars["x"])[-1], np.asarray(stars["y"])[-1]
+    xy = np.r_[np.c_[stars["x"], stars["y"]], [[bx + 25.0, by], [bx + 25.0, by + 135.0]]]
+    fl = np.r_[10 ** ((25 - np.asarray(stars["g"])) / 2.5), 5e4, 5e4]
+    img = S.render(xy, fl, HALO_SHAPE, fixed_rad=0.0, clip=sat, seed=5)
+    st = _stars(xy, fl)
+    m = SC.psf_model(img, st, grid=1, sat=np.full(3, sat), halo_radius=60)
+    f = SC.star_fluxes(img, st, m, score_g_max=30)
+    near, far = (list(f.index).index(len(xy) - k) for k in (2, 1))
+    assert np.all(np.abs(f.flux[near] / f.flux[far] - 1) < 0.02), f.flux[near] / f.flux[far]
