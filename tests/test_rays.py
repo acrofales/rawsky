@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from rawsky import rays
+from rawsky.stars import rays
 
 H = W = 401
 CX = CY = 200

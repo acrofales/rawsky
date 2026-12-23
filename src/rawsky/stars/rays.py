@@ -62,10 +62,10 @@ MIN_CLIP_PX = 6.0
 star whose clipped core reached 6 px after bursts were still seen on Pleione, Taygeta and Electra (11 Dec). The
 rays scale with how far the star is overexposed, so the clip radius is the measure, not the magnitude."""
 CLIP_FRACTION = 0.95
-"""Pixels at or above this fraction of the saturation level count as clipped (as in `rawsky.starcolour`)."""
+"""Pixels at or above this fraction of the saturation level count as clipped (as in `rawsky.stars.colour`)."""
 EXTENT_SIGMA = 1.0
 """The rays end where the star's ring-median light falls below this many sky sigmas (per pixel): where its halo, and
-so its rays, are lost in the noise (the visible extent `rawsky.starcolour` paints, HALO_SIGMA)."""
+so its rays, are lost in the noise (the visible extent `rawsky.stars.colour` paints, HALO_SIGMA)."""
 MAX_R = 250
 """Largest ray radius searched, px (pl_rays' longest: Alcyone, 170 px on the G9 + Evolux 62ED at 1.9"/px)."""
 PROTECT_RADII = ((6.0, 32.0), (8.0, 20.0), (np.inf, 9.0))
@@ -188,11 +188,11 @@ def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_si
     img : (H, W) or (H, W, C) array
         Linear stack.
     stars : table
-        Catalogue stars ``x``, ``y``, ``g`` (as `rawsky.starcolour.gaia_stars` gives them).
+        Catalogue stars ``x``, ``y``, ``g`` (as `rawsky.stars.gaia.stars` gives them).
     sat : float or one per channel
         Saturation level.
     noise : float
-        Sky noise per pixel (of the channel mean), e.g. ``starcolour.sky(img, xy)[1].mean()``.
+        Sky noise per pixel (of the channel mean), e.g. ``colour.sky(img, xy)[1].mean()``.
 
     Returns
     -------
