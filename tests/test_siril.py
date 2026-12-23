@@ -373,12 +373,13 @@ def test_run_retry_starts_from_a_clean_folder(tmp_path, monkeypatch):
         seen.append(sorted(p.name for p in tmp_path.iterdir() if p.suffix != ".ssf"))
         (tmp_path / "b_00001.fit").write_text("half")
         (tmp_path / "old" / "s_00001.fit").write_text("half")
+        (tmp_path / "made").mkdir(exist_ok=True)  # a folder the crashed run made: not input to convert, left alone
         return subprocess.CompletedProcess(cmd, 3221225477 if len(seen) == 1 else 0, "", "")
 
     monkeypatch.setattr(subprocess, "run", siril)
     with pytest.warns(UserWarning, match="crashed"):
         run("convert b\n", tmp_path, siril="siril")
-    assert seen == [["light.raw", "old"]] * 2
+    assert seen == [["light.raw", "old"], ["light.raw", "made", "old"]]
     assert (tmp_path / "b_00001.fit").exists() and (tmp_path / "light.raw").exists()
 
 
