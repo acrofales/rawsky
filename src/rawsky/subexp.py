@@ -7,6 +7,10 @@
 Shoot two lights and two darks at the same ISO and exposure. Differences of same-setting pairs remove the fixed
 pattern; a robust sigma shrugs off stars. Measured on green sites of an empty sky patch (move it off any nebula
 or galaxy). Inputs are CFA frames as Siril converts them (`siril.read_fits`), not camera raws.
+
+Our rule of thumb: the sky swamps read noise once sky variance is about 5x read variance (SkyRead.ratio >= 5). From
+there, halving the sub costs only ~14 % of exposure time, and `table` shows the cost at other lengths. The module
+reports the numbers and leaves the choice of sub length to you.
 """
 
 from dataclasses import dataclass
@@ -16,8 +20,6 @@ from astropy.stats import mad_std
 
 from .debayer import BayerPattern
 
-SWAMPED = 5.0
-"""Sky/read variance at which shorter subs cost little (5 -> halving the sub costs ~14 % of exposure time)."""
 PATCH = (slice(100, 700), slice(100, 700))
 """Default sky patch in CFA pixels: near the top-left corner, clear of most centred targets."""
 
