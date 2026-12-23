@@ -113,10 +113,15 @@ no single multiple of the HFR (2x, 3x, 4x) passed on any four. Provisional until
 NEIGHBOUR_DMAG = 2.0
 """For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
 and their leftover is small (Phase A psf_fit.nn_dist)."""
-CLIP_GROW = 0
+CLIP_GROW = 2
 """Pixels within this many px of a clipped pixel are also left out of the fit. In a stack the ring round a clipped core
-was clipped in some subs (seeing, tracking, registration) and reads low; the sensor itself stayed linear to the plateau
-on the G9 stacks (Phase B, recipes validation/m3/b_sat_trust.py). Set from the data; PROVISIONAL value."""
+was clipped in some subs (seeing, tracking, registration) and reads low; the sensor itself is linear to the plateau:
+unclipped stars up to 0.95 of it measure within 0.03 mag of Gaia on four G9 fields (recipes validation/m3/b_sat_trust.py).
+Clipped stars' G flux vs Gaia (mag, + = too faint) at 0 / 1 / 2 / 3 / 5 px (validation/m3/b_clip_grow.py): Hyades (G80,
+7 stars) +.17/+.17/.00/-.11/+.09; Double Cluster +.15/+.06/+.02/+.01/-.03; Pleiades (76 deeply clipped) +.56/+.26/+.12/
++.03/-.02; M33 +.14/+.05/+.05/+.04/+.08; M31 +.07/+.05/+.03/+.04/+.05. Unclipped stars do not change. The smear is set
+by how far the stack wandered and how deep the clipping goes, not by the star's size: raise it for stacks with large
+registration jitter or very saturated stars, 0 for a single frame."""
 MAX_OFFSET_PX = 1.0
 """A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of the core
 (Phase A matched Gaia to 0.4 px)."""
@@ -381,7 +386,10 @@ def _measure_halo(img, xy, g, psf, hfr, sat, R, n_stars):
         q = q - np.median(q[(rr > R - HALO_SKY_RING) & free], 0)
         rt = np.hypot(yy - (y - Y), xx - (x - X))  # from the star's centre: on an r^-4 halo 0.5 px is 20 % at 10 px
         rings = [(rt >= r) & (rt < r + 1) for r in range(R + 1)]
-        pr = np.array([q[m & free].mean(0) if (m & free).sum() > 8 else np.full(3, np.nan) for m in rings])
+        # 3-sigma clipped ring means: a median sits low on a ring this steep (a 1 px ring spans up to 1.5x in light), the
+        # clipping drops stars the catalogue lacks
+        clipper = SigmaClip(sigma=3.0, maxiters=3)
+        pr = np.array([np.ma.mean(clipper(q[m & free], axis=0), axis=0).filled(np.nan) if (m & free).sum() > 8 else np.full(3, np.nan) for m in rings])
         clipped = np.array([np.any(q[m] >= CLIP_FRACTION * sat) for m in rings])
         k = join & ~clipped & np.all(np.isfinite(pr), 1)
         if k.sum() < 3:

@@ -187,7 +187,7 @@ def test_star_fluxes_clipped_core_uses_the_wings():
     peak = 1e6 * S.psf(0.2, 0.7, 0.0)[S.R_STAMP, S.R_STAMP, 1]
     img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0, clip=100 + 0.3 * peak)
     m = S.exact_model(sat=100 + 0.3 * peak)
-    f = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30)
+    f = SC.star_fluxes(img, _stars(xy, flux), m, score_g_max=30, clip_grow=0)  # one frame: no stack smear
     assert f.clipped[0]
     assert np.all(np.abs(f.flux[0] / 1e6 - 1) < 0.02), f.flux
 
@@ -487,6 +487,6 @@ def test_star_fluxes_faint_star_in_a_bright_glow_keeps_its_colour():
     img = S.render(xy, fl, HALO_SHAPE, fixed_rad=0.0, clip=sat, seed=5)
     st = _stars(xy, fl)
     m = SC.psf_model(img, st, grid=1, sat=np.full(3, sat), halo_radius=60)
-    f = SC.star_fluxes(img, st, m, score_g_max=30)
+    f = SC.star_fluxes(img, st, m, score_g_max=30, clip_grow=0)  # one frame: no stack smear
     near, far = (list(f.index).index(len(xy) - k) for k in (2, 1))
     assert np.all(np.abs(f.flux[near] / f.flux[far] - 1) < 0.02), f.flux[near] / f.flux[far]
