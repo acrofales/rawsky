@@ -114,7 +114,8 @@ NEIGHBOUR_DMAG = 2.0
 """For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
 and their leftover is small (Phase A psf_fit.nn_dist)."""
 CLIP_GROW = 2
-"""Pixels within this many px of a clipped pixel are also left out of the fit. In a stack the ring round a clipped core
+"""Pixels within this many px of a clipped pixel are also left out of the fit (survey pipelines grow their saturation
+masks the same way). In a stack the ring round a clipped core
 was clipped in some subs (seeing, tracking, registration) and reads low; the sensor itself is linear to the plateau:
 unclipped stars up to 0.95 of it measure within 0.03 mag of Gaia on four G9 fields (recipes validation/m3/b_sat_trust.py).
 Clipped stars' G flux vs Gaia (mag, + = too faint) at 0 / 1 / 2 / 3 / 5 px (validation/m3/b_clip_grow.py): Hyades (G80,
@@ -360,7 +361,14 @@ def _measure_halo(img, xy, g, psf, hfr, sat, R, n_stars):
     The PSF stars are unclipped, so faint: beyond a few HFR their halo is under the noise and the stamp-edge sky makes
     it negative. The bright stars' wings are far above the noise there, and only their clipped cores are lost, which
     the join range avoids. On the Double Cluster this halo (B/R 4.8 at 15 px) took the stars inside bright glows from
-    19.9 % to 12.3 % wrong side (recipes validation/m3/b_halo_proto.py)."""
+    19.9 % to 12.3 % wrong side (recipes validation/m3/b_halo_proto.py).
+
+    This is the standard extended-PSF recipe (Infante-Sainz, Trujillo & Roman 2020, MNRAS 491, 5317; Gnuastro's
+    astscript-psf-stamp / -scale-factor / -unite): bright stars for the wings, faint ones for the core, one scaled to the
+    other over a ring of radii and joined at a radius. Differences: the halo here is a radial profile, not a 2-D stamp
+    stack (no spikes or ghosts; the DC halo is round to ellipticity 0.04, validation/m3/b_halo_sectors.py), the scale is
+    a ratio of ring sums rather than a clipped median of pixel ratios, and it runs per colour channel. Gnuastro itself is
+    C and POSIX shell (GPL-3, no native Windows build), so it is not a dependency of this pure-Python package."""
     H, W = img.shape[:2]
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
     rr = np.hypot(yy, xx)
@@ -616,7 +624,7 @@ def star_fluxes(
         disc = np.hypot(*np.mgrid[-clip_grow : clip_grow + 1, -clip_grow : clip_grow + 1]) <= clip_grow
         clip = np.stack([ndi.binary_dilation(clip[..., c], structure=disc) for c in range(3)], -1)
     F, bad, left = _fit(resid, clip, model, xy, fit_radius)
-    if model.halo is not None:  # halos are not sky: measure the sky again with every star's far halo taken out, refit
+    if model.halo is not None:  # halos are not sky (standard in low-surface-brightness work): sky again without them, refit
         bg, noise = sky(img - _render(model, xy, np.nan_to_num(np.maximum(F, 0)), img.shape, outside=model.halo_from), xy)
         resid = img - bg
         F, bad, left = _fit(resid, clip, model, xy, fit_radius)
