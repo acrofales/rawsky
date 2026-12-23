@@ -1,0 +1,100 @@
+import numpy as np
+import pytest
+
+from rawsky import rays
+
+H = W = 401
+CX = CY = 200
+
+
+def _field(cx=CX, cy=CY, seed=0, noise=0.0):
+    """The frozen pl_rays self-test field: a bright star with five rays, a compact field star at r ~94 and a straight
+    streak that does not pass through the star."""
+    yy, xx = np.mgrid[:H, :W].astype(np.float32)
+    rr = np.hypot(xx - cx, yy - cy)
+    th = np.arctan2(yy - cy, xx - cx)
+    base = 1000 * np.exp(-rr / 25) + 5.0
+    ray = sum(40 * np.exp(-rr / 80) * np.exp(-((np.angle(np.exp(1j * (th - a)))) * rr) ** 2 / 2) for a in np.radians([10, 47, 130, 200, 290]))
+    star = 300 * np.exp(-((xx - (cx + 80)) ** 2 + (yy - (cy - 50)) ** 2) / (2 * 2.0**2))
+    streak = 15 * np.exp(-((yy - cy) - 0.35 * (xx - cx) - 60) ** 2 / 2) * (np.abs(xx - cx) < 150)
+    rng = np.random.default_rng(seed)
+    n = rng.normal(0, noise, (H, W)) if noise else 0.0
+    return {"base": base, "rays": ray, "star": star, "streak": streak, "rr": rr, "xx": xx, "yy": yy, "img": (base + ray + star + streak + n).astype(np.float32)}
+
+
+def test_derays_removes_rays_and_keeps_a_field_star_and_a_streak():
+    """The frozen self-test (pl_rays.selftest), with its limits."""
+    f = _field()
+    out = rays.derays(f["img"], CX, CY, 16, 170)
+    ring = (f["rr"] > 30) & (f["rr"] < 140)
+    left = np.abs(out - f["base"] - f["star"] - f["streak"])[ring].sum() / f["rays"][ring].sum()
+    sw = (f["xx"] - 280) ** 2 + (f["yy"] - 150) ** 2 < 36
+    keep_star = (out - f["base"])[sw].sum() / (f["star"] + f["rays"])[sw].sum()
+    sm = (f["streak"] > 7) & ring & (f["rays"] < 1)
+    keep_streak = (out - f["base"])[sm].mean() / f["streak"][sm].mean()
+    assert left < 0.3 and keep_star > 0.9 and keep_streak > 0.8
+
+
+def test_derays_takes_nothing_from_a_star_without_rays():
+    """Noise is not a ray: on a ray-free star the light removed is far below the noise."""
+    f = _field(noise=2.0)
+    img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
+    out = rays.derays(img, CX, CY, 16, 170)
+    ring = (f["rr"] > 30) & (f["rr"] < 140)
+    assert (img - out)[ring].mean() < 0.01 * 2.0
+
+
+def test_derays_with_ray_sigma_0_is_the_frozen_recipe():
+    """ray_sigma=0 keeps every positive radial median, as pl_rays did: noise then reads as a small ray."""
+    f = _field()
+    img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
+    ring = (f["rr"] > 30) & (f["rr"] < 140)
+    assert (img - rays.derays(img, CX, CY, 16, 170, ray_sigma=0))[ring].mean() > 0.02 * 2.0  # 0.04 sigma: the default stays under 0.01
+
+
+def test_derays_keeps_a_protected_neighbour_on_a_ray():
+    f = _field()
+    yy, xx = f["yy"], f["xx"]
+    x2, y2 = CX + 100 * np.cos(np.radians(47)), CY + 100 * np.sin(np.radians(47))  # on the 47 deg ray
+    nb = 200 * np.exp(-((xx - x2) ** 2 + (yy - y2) ** 2) / (2 * 2.5**2))
+    img = f["img"] + nb
+    protect = np.hypot(xx - x2, yy - y2) < 9
+    out = rays.derays(img, CX, CY, 16, 170, protect=protect)
+    near = np.hypot(xx - x2, yy - y2) < 6
+    assert (out - f["base"] - f["rays"])[near].sum() / nb[near].sum() > 0.95
+
+
+def test_derays_near_the_frame_edge_works_on_the_image_side_only():
+    f = _field(cx=12, cy=CY)
+    out = rays.derays(f["img"], 12, CY, 16, 170)
+    assert out.shape == f["img"].shape and np.isfinite(out).all()
+    ring = (f["rr"] > 30) & (f["rr"] < 140)
+    left = np.abs(out - f["base"] - f["star"] - f["streak"])[ring].sum() / f["rays"][ring].sum()
+    assert left < 0.5
+    far = f["rr"] > 170
+    assert np.array_equal(out[far], f["img"][far])  # nothing written past r_out
+
+
+def test_derays_leaves_nan_where_it_was_and_nowhere_else():
+    f = _field()
+    img = f["img"].copy()
+    img[250:256, 300:306] = np.nan
+    out = rays.derays(img, CX, CY, 16, 170)
+    assert np.array_equal(np.isnan(out), np.isnan(img))
+
+
+def test_derays_colour_image_is_each_channel_on_its_own():
+    f = _field()
+    rgb = np.stack([f["img"], 0.5 * f["img"], 2 * f["img"]], -1)
+    out = rays.derays(rgb, CX, CY, 16, 170)
+    assert np.allclose(out[..., 1], rays.derays(rgb[..., 1], CX, CY, 16, 170))
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [{"r_in": 20, "r_out": 20}, {"r_in": -1, "r_out": 100}, {"arc_px": 0}, {"radial_px": 40}, {"taper_px": -1}, {"ray_sigma": -1}],
+)
+def test_derays_refuses_impossible_settings(kw):
+    a = {"r_in": 16, "r_out": 170} | kw
+    with pytest.raises(ValueError):
+        rays.derays(np.zeros((H, W), np.float32), CX, CY, a.pop("r_in"), a.pop("r_out"), **a)
