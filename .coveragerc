@@ -1,0 +1,11 @@
+# Coverage of the test suite: `coverage run -m pytest -m "not siril"`, then `coverage report`.
+# The report fails below fail_under (line and branch coverage together).
+
+[run]
+branch = True
+source = rawsky
+
+[report]
+fail_under = 99
+show_missing = True
+skip_empty = True

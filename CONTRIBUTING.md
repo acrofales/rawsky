@@ -5,4 +5,5 @@ then the smallest code that makes it pass, with the full suite green.
 
 - Expected values in unit tests are literals, never computed by the code under test.
 - Every `.py` file carries the MPL-2.0 Exhibit A notice.
-- Run `ruff check .` and `pytest -m "not siril"` before opening a pull request.
+- Run `ruff check .`, `coverage run -m pytest -m "not siril"` and `coverage report` before opening a pull request.
+  The report fails below the 99 % line and branch coverage set in `.coveragerc`: new code comes with its tests.

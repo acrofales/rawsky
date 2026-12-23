@@ -11,4 +11,5 @@ jobs:
       # pinned: golden literals depend on this OpenCV build
       - run: pip install -e ".[dev]" opencv-python-headless==5.0.0.93
       - run: ruff check .
-      - run: pytest -m "not siril"
+      - run: coverage run -m pytest -m "not siril"
+      - run: coverage report  # fails below fail_under in .coveragerc
