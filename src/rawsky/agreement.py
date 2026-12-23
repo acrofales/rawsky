@@ -37,6 +37,8 @@ Where it fails:
   present in both. Two nights catch more of this than odd/even halves.
 - Pearson's r weights pixels by their scatter: in a wide level bin, a few very faint pixels (a sky edge, a masked
   border) can outweigh the rest and leave r uncertain. The default bins are 2-2.5x wide for that reason.
+- The colour at the largest scale (the base) is kept in full and never tested: an overall tint from the colour
+  balance passes through untouched. On M31 the two nights' green zero points differed by about 0.02 in e.
 - Colour finer than the smallest scale is never measured; `fine_share` decides how much of it to keep (none by
   default).
 - A cell with fewer than `min_pixels` pixels has no correlation (NaN) and a real share of 0.
