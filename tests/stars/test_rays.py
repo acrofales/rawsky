@@ -7,24 +7,29 @@ H = W = 401
 CX = CY = 200
 
 
-def _field(cx=CX, cy=CY, seed=0, noise=0.0):
-    """The hand-tuned version's self-test field: a bright star with five rays, a compact field star at r ~94 and a straight
-    streak that does not pass through the star."""
-    yy, xx = np.mgrid[:H, :W].astype(np.float32)
-    rr = np.hypot(xx - cx, yy - cy)
-    th = np.arctan2(yy - cy, xx - cx)
-    base = 1000 * np.exp(-rr / 25) + 5.0
-    ray = sum(40 * np.exp(-rr / 80) * np.exp(-((np.angle(np.exp(1j * (th - a)))) * rr) ** 2 / 2) for a in np.radians([10, 47, 130, 200, 290]))
-    star = 300 * np.exp(-((xx - (cx + 80)) ** 2 + (yy - (cy - 50)) ** 2) / (2 * 2.0**2))
-    streak = 15 * np.exp(-((yy - cy) - 0.35 * (xx - cx) - 60) ** 2 / 2) * (np.abs(xx - cx) < 150)
-    rng = np.random.default_rng(seed)
-    n = rng.normal(0, noise, (H, W)) if noise else 0.0
-    return {"base": base, "rays": ray, "star": star, "streak": streak, "rr": rr, "xx": xx, "yy": yy, "img": (base + ray + star + streak + n).astype(np.float32)}
+@pytest.fixture
+def ray_field():
+    """make(cx, cy, seed, noise) -> the hand-tuned version's self-test field: a bright star with five rays, a compact
+    field star at r ~94 and a straight streak that does not pass through the star (dict of its parts and "img")."""
+
+    def make(cx=CX, cy=CY, seed=0, noise=0.0):
+        yy, xx = np.mgrid[:H, :W].astype(np.float32)
+        rr = np.hypot(xx - cx, yy - cy)
+        th = np.arctan2(yy - cy, xx - cx)
+        base = 1000 * np.exp(-rr / 25) + 5.0
+        ray = sum(40 * np.exp(-rr / 80) * np.exp(-((np.angle(np.exp(1j * (th - a)))) * rr) ** 2 / 2) for a in np.radians([10, 47, 130, 200, 290]))
+        star = 300 * np.exp(-((xx - (cx + 80)) ** 2 + (yy - (cy - 50)) ** 2) / (2 * 2.0**2))
+        streak = 15 * np.exp(-((yy - cy) - 0.35 * (xx - cx) - 60) ** 2 / 2) * (np.abs(xx - cx) < 150)
+        rng = np.random.default_rng(seed)
+        n = rng.normal(0, noise, (H, W)) if noise else 0.0
+        return {"base": base, "rays": ray, "star": star, "streak": streak, "rr": rr, "xx": xx, "yy": yy, "img": (base + ray + star + streak + n).astype(np.float32)}
+
+    return make
 
 
-def test_derays_removes_rays_and_keeps_a_field_star_and_a_streak():
+def test_derays_removes_rays_and_keeps_a_field_star_and_a_streak(ray_field):
     """The hand-tuned version's self-test, with its limits."""
-    f = _field()
+    f = ray_field()
     out = rays.derays(f["img"], CX, CY, 16, 170)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
     left = np.abs(out - f["base"] - f["star"] - f["streak"])[ring].sum() / f["rays"][ring].sum()
@@ -35,25 +40,25 @@ def test_derays_removes_rays_and_keeps_a_field_star_and_a_streak():
     assert left < 0.3 and keep_star > 0.9 and keep_streak > 0.8
 
 
-def test_derays_takes_nothing_from_a_star_without_rays():
+def test_derays_takes_nothing_from_a_star_without_rays(ray_field):
     """Noise is not a ray: on a ray-free star the light removed is far below the noise."""
-    f = _field(noise=2.0)
+    f = ray_field(noise=2.0)
     img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
     out = rays.derays(img, CX, CY, 16, 170)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
     assert (img - out)[ring].mean() < 0.01 * 2.0
 
 
-def test_derays_with_ray_sigma_0_is_the_hand_tuned_version():
+def test_derays_with_ray_sigma_0_is_the_hand_tuned_version(ray_field):
     """ray_sigma=0 keeps every positive radial median, as the hand-tuned version did (capped at the pixel's own excess): noise then reads as a small ray."""
-    f = _field()
+    f = ray_field()
     img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
     assert (img - rays.derays(img, CX, CY, 16, 170, ray_sigma=0))[ring].mean() > 0.02 * 2.0  # 0.04 sigma: the default stays under 0.01
 
 
-def test_derays_keeps_a_protected_neighbour_on_a_ray():
-    f = _field()
+def test_derays_keeps_a_protected_neighbour_on_a_ray(ray_field):
+    f = ray_field()
     yy, xx = f["yy"], f["xx"]
     x2, y2 = CX + 100 * np.cos(np.radians(47)), CY + 100 * np.sin(np.radians(47))  # on the 47 deg ray
     nb = 200 * np.exp(-((xx - x2) ** 2 + (yy - y2) ** 2) / (2 * 2.5**2))
@@ -64,8 +69,8 @@ def test_derays_keeps_a_protected_neighbour_on_a_ray():
     assert (out - f["base"] - f["rays"])[near].sum() / nb[near].sum() > 0.95
 
 
-def test_derays_near_the_frame_edge_works_on_the_image_side_only():
-    f = _field(cx=12, cy=CY)
+def test_derays_near_the_frame_edge_works_on_the_image_side_only(ray_field):
+    f = ray_field(cx=12, cy=CY)
     out = rays.derays(f["img"], 12, CY, 16, 170)
     assert out.shape == f["img"].shape and np.isfinite(out).all()
     ring = (f["rr"] > 30) & (f["rr"] < 140)
@@ -75,16 +80,16 @@ def test_derays_near_the_frame_edge_works_on_the_image_side_only():
     assert np.array_equal(out[far], f["img"][far])  # nothing written past r_out
 
 
-def test_derays_leaves_nan_where_it_was_and_nowhere_else():
-    f = _field()
+def test_derays_leaves_nan_where_it_was_and_nowhere_else(ray_field):
+    f = ray_field()
     img = f["img"].copy()
     img[250:256, 300:306] = np.nan
     out = rays.derays(img, CX, CY, 16, 170)
     assert np.array_equal(np.isnan(out), np.isnan(img))
 
 
-def test_derays_colour_image_is_each_channel_on_its_own():
-    f = _field()
+def test_derays_colour_image_is_each_channel_on_its_own(ray_field):
+    f = ray_field()
     rgb = np.stack([f["img"], 0.5 * f["img"], 2 * f["img"]], -1)
     out = rays.derays(rgb, CX, CY, 16, 170)
     assert np.allclose(out[..., 1], rays.derays(rgb[..., 1], CX, CY, 16, 170))
@@ -100,7 +105,8 @@ def test_derays_refuses_impossible_settings(kw):
         rays.derays(np.zeros((H, W), np.float32), CX, CY, a.pop("r_in"), a.pop("r_out"), **a)
 
 
-def _clipped_field():
+@pytest.fixture
+def clipped_field():
     """Two saturated stars (one with a companion inside its clipped core), one bright unclipped star, sky 10, noise 1."""
     yy, xx = np.mgrid[:600, :600].astype(float)
     img = np.full((600, 600), 10.0) + np.random.default_rng(3).normal(0, 1.0, (600, 600))
@@ -116,8 +122,8 @@ def _clipped_field():
     return np.repeat(img[..., None], 3, 2).astype(np.float32), stars, sat
 
 
-def test_find_ray_stars_picks_the_clipped_stars_with_their_clip_and_halo_radii():
-    img, stars, sat = _clipped_field()
+def test_find_ray_stars_picks_the_clipped_stars_with_their_clip_and_halo_radii(clipped_field):
+    img, stars, sat = clipped_field
     t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
     assert list(t["g"]) == [3.0, 4.5]  # the companion shares the bright star's clipped core; the unclipped star has no rays
     a = t[0]
@@ -127,8 +133,8 @@ def test_find_ray_stars_picks_the_clipped_stars_with_their_clip_and_halo_radii()
     assert a["r_out"] > t[1]["r_out"] > t[1]["r_in"]  # the brighter halo reaches further
 
 
-def test_find_ray_stars_needs_min_clip_px():
-    img, stars, sat = _clipped_field()
+def test_find_ray_stars_needs_min_clip_px(clipped_field):
+    img, stars, sat = clipped_field
     assert len(rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250, min_clip_px=60)) == 0
 
 
@@ -141,10 +147,10 @@ def test_protect_mask_covers_the_other_catalogue_stars_by_magnitude_not_the_star
     assert m[160, 160 + 8] and not m[160, 160 + 10]  # fainter: 9 px
 
 
-def test_find_ray_stars_centres_on_the_clipped_core_when_the_catalogue_lacks_the_bright_star():
+def test_find_ray_stars_centres_on_the_clipped_core_when_the_catalogue_lacks_the_bright_star(clipped_field):
     """Gaia lacks some of the brightest stars: a faint catalogue star 4 px off inside the clipped core must not move
     the ray centre there (Hyades, 23 Dec: a G 11.9 entry took a bright star's core)."""
-    img, stars, sat = _clipped_field()
+    img, stars, sat = clipped_field
     stars = {"x": np.array([204.0, 420.0]), "y": np.array([197.0, 380.0]), "g": np.array([11.9, 4.5])}  # no entry for (200, 200)
     t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
     a = t[t["g"] == 11.9][0]
@@ -152,10 +158,10 @@ def test_find_ray_stars_centres_on_the_clipped_core_when_the_catalogue_lacks_the
 
 
 @pytest.mark.parametrize("protected", [True, False])
-def test_derays_digs_no_hole_between_stars_lined_up_on_a_radius(protected):
+def test_derays_digs_no_hole_between_stars_lined_up_on_a_radius(protected, ray_field):
     """A chain of small stars along one radius reads as a ray to the radial median; the sky between them must keep its
     light (Pleiades, 23 Dec: a dark blue dot among Alcyone's companions, 1 of 2.3 sky units taken)."""
-    f = _field()
+    f = ray_field()
     yy, xx = f["yy"], f["xx"]
     a = np.radians(250)  # no ray here
     pts = [(CX + r * np.cos(a), CY + r * np.sin(a)) for r in (95, 107, 119, 131, 143)]
