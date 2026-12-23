@@ -96,7 +96,7 @@ def test_glow_is_nan_near_the_edge():
 
 
 def test_glow_skips_sectors_below_the_floor():
-    """Sky noise beyond the halo has random colour; below `floor` a sector does not count (Phase A stick.glow)."""
+    """Sky noise beyond the halo has random colour; below `floor` a sector does not count."""
     rng = np.random.default_rng(4)
     img = _glow_image() + rng.normal(0, 60.0, (201, 201, 3))  # halo ~20 at r 35 = 0.3 sigma
     xy = np.array([[100.0, 100.0]])

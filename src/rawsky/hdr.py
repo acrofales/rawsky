@@ -6,7 +6,7 @@
 
 Inputs are registered, linear, calibrated stacks of the same field at different exposures (any target: nebula, galaxy,
 star field). Checked on synthetic brackets cut from real stacks of M42, M31, the Double Cluster and the Hyades, with
-known truth (recipes validation/m1b/hdr_general.py): the fitted scale is within 2 % of the truth on all four, at up to
+known truth: the fitted scale is within 2 % of the truth on all four, at up to
 20x the long layer's noise in the short one."""
 
 import cv2
@@ -65,7 +65,7 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
     clip_rounds, clip_sigma: iterative clip of what the layers do not share: stars only the long layer shows,
         seeing differences, hot pixels. 0 rounds = a plain least-squares fit. One sigma for all levels although
         noise grows with signal (M42: 0.47 ADU on sky, 2.4 at 800-3000 ADU): a clip per level moved the scale
-        < 0.5 % on four scenes (recipes validation/m1b), so it is kept simple.
+        < 0.5 % on four scenes, so it is kept simple.
     Limit: `ref` must be the cleaner layer, its noise small next to its signal range over the fitted pixels
     (a deeper stack). A long layer as noisy as its own signal biases the scale high (Hyades test: 23 for 12).
     """

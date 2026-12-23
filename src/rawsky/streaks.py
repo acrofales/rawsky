@@ -18,7 +18,7 @@ and length is what makes it sensitive: on 24 M42 subs it found streaks at 0.7x t
 What it is not for: trails that cross the frame at any angle (low-orbit satellites, aircraft). Bright ones are
 removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Radon Transform, STScI). The two
 are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
-needs a trail of about half the frame width before it sees one (recipes validation, 20 Dec 2026).
+needs a trail of about half the frame width before it sees one.
 
 Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's own pixels (top-down).
 """

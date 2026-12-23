@@ -148,7 +148,7 @@ def combine(A, B, na, nb, *, min_subs_strength=MIN_SUBS_STRENGTH, shrink_subs=SH
         or with nothing measured, the pattern is 0 and k = 0. k is one number averaged over the whole sensor, so it
         needs few subs per pixel: 15 recovers a pattern from 40-80 subs where the frozen 60 returned nothing (a run
         needed over 120 subs), adds almost nothing where there is no pattern (k comes out <= 0), and moved k on the
-        192-sub M42 run by 1 % (0.863 -> 0.853). Simulation: recipes validation/m1b/pattern_params.py.
+        192-sub M42 run by 1 % (0.863 -> 0.853), in simulation.
     shrink_subs: 0 = no shrink per pixel.
     k near 0 or negative means the halves share no pattern: do not apply the result.
     """

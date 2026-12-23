@@ -21,8 +21,8 @@ Where it fails: the card assumes the image's colour scale is already balanced to
 used); it says nothing about how saturated the colours are, only about their order and side. The glow check
 needs a halo brighter than the sky noise in at least five of its eight sectors.
 
-Measured on the Phase A synthetic twins of real fields (recipes ``validation/m3/stick.py``), where every
-star's true colour is known.
+Measured on synthetic twins of real fields (each rebuilt from its Gaia positions and magnitudes with its own
+measured PSF, colour, noise and saturation), where every star's true colour is known.
 """
 
 from dataclasses import dataclass, field
@@ -38,19 +38,19 @@ FAR = 0.25
 """Stars closer than this to the Sun in BP-RP are not judged: their true t is within the noise of 0."""
 T_MIN = 0.12
 """A star on the wrong side counts only when |t| is above this (about twice a bright star's scatter, 0.03-0.06,
-on the Phase A fields): smaller is noise about white, not a colour."""
+on the test fields of `rawsky.stars.colour`): smaller is noise about white, not a colour."""
 BP_RP_BINS = ((-1, 0.5), (0.5, 0.57), (1.07, 1.5), (1.5, 2.0), (2.0, 5))
 """BP-RP bins for the per-bin medians: blue, blue-white, the two sides of the Sun past FAR, red, very red."""
 CROWD_BINS = ((0, 10, "<10 px"), (10, 20, "10-20 px"), (20, np.inf, ">20 px"))
-"""Nearest-neighbour bins, px: inside a star's core, inside its inner halo, isolated (Phase A breakdown)."""
+"""Nearest-neighbour bins, px: inside a star's core, inside its inner halo, isolated."""
 
 GLOW_FLAG = 0.5
 """Sector spread of t in a halo that counts as a patch: x1.65 in B/R. A clean painted halo stays under 0.1 on the
-Phase A twins; the blue speckles round Double Cluster core stars measured 0.6-1.2."""
+twins; the blue speckles round Double Cluster core stars measured 0.6-1.2."""
 GLOW_RINGS = ((12, 20), (20, 30), (30, 40))
 """Halo rings, px from the star: outside the core (which is the star's own colour) and inside the halo."""
 GLOW_FLOOR_SIGMA = 3.0
-"""Sectors fainter than this many sky sigmas are left out of `glow` (Phase A stick.glow: 3 x the noisiest channel)."""
+"""Sectors fainter than this many sky sigmas are left out of `glow` (3 x the noisiest channel)."""
 GLOW_SECTORS = 8
 GLOW_MIN_PIXELS = 10
 """Fewer free pixels in a sector than this: that sector is not measured."""
@@ -163,7 +163,7 @@ def glow(
         Sky level per channel, subtracted first.
     floor : float
         A sector counts only where its median R and B are above this (after the sky): below it the "colour" is sky
-        noise. Pass `GLOW_FLOOR_SIGMA` x the sky noise per pixel, as Phase A did; 0 counts every sector.
+        noise. Pass `GLOW_FLOOR_SIGMA` x the sky noise per pixel; 0 counts every sector.
     others : (m, 2) array, optional
         Every catalogue star; pixels within `mask_r` px of another star are left out (its own colour is not a patch).
     rings : tuple of (r_in, r_out)

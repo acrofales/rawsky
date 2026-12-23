@@ -317,7 +317,7 @@ def test_apply_keeps_luminance_and_t_zero_is_grey():
 
 def test_paint_bright_star_owns_its_far_halo_when_the_psf_tail_is_unmeasured():
     """Real PSFs come from faint stars: past ~5 HFR their halo is below the noise and the stamp-edge sky makes it
-    negative (DC, Phase B). The bright star must still own its glow there, not its faint neighbours or nobody."""
+    negative (seen on the Double Cluster). The bright star must still own its glow there, not its faint neighbours or nobody."""
     import dataclasses
 
     from astropy.nddata import NDData
@@ -340,8 +340,8 @@ def test_paint_bright_star_owns_its_far_halo_when_the_psf_tail_is_unmeasured():
 
 
 def test_star_fluxes_circle_follows_the_star_own_light():
-    """Default circle: as far out as the star's own modelled light stays above CIRCLE_SIGMA x sky noise (Phase B
-    Task 4: beat or tied the best fixed circle on four of five fields)."""
+    """Default circle: as far out as the star's own modelled light stays above CIRCLE_SIGMA x sky noise (within
+    rounding of the best fixed circle on five real fields)."""
     xy = np.array([[70.0, 150.0], [200.0, 150.0], [330.0, 150.0]])
     flux = np.array([3e1, 1e5, 1e7])
     img = S.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
@@ -361,7 +361,7 @@ def test_paint_default_paints_over_stars_more_than_3_7_mag_fainter():
 
 
 def test_star_fluxes_leaves_out_the_smeared_ring_round_clipped_pixels():
-    """In a stack, pixels bordering a clipped core were clipped in some subs and are read low (Phase B: G9 stacks,
+    """In a stack, pixels bordering a clipped core were clipped in some subs and are read low (G9 stacks:
     clipped stars 0.1-0.5 mag faint vs Gaia while unclipped stars to 0.95 of the plateau were linear). clip_grow
     leaves that ring out of the fit."""
     from scipy import ndimage as ndi
@@ -425,8 +425,8 @@ def test_render_uses_the_halo_beyond_halo_from():
 
 def test_star_fluxes_faint_star_in_a_bright_glow_keeps_its_colour():
     """A star 600x fainter, 25 px from a clipped bright star, against the same star far from it, both measured with the
-    PSF and halo psf_model builds from the field: R, G, B agree within 2 % (Phase B: DC stars inside bright glows were
-    19.9 % wrong side). Compared star to star: what the PSF estimate gets wrong for every star, white removes."""
+    PSF and halo psf_model builds from the field: R, G, B agree within 2 % (on the Double Cluster, stars inside bright
+    glows were 19.9 % wrong side without the measured halo). Compared star to star: what the PSF estimate gets wrong for every star, white removes."""
     img, stars, sat = _halo_field()
     bx, by = np.asarray(stars["x"])[-1], np.asarray(stars["y"])[-1]
     xy = np.r_[np.c_[stars["x"], stars["y"]], [[bx + 25.0, by], [bx + 25.0, by + 135.0]]]
@@ -441,7 +441,7 @@ def test_star_fluxes_faint_star_in_a_bright_glow_keeps_its_colour():
 
 def test_paint_reaches_as_far_as_the_halo_round_not_square():
     """The measured halo reaches past the PSF stamp: a bright star's painted area follows it, a disc, not the stamp's
-    square (Task 7 DC sheet: a visible square round the brightest core star)."""
+    square (on the Double Cluster: a visible square round the brightest core star)."""
     from dataclasses import replace
 
     r = np.arange(121) + 0.5
@@ -469,7 +469,7 @@ def test_apply_recolours_only_the_light_above_the_sky():
 
 def test_paint_over_reaches_only_the_psf_radius_where_paint_over_was_chosen():
     """A star 50x fainter keeps its own colour beyond the PSF stamp radius, even inside the bright star's far halo
-    (Task 7, M33: red stars 60-80 px from a blue giant were painted blue once paint followed the halo out)."""
+    (on M33: red stars 60-80 px from a blue giant were painted blue once paint followed the halo out)."""
     from dataclasses import replace
 
     r = np.arange(121) + 0.5

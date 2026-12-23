@@ -5,7 +5,7 @@
 """Synthetic star fields with a known PSF per channel, for the star-colour tests.
 
 The PSF is a Gaussian core plus a wide halo. The halo's share of the light differs per channel and, in blue, falls
-from the field centre to the edge (B halo / R halo 4x at the centre, 2x at the edge, like the Phase A Pleiades
+from the field centre to the edge (B halo / R halo 4x at the centre, 2x at the edge, like the Pleiades
 refractor field). Stars are rendered by sampling the PSF at pixel centres.
 """
 

@@ -10,7 +10,7 @@ wide halo while red and green stay in the core. The colour of the core alone is 
 blue. The star's true colour is the ratio of its *total* light in each channel, core and halo together. In a
 crowded field the halos overlap, so each star's light has to be separated from its neighbours'.
 
-Method (milestone 3 Phase A, recipes ``validation/m3/findings.md``):
+Method:
 
 1. `rawsky.stars.gaia.stars`: catalogue positions on the image (Gaia DR3, moved to the date of the image).
 2. `psf_model`: the PSF per channel, measured on isolated stars, varying across the field.
@@ -24,7 +24,12 @@ Method (milestone 3 Phase A, recipes ``validation/m3/findings.md``):
 
 Gaia is used to place the stars and to choose the Sun-like reference stars. It never sets a star's colour.
 
-Left out on purpose, each measured in Phase A against Gaia on real fields and on synthetic twins:
+Tested against Gaia BP-RP on five fields: stacks of the Hyades (Lumix G80), the Double Cluster and the Pleiades
+(Lumix G9 + Evolux 62ED refractor, 1.9"/px), and M33 and M31; and on a synthetic twin of each, the field rebuilt from
+its Gaia positions and magnitudes with its own measured PSF, colour, noise and saturation, so that every star's true
+colour is known. "Wrong side" and "scatter" below are the scores of `rawsky.stars.checks.report_card`.
+
+Left out on purpose, each measured on those fields and their twins:
 
 - averaging the colours of close pairs (and its ``pair_good`` repair): the joint fit separates pairs instead;
   averaging greyed out real colour differences.
@@ -37,7 +42,7 @@ Left out on purpose, each measured in Phase A against Gaia on real fields and on
 
 Where it fails: catalogue positions off by more than ~1 px (a bad plate solve; `star_fluxes` warns); stars fully
 clipped out to their wings (NaN); very crowded cores (the Double Cluster h core still scatters ~0.07 in t after the
-far-halo fix, against 0.13 in Phase A); close Gaia doubles (0.2-0.7 px apart) and stars inside a much brighter star's
+far halo `psf_model` measures, against 0.13 without it); close Gaia doubles (0.2-0.7 px apart) and stars inside a much brighter star's
 glow, which take that star's colour by design (`paint_over`).
 """
 
@@ -54,95 +59,93 @@ from scipy.spatial import cKDTree
 from rawsky.stars.gaia import SUN_BP_RP
 
 PSF_RADIUS = 45
-"""PSF stamp half-width, px. Phase A (bench.py): 30 px stamps cut off the Evolux 62ED's blue halo, whose B/R is still
+"""PSF stamp half-width, px. 30 px stamps cut off the Evolux 62ED's blue halo, whose B/R is still
 6-7x the core's beyond 10 px on the Double Cluster. Wider optics may need more; the radius is a parameter."""
 ISOLATION_PX = 50.0
 """A PSF star has no catalogue star brighter than its own G + ISOLATION_DMAG within this many px: the stamp radius plus
-the 5 px Phase A used (bench.isolated), so no neighbour's core falls in the stamp."""
+5 px, so no neighbour's core falls in the stamp."""
 ISOLATION_DMAG = 4.0
-"""Neighbours fainter than this (< 2.5 % of the star's flux) are allowed in a PSF star's stamp (Phase A)."""
+"""Neighbours fainter than this (< 2.5 % of the star's flux) are allowed in a PSF star's stamp."""
 STARS_PER_CELL = 100
-"""Stars stacked into each grid point's PSF: the nearest usable stars to that point. Phase A stacked 100 per zone; on M33
-100 per point gave colour scatter 0.0457 against 0.0461 with 30 (Phase B, b_flux_diag.py)."""
+"""Stars stacked into each grid point's PSF: the nearest usable stars to that point. On the M33
+stack 100 per point gave colour scatter 0.0457, 30 per point 0.0461."""
 MIN_PSF_STARS = 30
-"""Fewer usable stars than this (or than stars_per_cell, if smaller): no PSF. Phase A needed 30 per zone for a stable halo
-(fewer -> it used the whole field's stars)."""
+"""Fewer usable stars than this (or than stars_per_cell, if smaller): no PSF. With fewer stars the stacked halo was not
+stable on the test fields."""
 PSF_MIN_SNR = 50.0
-"""A PSF star's peak is at least this many sky sigmas above the sky (Phase A kept stars with a 50-sigma total)."""
+"""A PSF star's peak is at least this many sky sigmas above the sky."""
 SAT_PERCENTILE = 99.999
 SAT_FRACTION = 0.98
 """Default saturation level: the 99.999th percentile of each channel (the plateau of clipped star cores in a stack)
-x 0.98, checked on the Phase A fields (bench.model). Pass `sat` when the camera's level is known."""
+x 0.98, checked on the test fields. Pass `sat` when the camera's level is known."""
 LINEAR_FRACTION = 0.5
-"""PSF stars peak below this fraction of saturation, clear of the sensor's non-linear top (Phase A, bench.model)."""
+"""PSF stars peak below this fraction of saturation, clear of the sensor's non-linear top."""
 CENTROID_RADIUS = 5
-"""PSF stamps are centred on the green centroid within this radius, px (Phase A, bench.model)."""
+"""PSF stamps are centred on the green centroid within this radius, px."""
 SHIFT_ORDER = 3
-"""Spline order of the sub-pixel centring shift. Phase A shifted bilinearly (order 1), which softens the core: 3 % of a
+"""Spline order of the sub-pixel centring shift. A bilinear shift (order 1) softens the core: 3 % of a
 3.5 px FWHM core moved out of the central 3 px (tests)."""
 EDGE_RING = 4
-"""PSF stamps: the sky is the median of the outer EDGE_RING px of each stamp (Phase A, bench.model)."""
+"""PSF stamps: the sky is the median of the outer EDGE_RING px of each stamp."""
 SKY_BOX = 64
-"""Background2D box, px: about the prototype's 65 px smoothing (psf_fit.background), larger than a star's halo
-core and small enough to follow a galaxy's disk."""
+"""Background2D box, px: larger than a star's halo core and small enough to follow a galaxy's disk."""
 SKY_MASK_R = 10
-"""Catalogue stars are masked out to this radius, px, before the sky is measured (Phase A, psf_fit.background)."""
+"""Catalogue stars are masked out to this radius, px, before the sky is measured."""
 SKY_EXCLUDE_PERCENT = 50.0
 """A sky box is used when at most this share of it is masked; photutils fills the others from their neighbours. Its
 default (10 %) leaves no box in a cluster core or a dense star field (tests: one star per 60 px)."""
 FIT_RADIUS = 12
-"""Pixels within this radius of each star enter the joint fit (core and inner halo; Phase A psf_fit.R_FIT). The fitted
+"""Pixels within this radius of each star enter the joint fit (core and inner halo). The fitted
 flux is the PSF's whole-stamp total, so the outer halo is accounted for by the PSF model itself."""
 FIT_DEPTH = 2.0
-"""The fit models stars this many magnitudes fainter than the faintest scored star. Phase A, Double Cluster: adding Gaia
+"""The fit models stars this many magnitudes fainter than the faintest scored star. On the Double Cluster, adding Gaia
 stars G 14-16 to a G <= 14 score cut the colour scatter 0.100 -> 0.082 (0.15-0.35 deg from the core 0.106 -> 0.064):
 unmodelled faint stars put their light into their neighbours' circles."""
 CLIP_FRACTION = 0.95
-"""Pixels at or above this fraction of the saturation level are left out of the fit (Phase A psf_fit)."""
+"""Pixels at or above this fraction of the saturation level are left out of the fit."""
 MIN_WING = 0.05
 """A star whose unclipped fit pixels hold less of its PSF than this is not measured (NaN): its flux would be
 extrapolated 20x or more from the faint wing."""
 R_MIN = 4.0
-"""Smallest circle, px. Phase A: below 4 px the circle misses the leftover of a 2-3 px HFR core (Hyades r 4 was right,
-r 3 was not tried)."""
+"""Smallest circle, px: below 4 px the circle misses the leftover of a 2-3 px HFR core (on the Hyades 4 px was right;
+3 px was not tried)."""
 CIRCLE_SIGMA = 3.0
 """Default circle: as far out as the star's own modelled light (green) stays above this many sky sigmas, and no further
-than half the way to its nearest comparable neighbour. Phase B Task 4 (recipes validation/m3/b_cap_result.txt): on
-Hyades, DC, Pleiades, M33 and M31 it beat or tied each field's best fixed circle on four and missed M31 by 4 % scatter;
-no single multiple of the HFR (2x, 3x, 4x) passed on any four. Rerun after the far-halo fix (b_cap2_result.txt): the
-circle still matters (without it, scatter M33 0.079 vs 0.043, M31 0.057 vs 0.026, Pleiades 0.064 vs 0.029) and this rule
-stays within rounding of each field's best fixed circle."""
+than half the way to its nearest comparable neighbour. On the Hyades, Double Cluster, Pleiades, M33 and M31 this rule
+stays within rounding of each field's best fixed circle, and the circle matters (without it, scatter M33 0.079 vs
+0.043, M31 0.057 vs 0.026, Pleiades 0.064 vs 0.029). Before the far halo was added, no single multiple of the HFR (2x,
+3x, 4x) did as well on four of the five."""
 NEIGHBOUR_DMAG = 2.0
 """For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
-and their leftover is small (Phase A psf_fit.nn_dist)."""
+and their leftover is small."""
 CLIP_GROW = 2
 """Pixels within this many px of a clipped pixel are also left out of the fit (survey pipelines grow their saturation
 masks the same way). In a stack the ring round a clipped core
 was clipped in some subs (seeing, tracking, registration) and reads low; the sensor itself is linear to the plateau:
-unclipped stars up to 0.95 of it measure within 0.03 mag of Gaia on four G9 fields (recipes validation/m3/b_sat_trust.py).
-Clipped stars' G flux vs Gaia (mag, + = too faint) at 0 / 1 / 2 / 3 / 5 px (validation/m3/b_clip_grow.py): Hyades (G80,
+unclipped stars up to 0.95 of it measure within 0.03 mag of Gaia on four G9 fields.
+Clipped stars' G flux vs Gaia (mag, + = too faint) at 0 / 1 / 2 / 3 / 5 px: Hyades (G80,
 7 stars) +.17/+.17/.00/-.11/+.09; Double Cluster +.15/+.06/+.02/+.01/-.03; Pleiades (76 deeply clipped) +.56/+.26/+.12/
 +.03/-.02; M33 +.14/+.05/+.05/+.04/+.08; M31 +.07/+.05/+.03/+.04/+.05. Unclipped stars do not change. The smear is set
 by how far the stack wandered and how deep the clipping goes, not by the star's size: raise it for stacks with large
 registration jitter or very saturated stars, 0 for a single frame."""
 MAX_OFFSET_PX = 1.0
 """A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of the core
-(Phase A matched Gaia to 0.4 px)."""
+(on the test fields Gaia matched the stars to 0.4 px)."""
 SUN_RANGE = (round(SUN_BP_RP - 0.10, 2), round(SUN_BP_RP + 0.10, 2))
 """Gaia BP-RP of "Sun-like" for the white point: the Sun's colour (`rawsky.stars.gaia.SUN_BP_RP`) +- 0.10."""
 WHITE_ISOLATION_PX = 40.0
-"""White-point stars have no comparable neighbour within this many px (Phase A, diag_fit.to_t): a blend's colour is mixed."""
+"""White-point stars have no comparable neighbour within this many px: a blend's colour is mixed."""
 WHITE_MIN_STARS = 20
-"""Fewer white-point stars than this raises. The median of 20 stars with Phase A's ~0.03-0.08 per-star scatter is good to
+"""Fewer white-point stars than this raises. The median of 20 stars with the test fields' ~0.03-0.08 per-star scatter is good to
 about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
 SHRINK_N_REF = 200
-"""Brightest stars that set the natural spread of colours in `shrink` (the frozen recipe's 200)."""
+"""Brightest stars that set the natural spread of colours in `shrink`."""
 PAINT_OVER = 30.0
 """Default flux ratio (3.7 mag) above which a bright star paints over the fainter stars inside its halo; stars closer
 in brightness keep their own colour. The author's call (23 Dec 2026) from sheets at 10/20/30/50/100x of the Double Cluster
-h core, the Trapezium and the Pleiades with the measured halo (recipes validation/m3/sheets/*_10-100.jpg): 30x keeps
+h core, the Trapezium and the Pleiades with the measured halo: 30x keeps
 faint stars of a visibly different colour distinct; 100x shows small stars that belong to a bright star's halo. Gaia
-agrees (b_paint_zoom_po.py, stars freed going from 10x, own colour vs the colour they would be painted with): Pleiades
+agrees (stars freed going from 10x, own colour vs the colour they would be painted with): Pleiades
 own colour closer for 90 % at 30x (median error 0.08 vs 0.51 in t), Double Cluster a tie (52-54 % up to 50x, the freed
 stars there as blue as the giants). An earlier pass without the measured halo chose 10x: at 100x and up faint stars
 inside bright glows showed as blue specks, the halo light the PSF model then missed."""
@@ -150,9 +153,9 @@ HALO_SIGMA = 1.0
 """A star's light is painted where it is above this many sky sigmas: below the noise the glow is not visible."""
 HALO_RADIUS = 120
 """How far out the far halo is measured and drawn, px. On the Double Cluster (G9 + Evolux 62ED, 1.9"/px) a G 6 star's
-halo is still 0.1 sky sigma at 100 px (recipes validation/m3/b_halo_proto.py). Scale it with the optics."""
+halo is still 0.1 sky sigma at 100 px. Scale it with the optics."""
 HALO_STARS = 40
-"""Brightest usable stars whose halos are stacked (median) into the far halo (the DC prototype used 40)."""
+"""Brightest usable stars whose halos are stacked (median) into the far halo."""
 HALO_MIN_STARS = 5
 """Fewer usable bright stars than this: no far halo is measured and the PSF alone is used (a field without bright
 stars has no far halos worth drawing)."""
@@ -161,7 +164,7 @@ HALO_JOIN_HFR = (2.0, 4.0)
 core, and still where the PSF stars measure the PSF well (no negative pixels inside 12 px on the DC)."""
 HALO_ISOLATION_PX = 30.0
 HALO_ISOLATION_DMAG = 1.0
-"""A halo star has no star brighter than its own G + HALO_ISOLATION_DMAG within HALO_ISOLATION_PX (DC prototype)."""
+"""A halo star has no star brighter than its own G + HALO_ISOLATION_DMAG within HALO_ISOLATION_PX."""
 HALO_MASK_PX = 8.0
 """Other stars are masked within this many px when a halo is measured (the clipped ring means drop the rest)."""
 HALO_SKY_RING = 10
@@ -254,9 +257,9 @@ def psf_model(
     """Measure the PSF per channel on isolated stars, on a grid x grid set of points across the field.
 
     Each grid point's PSF stacks the `stars_per_cell` usable stars nearest to it: each stamp's sky (its edge)
-    removed, all channels shifted by the green centroid, each channel divided by its own total, then the median
-    (Phase A's method, bench.model). Between the points photutils' GriddedPSFModel interpolates. A refractor's halo changes across the field
-    (Phase A: Pleiades blue halo x4 at the centre, x2 at the edge), so `grid` = 1 is only right for small fields.
+    removed, all channels shifted by the green centroid, each channel divided by its own total, then the median.
+    Between the points photutils' GriddedPSFModel interpolates. A refractor's halo changes across the field
+    (on the Pleiades the blue halo is 4x the red at the centre, 2x at the edge), so `grid` = 1 is only right for small fields.
 
     Parameters
     ----------
@@ -285,11 +288,11 @@ def psf_model(
       from the point and the model follows the field less closely (tests: 10 stars per point were needed on a
       field with one star per 140 px).
 
-    Why not photutils' EPSFBuilder (milestone 3 Phase B, recipes ``validation/m3/b_flux_diag.py``): measured with
+    Why not photutils' EPSFBuilder: measured with
     `star_fluxes` on the real M33 stack (circle 6 px, same stars, same grid), EPSFBuilder's per-channel PSFs give
     a colour scatter of 0.058 against Gaia BP-RP, this stacking 0.045. EPSFBuilder centres and fits each channel on
     its own; shifting every channel by the green centroid keeps the channels registered to each other, which is
-    what a colour needs. photutils' GriddedPSFModel is kept for the layout: Phase A's radial zones did a little
+    what a colour needs. photutils' GriddedPSFModel is kept for the layout: one PSF per radial zone did a little
     better on M33 (0.043), but a grid also follows tilted or off-axis optics, which radial zones cannot.
 
     Example
@@ -335,7 +338,7 @@ def psf_model(
         for x, y in xy[near]:
             X, Y = int(np.rint(x)), int(np.rint(y))
             q = img[Y - radius - 2 : Y + radius + 3, X - radius - 2 : X + radius + 3].astype(np.float32)
-            # local sky from the stamp's edge (Phase A bench.model): a wider sky estimate would take the halo for sky
+            # local sky from the stamp's edge: a wider sky estimate would take the halo for sky
             q = q - np.median(q[2:-2, 2:-2][edge], 0)
             gc = np.clip(q[2:-2, 2:-2, 1], 0, None) * core
             cy, cx = (gc * yy).sum() / gc.sum(), (gc * xx).sum() / gc.sum()
@@ -367,12 +370,12 @@ def _measure_halo(img, xy, g, psf, hfr, sat, R, n_stars):
     The PSF stars are unclipped, so faint: beyond a few HFR their halo is under the noise and the stamp-edge sky makes
     it negative. The bright stars' wings are far above the noise there, and only their clipped cores are lost, which
     the join range avoids. On the Double Cluster this halo (B/R 4.8 at 15 px) took the stars inside bright glows from
-    19.9 % to 12.3 % wrong side (recipes validation/m3/b_halo_proto.py).
+    19.9 % to 12.3 % wrong side.
 
     This is the standard extended-PSF recipe (Infante-Sainz, Trujillo & Roman 2020, MNRAS 491, 5317; Gnuastro's
     astscript-psf-stamp / -scale-factor / -unite): bright stars for the wings, faint ones for the core, one scaled to the
     other over a ring of radii and joined at a radius. Differences: the halo here is a radial profile, not a 2-D stamp
-    stack (no spikes or ghosts; the DC halo is round to ellipticity 0.04, validation/m3/b_halo_sectors.py), the scale is
+    stack (no spikes or ghosts; the DC halo is round to ellipticity 0.04), the scale is
     a ratio of ring sums rather than a clipped median of pixel ratios, and it runs per colour channel. Gnuastro itself is
     C and POSIX shell (GPL-3, no native Windows build), so it is not a dependency of this pure-Python package."""
     H, W = img.shape[:2]
@@ -486,7 +489,7 @@ def _fit(resid, clip, model, xy, fit_radius):
     Each star's design column covers its fit disc. Pixels in one star's disc also hold its neighbours' halos beyond
     *their* discs, so the fit runs twice: the second time with every star's outer halo (from the first fluxes)
     subtracted. Without this, a faint star 15 px from one 100x brighter absorbs that star's blue halo (tests: +2.3 %
-    in B; the Phase A prototype fitted once).
+    in B with a single fit).
 
     Why not photutils' PSFPhotometry (positions fixed, SourceGrouper): on the Double Cluster twin (5943 stars) it
     needed 650 s per channel and was stopped at the 30 min limit; this solve takes about 1 min for all three."""
@@ -575,7 +578,7 @@ def star_fluxes(
        undersampled core), so its own shape no longer biases its colour. Stars with a clipped pixel in the circle,
        or a circle off the frame, keep the plain fit.
 
-    Measure on the linear stack before star removal (StarNet redraws stars: Phase A, M33's star layer doubled the
+    Measure on the linear stack before star removal (StarNet redraws stars: on M33 its star layer doubled the
     fit's scatter, 0.072 -> 0.135).
 
     Parameters
@@ -605,8 +608,8 @@ def star_fluxes(
     -------
     Fluxes. Stars with too little unclipped light have NaN flux.
 
-    Phase A evidence (recipes ``validation/m3/findings.md``): at each field's best circle, Spearman of colour vs Gaia
-    BP-RP / scatter: M31 -0.95 / 0.027 (aperture -0.90 / 0.035), M33 -0.91 / 0.044 (-0.77 / 0.070), Double Cluster
+    Tested against Gaia: at each field's best circle, Spearman of colour vs Gaia BP-RP / scatter: M31 -0.95 / 0.027
+    (plain aperture photometry -0.90 / 0.035), M33 -0.91 / 0.044 (-0.77 / 0.070), Double Cluster
     -0.90 / 0.086 (-0.60 / 0.179).
 
     Example
@@ -686,8 +689,8 @@ def colour_t(flux) -> np.ndarray:
 def sun_white(t, bp_rp, nn, *, sun_range=SUN_RANGE, isolation_px=WHITE_ISOLATION_PX, min_stars=WHITE_MIN_STARS) -> float:
     """The t of white: the median colour of isolated stars with the Sun's colour (Gaia BP-RP in `sun_range`).
 
-    Gaia only chooses which stars are Sun-like; their colour comes from the image. One white per image: Phase A found
-    white flat across the field to 0.007 in t on four fields, 0.028 on the Double Cluster (recipes ``white_zones.py``).
+    Gaia only chooses which stars are Sun-like; their colour comes from the image. One white per image: white is flat
+    across the field to 0.007 in t on four of the test fields, 0.028 on the Double Cluster.
 
     Parameters
     ----------
@@ -725,8 +728,8 @@ def shrink(t, flux, r, noise, *, n_ref=SHRINK_N_REF) -> np.ndarray:
     `n_ref` brightest stars (robust). A bright star keeps its colour; a star whose colour is mostly noise goes to
     white instead of to a random tint. Pass t relative to white (``colour_t(...) - white``).
 
-    Ported from the frozen recipe (m31_keeper/process.py, ``shrink='noise'``), which Phase A found sound; the circle
-    area is now each star's own (`star_fluxes` circles differ per star) instead of one fixed aperture.
+    On the Double Cluster twin, leaving it out raised the wrong-side share from 4.9 to 6.8 %. The noise is taken over
+    each star's own circle (`star_fluxes` circles differ per star).
 
     Parameters
     ----------
@@ -840,7 +843,7 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
         b[win], o[win] = light[win], i
         tp, ti = top[y0:y1, x0:x1], top_id[y0:y1, x0:x1]
         # brightest first: the first halo to reach a pixel is its brightest. Painting over only within the PSF radius,
-        # where paint_over was chosen: further out a much fainter star still outshines the thin far halo (Task 7, M33)
+        # where paint_over was chosen: further out a much fainter star still outshines the thin far halo (seen on M33)
         first = seen & (ti < 0) & (d <= model.radius)
         tp[first], ti[first] = fg[i], i
     over = (owner >= 0) & (top_id >= 0) & (fg[np.maximum(owner, 0)] * paint_over <= top)
@@ -850,12 +853,12 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
 
 def apply(stars_rgb, t_map, *, sky=0.0) -> np.ndarray:
     """Colour a star layer: in each painted pixel the light above `sky` keeps its luminance (mean of R, G, B) and takes
-    the colour t of its star on the orange-white-blue line (B/R = e^t, G the geometric mean), as the frozen recipe did;
+    the colour t of its star on the orange-white-blue line (B/R = e^t, G the geometric mean);
     the sky under it keeps its own colour. Pixels with NaN t are left as they are.
 
     `sky`: what is not starlight, per channel (a scalar, (3,) or an (H, W, 3) background map). 0 for a StarNet star
     layer; for a whole stack, its background (e.g. `sky(img, xy)[0]`). Without it a pedestal or sky glow under a
-    star's faint halo turns the star's colour (Task 7, Double Cluster: a blue haze between the core's blue stars).
+    star's faint halo turns the star's colour (on the Double Cluster: a blue haze between the core's blue stars).
 
     Example
     -------
