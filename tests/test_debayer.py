@@ -14,28 +14,34 @@ from rawsky.debayer import bilinear
 PATTERNS = list(debayer.BayerPattern)
 
 
-def _mosaic(rgb, pattern):
-    yy, xx = np.mgrid[: rgb.shape[0], : rgb.shape[1]]
-    site = np.array(["RGB".index(c) for c in pattern]).reshape(2, 2)[yy % 2, xx % 2]
-    return np.take_along_axis(rgb, site[..., None], 2)[..., 0].astype(np.float32)
+@pytest.fixture
+def mosaic():
+    """make(rgb, pattern) -> the CFA mosaic a camera with that Bayer pattern records of an RGB image."""
+
+    def make(rgb, pattern):
+        yy, xx = np.mgrid[: rgb.shape[0], : rgb.shape[1]]
+        site = np.array(["RGB".index(c) for c in pattern]).reshape(2, 2)[yy % 2, xx % 2]
+        return np.take_along_axis(rgb, site[..., None], 2)[..., 0].astype(np.float32)
+
+    return make
 
 
 @pytest.mark.parametrize("pattern", PATTERNS)
 @pytest.mark.parametrize("centre", [(30, 30), (30.4, 29.7), (31, 30)])
-def test_star_keeps_its_flux_in_every_channel(pattern, centre):
+def test_star_keeps_its_flux_in_every_channel(mosaic, pattern, centre):
     """Red at half of green, as unbalanced raw data has it: Siril's methods make this star 16 % too red."""
     yy, xx = np.mgrid[:60, :60]
     colour = np.array([0.5, 1, 0.65])
     star = np.exp(-((yy - centre[0]) ** 2 + (xx - centre[1]) ** 2) / 2 / 1.3**2)
-    out = bilinear(_mosaic(star[..., None] * colour, pattern), pattern)
+    out = bilinear(mosaic(star[..., None] * colour, pattern), pattern)
     np.testing.assert_allclose(out.sum((0, 1)), 2 * np.pi * 1.3**2 * colour, rtol=0.01)
 
 
 @pytest.mark.parametrize("pattern", PATTERNS)
 @pytest.mark.parametrize("shape", [(20, 20), (21, 19)])
-def test_flat_field_is_exact_up_to_the_edges(pattern, shape):
+def test_flat_field_is_exact_up_to_the_edges(mosaic, pattern, shape):
     rgb = np.broadcast_to([-10.0, 20.0, 30.0], (*shape, 3))
-    out = bilinear(_mosaic(rgb, pattern), pattern)
+    out = bilinear(mosaic(rgb, pattern), pattern)
     assert out.dtype == np.float32
     np.testing.assert_allclose(out, rgb)
 

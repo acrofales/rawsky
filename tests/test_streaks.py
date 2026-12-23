@@ -194,31 +194,37 @@ def test_lines_of_wrong_width_are_refused(tmp_path, bad):
         streaks.write_sidecar(tmp_path / "b.txt", bad)
 
 
-def _one_streak(angle, amp=1.5, shape=(800, 1000), length=236, seed=3):
-    import cv2
+@pytest.fixture
+def one_streak():
+    """make(angle, amp, shape, length, seed) -> a noisy frame with one straight streak."""
 
-    r = np.random.default_rng(seed)
-    im = cv2.GaussianBlur(r.normal(0, 1, shape).astype(np.float32), (0, 0), 0.7)
-    im /= im.std()
-    k = np.zeros_like(im)
-    d = np.array([np.cos(np.radians(angle)), -np.sin(np.radians(angle))]) * length / 2
-    c = np.array(shape[::-1]) / 2
-    cv2.line(k, tuple(np.round(c - d).astype(int)), tuple(np.round(c + d).astype(int)), 1, 1, cv2.LINE_AA)
-    k = cv2.GaussianBlur(k, (0, 0), 1.9)
-    return np.clip(im + k / k.max() * amp, -4, 4)
+    def make(angle, amp=1.5, shape=(800, 1000), length=236, seed=3):
+        import cv2
+
+        r = np.random.default_rng(seed)
+        im = cv2.GaussianBlur(r.normal(0, 1, shape).astype(np.float32), (0, 0), 0.7)
+        im /= im.std()
+        k = np.zeros_like(im)
+        d = np.array([np.cos(np.radians(angle)), -np.sin(np.radians(angle))]) * length / 2
+        c = np.array(shape[::-1]) / 2
+        cv2.line(k, tuple(np.round(c - d).astype(int)), tuple(np.round(c + d).astype(int)), 1, 1, cv2.LINE_AA)
+        k = cv2.GaussianBlur(k, (0, 0), 1.9)
+        return np.clip(im + k / k.max() * amp, -4, 4)
+
+    return make
 
 
-def test_find_tilt_range():
+def test_find_tilt_range(one_streak):
     # 17 deg off east-west: outside the default +-9 deg and its ~4 deg of reach; found when the range is widened
-    im = _one_streak(20 + 17)
+    im = one_streak(20 + 17)
     u = np.radians(37)
     on = streaks.mask(im.shape, [[500 - 118 * np.cos(u), 400 + 118 * np.sin(u), 500 + 118 * np.cos(u), 400 - 118 * np.sin(u), 0.5]])
     assert not streaks.mask(im.shape, streaks.find(im, 20, 236))[on].any()
     assert streaks.mask(im.shape, streaks.find(im, 20, 236, tilt_deg=18))[on].all()
 
 
-def test_find_mask_size_parameters():
-    im = _one_streak(20, amp=3)
+def test_find_mask_size_parameters(one_streak):
+    im = one_streak(20, amp=3)
     (d,) = streaks.find(im, 20, 236)
     (p,) = streaks.find(im, 20, 236, pad_px=0, half_width_px=(3.0, 5.0))
     length = lambda r: np.hypot(r[2] - r[0], r[3] - r[1])
@@ -226,8 +232,8 @@ def test_find_mask_size_parameters():
     assert d[4] == pytest.approx(min(6 + d[5] / 15, 14)) and p[4] == pytest.approx(min(3 + p[5] / 15, 5))
 
 
-def test_find_default_parameters_are_the_original_ones():
-    im = _one_streak(20, amp=3)
+def test_find_default_parameters_are_the_original_ones(one_streak):
+    im = one_streak(20, amp=3)
     np.testing.assert_array_equal(
         streaks.find(im, 20, 236),
         streaks.find(im, 20, 236, z=6.0, tilt_deg=9.0, tilt_step_deg=1.5, width_px=4.5, background_px=12.0,
