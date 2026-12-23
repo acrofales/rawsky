@@ -19,8 +19,11 @@ INDICES = ("t", "e")
 to green (positive). Together with brightness they fix the colour; neither depends on the image's flux scale."""
 _ROUNDING = 64 * float(np.finfo(np.float32).eps)
 """Sky noise below this share of the sky level is float32 rounding in the blurs, not noise."""
-LEVEL_EDGES_SIGMA = (1.0, 2.0, 5.0, 12.0, 100.0)
-"""Default brightness level edges, in sky-noise sigmas above the sky (provisional: replaced by the M31 values)."""
+LEVEL_EDGES_SIGMA = (7.0, 14.0, 35.0, 87.0, 700.0)
+"""Default brightness level edges, in sky-noise sigmas above the sky: the outer disc, arms, inner disc and bulge
+regions of M31 (Lumix G9 + Evolux 62ED, two nights at 20 and 30 s) in which this measurement was first made,
+converted from ADU to sky sigmas of the default brightness reference. Each bin is 2-2.5x wide (the bulge's 8x), so
+a cell's pixels have similar noise."""
 
 
 @dataclass(frozen=True)
@@ -35,11 +38,8 @@ class AgreementSettings:
     level_edges: tuple[float, ...] = LEVEL_EDGES_SIGMA
     """Brightness level edges, in sky-noise sigmas above the sky. Agreement is measured per level because faint
     parts are noisier: the same band can be real in a galaxy core and noise in its outskirts."""
-    outlier_mad: float = 4.0
-    """Pixels whose band value is beyond this many robust sigmas in either stack are left out (stars missed by the
-    mask, hot pixels)."""
-    floor_sigma: float = 1.0
-    """Channels are floored at this many sky-noise sigmas before taking logs (provisional)."""
+    floor_sigma: float = 0.3
+    """Channels are floored at this many sky-noise sigmas before taking logs (the M31 measurement's floor)."""
     stride: int = 3
     """Every `stride`-th selected pixel goes into a correlation: blurred neighbours are not independent anyway."""
     min_pixels: int = 200
@@ -49,7 +49,8 @@ class AgreementSettings:
     sky_quantile: float = 0.25
     """The sky is measured on the faintest `sky_quantile` of the valid pixels."""
     reference_px: float = 32.0
-    """Brightness that sets a pixel's level: the mean luminance of the two stacks blurred at this sigma, px."""
+    """Without a `reference` map, a pixel's level is set by the mean luminance of the two stacks blurred at this
+    sigma, px."""
     fine_share: float = 0.0
     """`weighted_colour`: how much colour finer than the smallest scale to keep. 0 (default) replaces it with the
     colour at the smallest scale; 1 keeps it untouched. Nothing measures it, so the default leaves it out."""
@@ -63,8 +64,8 @@ class AgreementSettings:
         e = self.level_edges
         if len(e) < 2 or e[0] <= 0 or any(b <= a for a, b in itertools.pairwise(e)):
             raise ValueError(f"level_edges must be at least two increasing values above 0, got {e}")
-        if self.outlier_mad <= 0 or self.floor_sigma < 0 or self.reference_px <= 0:
-            raise ValueError("outlier_mad and reference_px must be > 0, floor_sigma >= 0")
+        if self.floor_sigma < 0 or self.reference_px <= 0:
+            raise ValueError("reference_px must be > 0, floor_sigma >= 0")
         if self.stride < 1 or self.min_pixels < 1:
             raise ValueError("stride and min_pixels must be >= 1")
         if not 0 <= self.min_weight < 1 or not 0 < self.sky_quantile < 1 or not 0 <= self.fine_share <= 1:
@@ -170,12 +171,19 @@ def _sky(xb, mb, s):
     return sky, float(mad_std((lum - flat)[faint]))
 
 
-def measure(a, b, mask=None, settings: AgreementSettings = AgreementSettings()) -> Agreement:
+def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = AgreementSettings()) -> Agreement:
     """Agreement of two independent stacks of one target, per colour index, brightness level and scale band.
 
     a, b: (H, W, 3) linear RGB on the same grid (registered), colour-balanced the same way. Any per-channel sky
     pedestal is measured and taken off; NaN pixels are treated as masked.
     mask: (H, W) bool, True = use (stars off, both stacks covered). None: every finite pixel.
+    reference: (H, W) brightness above the sky, in the stacks' flux units, that sets each pixel's level, used as
+    given (binned to the measuring grid). A starless stack, smoothed, is the best choice: no star holes, less
+    noise. None: the two stacks' mean luminance blurred at `settings.reference_px`.
+
+    Every pixel counts, however strongly coloured: rare strong colour (star clouds, a dust lane) is signal, and a
+    robust cut on the colour itself would throw it away (measured on M31: the bulge's 24 px band fell from 0.93 to
+    0.80). Mask stars and bad pixels instead.
     """
     a, b = np.asarray(a, np.float32), np.asarray(b, np.float32)
     if a.shape != b.shape or a.ndim != 3 or a.shape[2] != 3:
@@ -191,7 +199,13 @@ def measure(a, b, mask=None, settings: AgreementSettings = AgreementSettings()) 
         raise ValueError("no sky noise in the faintest pixels: levels are in sky-noise units, so the stacks need sky")
     ab, bb = ab - sky_a.astype(np.float32), bb - sky_b.astype(np.float32)
     m = (mb > 0.5).astype(np.float32)
-    ref, _ = _blur((ab + bb).mean(2) / 2, m, s.reference_px / s.bin)
+    if reference is None:
+        ref, _ = _blur((ab + bb).mean(2) / 2, m, s.reference_px / s.bin)
+    else:
+        reference = np.asarray(reference, np.float32)
+        if reference.shape != a.shape[:2]:
+            raise ValueError(f"reference must be {a.shape[:2]}, got {reference.shape}")
+        ref = _binned(reference[..., None], np.isfinite(reference), s.bin)[0][..., 0]
     floor = s.floor_sigma * noise
     idx = []
     for x in (ab, bb):
@@ -205,10 +219,7 @@ def measure(a, b, mask=None, settings: AgreementSettings = AgreementSettings()) 
         cell = use & (ref >= edges[j]) & (ref < edges[j + 1])
         for i in range(len(INDICES)):
             for k in range(shape[2]):
-                u, v = idx[0][i, k][cell], idx[1][i, k][cell]
-                keep = (np.abs(u) < s.outlier_mad * mad_std(u)) & (np.abs(v) < s.outlier_mad * mad_std(v)) \
-                    if u.size else np.zeros(0, bool)
-                u, v = u[keep][:: s.stride], v[keep][:: s.stride]
+                u, v = idx[0][i, k][cell][:: s.stride], idx[1][i, k][cell][:: s.stride]
                 n[i, j, k] = u.size
                 if u.size >= s.min_pixels:
                     r[i, j, k] = np.corrcoef(u, v)[0, 1]

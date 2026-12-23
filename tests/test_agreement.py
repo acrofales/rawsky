@@ -51,6 +51,14 @@ def stacks():
     return make
 
 
+def _field_mask(shape):
+    """Masks the test field's sky edge. Its few faint pixels scatter 10-50x more than the field's, so in one wide
+    level bin they outweigh it and leave a correlation of only ~100 independent patches (r +-0.3 by chance)."""
+    m = np.ones(shape[:2], bool)
+    m[:, shape[1] // 3 - 32: shape[1] // 3 + 64] = False
+    return m
+
+
 def _cells(ag):
     """Populated cells of both indices."""
     return np.isfinite(ag.r)
@@ -65,7 +73,7 @@ def test_identical_stacks_agree(stacks):
 
 def test_independent_noise_disagrees(stacks):
     a, b, _ = stacks(level=30.0)
-    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    ag = agreement.measure(a, b, _field_mask(a.shape), settings=ONE_LEVEL)
     assert _cells(ag).all()
     assert np.abs(ag.r).max() < 0.05
 
@@ -75,8 +83,7 @@ def test_share_matches_signal_over_signal_plus_noise(stacks):
 
     The sky edge is masked in both runs, so both judge the same pixels (the noise-free run's level edge sits lower)."""
     a, b, clean = stacks(level=20.0, t_amp=0.02)
-    mask = np.ones(a.shape[:2], bool)
-    mask[:, 224:320] = False
+    mask = _field_mask(a.shape)
     noisy = agreement.measure(a, b, mask, settings=ONE_LEVEL)
     trace = np.random.default_rng(9).normal(0, 1e-3, clean.shape).astype(np.float32)  # sky noise must exist
     signal = agreement.measure(clean + trace, clean + trace, mask, settings=ONE_LEVEL)
@@ -86,11 +93,46 @@ def test_share_matches_signal_over_signal_plus_noise(stacks):
     assert np.abs(noisy.r[1]).max() < 0.05  # no green-pink pattern was injected
 
 
+def test_strong_sparse_colour_counts_in_full():
+    """A few strongly coloured knots (star clouds, a dust lane) are the real signal, not outliers to drop: r stays
+    S^2 / (S^2 + N^2) when the colour sits in rare, strong features."""
+    rng = np.random.default_rng(4)
+    h = w = 768
+    lum = np.full((h, w), 20.0)
+    lum[:, : w // 3] = 0
+    t = np.zeros((h, w), np.float32)
+    for y0, x0 in rng.integers((40, w // 3 + 40), (h - 40, w - 40), (60, 2)):
+        cv2.circle(t, (int(x0), int(y0)), 6, 0.4, -1)
+    t = cv2.GaussianBlur(t, (0, 0), 3)
+    clean = _rgb(lum, t)
+    a, b = (clean + rng.normal(0, 1, clean.shape).astype(np.float32) for _ in range(2))
+    mask = _field_mask(a.shape)
+    noisy = agreement.measure(a, b, mask, settings=ONE_LEVEL)
+    trace = rng.normal(0, 1e-3, clean.shape).astype(np.float32)
+    signal = agreement.measure(clean + trace, clean + trace, mask, settings=ONE_LEVEL)
+    expected = signal.amplitude[0] ** 2 / noisy.amplitude[0] ** 2
+    assert np.abs(noisy.r[0] - expected).max() < 0.05
+    assert noisy.r[0].max() > 0.8
+
+
+def test_reference_sets_the_levels(stacks):
+    """A brightness map given as `reference` (e.g. a starless stack) decides each pixel's level."""
+    a, b, _ = stacks(level=20.0, t_amp=0.02)
+    s = AgreementSettings(level_edges=(1.0, 5.0, 1e6), **SMALL)
+    ag = agreement.measure(a, b, settings=s)
+    ref = np.full(a.shape[:2], 3.0 * ag.sky_noise, np.float32)  # every pixel in the first level
+    one = agreement.measure(a, b, reference=ref, settings=s)
+    assert np.isfinite(one.r[:, 0]).all() and np.isnan(one.r[:, 1]).all()
+    with pytest.raises(ValueError):
+        agreement.measure(a, b, reference=ref[:-2], settings=s)
+
+
 def test_scale_and_balance_do_not_matter(stacks):
     """Another night 30 % dimmer and bluer (per-channel factors) measures the same agreement."""
     a, b, _ = stacks(level=20.0, t_amp=0.02)
-    base = agreement.measure(a, b, settings=ONE_LEVEL)
-    other = agreement.measure(a, b * np.float32([0.7 * 0.9, 0.7, 0.7 * 1.1]), settings=ONE_LEVEL)
+    m = _field_mask(a.shape)
+    base = agreement.measure(a, b, m, settings=ONE_LEVEL)
+    other = agreement.measure(a, b * np.float32([0.7 * 0.9, 0.7, 0.7 * 1.1]), m, settings=ONE_LEVEL)
     assert np.abs(other.r - base.r).max() < 0.02
 
 
@@ -170,7 +212,6 @@ def test_table_has_one_row_per_cell(stacks):
         {"level_edges": (5.0,)},
         {"level_edges": (5.0, 2.0)},
         {"level_edges": (0.0, 5.0)},
-        {"outlier_mad": 0.0},
         {"floor_sigma": -1.0},
         {"stride": 0},
         {"min_pixels": 0},
