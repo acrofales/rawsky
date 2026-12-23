@@ -406,10 +406,10 @@ def test_star_fluxes_circle_follows_the_star_own_light():
     assert loose[1] > r[1]  # a lower threshold reaches further out
 
 
-def test_paint_default_paints_over_stars_more_than_2_5_mag_fainter():
-    tm = _paint([[100, 100], [110, 100]], [1e5, 5e3], [0.3, -0.4])  # 20x fainter (3.3 mag), 10 px out
+def test_paint_default_paints_over_stars_more_than_3_7_mag_fainter():
+    tm = _paint([[100, 100], [110, 100]], [1e5, 2e3], [0.3, -0.4])  # 50x fainter (4.2 mag), 10 px out
     assert tm[100, 110] == 0.3
-    tm = _paint([[100, 100], [110, 100]], [1e5, 2e4], [0.3, -0.4])  # 5x fainter (1.7 mag): keeps its own
+    tm = _paint([[100, 100], [110, 100]], [1e5, 5e3], [0.3, -0.4])  # 20x fainter (3.3 mag): keeps its own
     assert tm[100, 110] == -0.4
 
 

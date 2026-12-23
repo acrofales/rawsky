@@ -135,11 +135,15 @@ WHITE_MIN_STARS = 20
 about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
 SHRINK_N_REF = 200
 """Brightest stars that set the natural spread of colours in `shrink` (the frozen recipe's 200)."""
-PAINT_OVER = 10.0
-"""Default flux ratio (2.5 mag) above which a bright star paints over the fainter stars inside its halo. Andrew's call
-(22 Dec 2026) from 1:1 sheets at 10x / 100x / 1000x of the Double Cluster h core and the Trapezium (recipes
-validation/m3/sheets/b_paint_*.jpg): at 100x and up, faint stars inside bright glows show as blue specks; 10x looked
-best on both. Glow flags were the same at all three. Stars within 2.5 mag of each other keep their own colour."""
+PAINT_OVER = 30.0
+"""Default flux ratio (3.7 mag) above which a bright star paints over the fainter stars inside its halo; stars closer
+in brightness keep their own colour. Andrew's call (23 Dec 2026) from sheets at 10/20/30/50/100x of the Double Cluster
+h core, the Trapezium and the Pleiades with the measured halo (recipes validation/m3/sheets/*_10-100.jpg): 30x keeps
+faint stars of a visibly different colour distinct; 100x shows small stars that belong to a bright star's halo. Gaia
+agrees (b_paint_zoom_po.py, stars freed going from 10x, own colour vs the colour they would be painted with): Pleiades
+own colour closer for 90 % at 30x (median error 0.08 vs 0.51 in t), Double Cluster a tie (52-54 % up to 50x, the freed
+stars there as blue as the giants). An earlier pass without the measured halo chose 10x: at 100x and up faint stars
+inside bright glows showed as blue specks, the halo light the PSF model then missed."""
 HALO_SIGMA = 1.0
 """A star's light is painted where it is above this many sky sigmas: below the noise the glow is not visible."""
 HALO_RADIUS = 120
