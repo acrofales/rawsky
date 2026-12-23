@@ -98,3 +98,44 @@ def test_derays_refuses_impossible_settings(kw):
     a = {"r_in": 16, "r_out": 170} | kw
     with pytest.raises(ValueError):
         rays.derays(np.zeros((H, W), np.float32), CX, CY, a.pop("r_in"), a.pop("r_out"), **a)
+
+
+def _clipped_field():
+    """Two saturated stars (one with a companion inside its clipped core), one bright unclipped star, sky 10, noise 1."""
+    yy, xx = np.mgrid[:600, :600].astype(float)
+    img = np.full((600, 600), 10.0) + np.random.default_rng(3).normal(0, 1.0, (600, 600))
+
+    def star(x, y, a, s):
+        r = np.hypot(xx - x, yy - y)
+        return a * (np.exp(-(r**2) / (2 * s**2)) + 0.02 * (1 + r / s) ** -2.5)
+
+    img += star(200, 200, 2e5, 4.0) + star(206, 203, 3e4, 2.0) + star(420, 380, 6e4, 3.0) + star(450, 120, 800, 2.0)
+    sat = 1000.0
+    img = np.minimum(img, sat)
+    stars = {"x": np.array([200.0, 206.0, 420.0, 450.0, 300.0]), "y": np.array([200.0, 203.0, 380.0, 120.0, 300.0]), "g": np.array([3.0, 5.5, 4.5, 9.0, 12.0])}
+    return np.repeat(img[..., None], 3, 2).astype(np.float32), stars, sat
+
+
+def test_find_ray_stars_picks_the_clipped_stars_with_their_clip_and_halo_radii():
+    img, stars, sat = _clipped_field()
+    t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
+    assert list(t["g"]) == [3.0, 4.5]  # the companion shares the bright star's clipped core; the unclipped star has no rays
+    a = t[0]
+    d = np.hypot(*(np.argwhere(img[..., 0] >= 0.95 * sat) - [200, 200]).T)
+    r = d[d < 60].max()  # this star's clipped core only
+    assert abs(a["r_in"] - r) <= 1.5
+    assert a["r_out"] > t[1]["r_out"] > t[1]["r_in"]  # the brighter halo reaches further
+
+
+def test_find_ray_stars_needs_min_clip_px():
+    img, stars, sat = _clipped_field()
+    assert len(rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250, min_clip_px=60)) == 0
+
+
+def test_protect_mask_covers_the_other_catalogue_stars_by_magnitude_not_the_star_itself():
+    stars = {"x": np.array([100.0, 150.0, 100.0, 160.0]), "y": np.array([100.0, 100.0, 150.0, 160.0]), "g": np.array([2.0, 5.0, 7.0, 10.0])}
+    m = rays.protect_mask((300, 300), stars, 100, 100, 120)
+    assert not m[100, 100]
+    assert m[100, 150 + 31] and not m[100, 150 + 33]  # G < 6: 32 px
+    assert m[150 + 19, 100] and not m[150 + 21, 100]  # G < 8: 20 px
+    assert m[160, 160 + 8] and not m[160, 160 + 10]  # fainter: 9 px
