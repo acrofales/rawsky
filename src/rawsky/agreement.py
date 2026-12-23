@@ -40,6 +40,8 @@ Where it fails:
 - Colour finer than the smallest scale is never measured; `fine_share` decides how much of it to keep (none by
   default).
 - A cell with fewer than `min_pixels` pixels has no correlation (NaN) and a real share of 0.
+- The default level edges come from M31, a bright galaxy. On a fainter target (M33 from the same camera) only the
+  two faintest bins fill; brighter pixels then keep only the base colour. Set `level_edges` from the target.
 
 Usage
 -----
