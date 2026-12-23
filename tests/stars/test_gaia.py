@@ -1,0 +1,101 @@
+import numpy as np
+import pytest
+from astropy.table import Table
+from astropy.wcs import WCS
+from numpy.polynomial.polynomial import polyval
+
+from rawsky.stars import gaia as G
+
+
+@pytest.fixture
+def wcs():
+    """A 1000 x 1000 px TAN plate solution at 2"/px, centred on RA 60, Dec 20."""
+    shape, scale, ra, dec = (1000, 1000), 2.0, 60.0, 20.0
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.crval = [ra, dec]
+    w.wcs.crpix = [shape[1] / 2 + 0.5, shape[0] / 2 + 0.5]
+    w.wcs.cdelt = [-scale / 3600, scale / 3600]
+    return w
+
+
+def test_stars_applies_proper_motion_from_the_cache(tmp_path, wcs):
+    cache = tmp_path / "gaia.ecsv"
+    Table(
+        {
+            "ra": [60.0, 60.0, 60.1, 75.0],
+            "dec": [20.0, 20.01, 20.0, 20.0],
+            "pmra": [0.0, 0.0, 0.0, 0.0],
+            "pmdec": [0.0, 100.0, np.nan, 0.0],  # mas/yr; NaN = no proper motion in Gaia (2-parameter solution)
+            "phot_g_mean_mag": [10.0, 11.0, 12.0, 9.0],
+            "bp_rp": [0.8, 1.2, np.nan, 0.5],
+            "phot_bp_rp_excess_factor": [1.2, 1.25, np.nan, 1.2],
+        }
+    ).write(cache)
+    w = wcs
+    s16 = G.stars(w, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    s26 = G.stars(w, (1000, 1000), g_max=13, epoch=2026.0, cache=cache)
+    assert len(s26) == 3  # the star 15 degrees away is off the frame
+    assert set(s26.colnames) >= {"x", "y", "g", "bp_rp", "excess"}
+    dy = s26["y"][1] - s16["y"][1]
+    assert abs(dy - 0.5) < 0.01  # 100 mas/yr x 10 yr = 1 arcsec = 0.5 px north (+y here)
+    assert abs(s26["x"][1] - s16["x"][1]) < 0.01
+    assert abs(s26["y"][2] - s16["y"][2]) < 1e-6  # no proper motion: does not move
+    assert abs(s26["x"][0] - 499.5) < 1e-6 and abs(s26["y"][0] - 499.5) < 1e-6
+
+
+def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
+    cache = tmp_path / "gaia.ecsv"
+    dec_edge = 20.0 + (500 + 20) * 2.0 / 3600  # 20 px beyond the top edge
+    Table(
+        {
+            "ra": [60.0],
+            "dec": [dec_edge],
+            "pmra": [0.0],
+            "pmdec": [0.0],
+            "phot_g_mean_mag": [10.0],
+            "bp_rp": [0.8],
+            "phot_bp_rp_excess_factor": [1.2],
+        }
+    ).write(cache)
+    s = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    assert len(s) == 1 and s["y"][0] > 1000
+
+
+
+def test_stars_refuses_a_cache_shallower_than_asked(tmp_path, wcs):
+    """A cache fetched to G 12 cannot serve g_max 13: the fit would silently miss its faint stars."""
+    cache = tmp_path / "gaia.ecsv"
+    t = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0], "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
+    t.meta["g_max"] = 12.0
+    t.write(cache)
+    assert len(G.stars(wcs, (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
+    with pytest.raises(ValueError, match="G <= 12"):
+        G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+
+
+def test_blended_flags_excess_and_close_bright_neighbours():
+    bp = np.array([1.0, 1.0, 1.0, 1.0])
+    f_ok = polyval(1.0, G._C_STAR_PIECES[1][1])  # expected excess of a clean star at BP-RP 1.0
+    stars = Table(
+        {
+            "x": [100.0, 300.0, 500.0, 501.0],
+            "y": [100.0, 300.0, 500.0, 500.0],
+            "g": [12.0, 12.0, 13.0, 12.0],
+            "bp_rp": bp,
+            "excess": [f_ok, f_ok + 0.2, f_ok, f_ok],
+        }
+    )
+    b = G.blended(stars, pixel_scale=1.9)
+    # star 1: excess far beyond 3 sigma; star 2: a brighter star 1.9 arcsec away; star 3 is that brighter star
+    # (its neighbour is 1 mag fainter: 40 % of its flux, so it is blended too)
+    assert b.tolist() == [False, True, True, True]
+
+
+def test_blended_thresholds_are_parameters():
+    f_ok = polyval(1.0, G._C_STAR_PIECES[1][1])
+    stars = Table({"x": [100.0, 500.0, 501.0], "y": [100.0, 500.0, 500.0], "g": [12.0, 12.0, 13.0], "bp_rp": [1.0] * 3, "excess": [f_ok + 0.2, f_ok, f_ok]})
+    assert G.blended(stars, pixel_scale=1.9).tolist() == [True, True, True]
+    # a 1e3-sigma cut keeps star 0; with dmag 0.5 the bright star of the pair ignores its 1 mag fainter neighbour,
+    # while the faint one still has a brighter neighbour
+    assert G.blended(stars, pixel_scale=1.9, n_sigma=1e3, dmag=0.5).tolist() == [False, False, True]

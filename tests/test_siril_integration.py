@@ -15,7 +15,9 @@ from rawsky.siril import read_fits, read_registration, run, stack_command, write
 pytestmark = pytest.mark.siril
 
 
-def _sample_module():
+@pytest.fixture
+def sample_module():
+    """The data/make_sample_seq.py script, imported as a module."""
     p = Path(__file__).parent / "data" / "make_sample_seq.py"
     spec = importlib.util.spec_from_file_location("make_sample_seq", p)
     m = importlib.util.module_from_spec(spec)
@@ -37,8 +39,8 @@ def test_zeros_ignored(tmp_path):
     assert abs(band.mean() - rest.mean()) < 0.1 * rest.std()
 
 
-def test_registration_convention(tmp_path):
-    m = _sample_module()
+def test_registration_convention(sample_module, tmp_path):
+    m = sample_module
     shifts = [(0, 0), (7, 3), (7, 3), (7, 3), None]
     for i, s in enumerate(shifts, 1):
         img = np.zeros((200, 200), np.float32) if s is None else m.frame(*s)
@@ -60,10 +62,10 @@ def test_run_raises_on_ignored_weights(tmp_path):
         run("convert f\nstack f_ rej w 3 3 -nonorm -weight=noise -32b -out=o\n", tmp_path)
 
 
-def test_registration_colour_setref_warp(tmp_path):
+def test_registration_colour_setref_warp(sample_module, tmp_path):
     import cv2
 
-    m = _sample_module()
+    m = sample_module
     shifts = [(0, 0), (7, 3), (7, 3), (7, 3), None]
     gain = np.array([1.0, 0.8, 0.6], np.float32)
     for i, s in enumerate(shifts, 1):
@@ -83,12 +85,12 @@ def test_registration_colour_setref_warp(tmp_path):
 
 
 @pytest.mark.parametrize("order", ["BOTTOM-UP", "TOP-DOWN"])
-def test_registration_matches_siril_for_both_row_orders(tmp_path, order):
+def test_registration_matches_siril_for_both_row_orders(sample_module, tmp_path, order):
     """Frames from other software can be TOP-DOWN: warping read_fits arrays must still match Siril's output."""
     import cv2
     from astropy.io import fits
 
-    m = _sample_module()
+    m = sample_module
     for i, s in enumerate([(0, 0), (7, 3), (-4, 9)], 1):
         img = m.frame(*s)
         hdr = fits.Header({"ROWORDER": order})

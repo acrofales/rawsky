@@ -29,7 +29,7 @@ def test_empty_sidecar(tmp_path):
     assert streaks.read_sidecar(p).shape == (0, 5)
 
 
-# Literals below come from the frozen stack.streak_mask on TOY_LINES (60x80).
+# Literals below come from the original streak mask on TOY_LINES (60x80).
 MASK_EACH = [908, 244, 418]
 MASK_ALL = 1570
 MASK_ROWS = [0, 0, 0, 0, 0, 0, 5, 15, 23, 31, 39, 46, 53, 59, 60, 61, 62, 62, 61, 60, 59, 53, 46, 39, 31, 23, 16, 10, 8, 9, 11, 12, 13, 14, 14, 14, 14, 14, 17, 23, 27, 32, 35, 39, 42, 43, 40, 36, 32, 28, 24, 20, 16, 14, 14, 13, 12, 10, 9, 7]  # fmt: skip
@@ -70,7 +70,7 @@ def test_apply_zero():
 
 
 def test_find_selftest():
-    # the frozen find_streaks.test, with detect renamed to find
+    # the original finder's own test, with detect renamed to find
     import cv2
 
     r = np.random.default_rng(0)
@@ -88,7 +88,7 @@ def test_find_selftest():
     for x0, y0, x1, y1, hw, _ in S:
         cv2.line(m, (round(x0), round(y0)), (round(x1), round(y1)), 1, 2 * round(hw) + 1)
     assert (t * m).sum() > 0.98 * t.sum() and m.mean() < 0.01
-    # frozen output, rounded to 0.1 by the frozen test
+    # original output, rounded to 0.1 by the original test
     np.testing.assert_allclose(
         np.round(S, 1),
         [
@@ -127,7 +127,7 @@ def toy_residual():
     return g, ref, bright
 
 
-# Literals from the frozen find_streaks.residual on toy_residual().
+# Literals from the original finder's residual on toy_residual().
 RESIDUAL_SUM = -354.11580308849807
 RESIDUAL_ABS_SUM = 7585.969248911046
 RESIDUAL_PX = {(0, 0): 0.04954266548156738, (0, 99): 0.0, (2, 105): 0.0, (25, 30): 0.0, (10, 70): -1.6807411909103394, (36, 60): 0.0, (35, 60): -0.5594599843025208, (48, 70): 0.0, (60, 10): -0.8398075699806213, (70, 20): 4.0, (80, 100): -4.0, (60, 100): 0.048678573220968246, (90, 120): 0.9530119299888611, (95, 127): 0.678715705871582}  # fmt: skip
@@ -166,7 +166,7 @@ def toy_wcs(rot):
     return w
 
 
-# Frozen ew_angle formula (M = identity) on toy_wcs(rot), shape (600, 800).
+# Original ew_angle formula (M = identity) on toy_wcs(rot), shape (600, 800).
 EW = {0.0: -0.00013125963965075264, 30.0: -30.000048039811592, -45.0: 44.999814322797135}
 
 
@@ -194,31 +194,37 @@ def test_lines_of_wrong_width_are_refused(tmp_path, bad):
         streaks.write_sidecar(tmp_path / "b.txt", bad)
 
 
-def _one_streak(angle, amp=1.5, shape=(800, 1000), length=236, seed=3):
-    import cv2
+@pytest.fixture
+def one_streak():
+    """make(angle, amp, shape, length, seed) -> a noisy frame with one straight streak."""
 
-    r = np.random.default_rng(seed)
-    im = cv2.GaussianBlur(r.normal(0, 1, shape).astype(np.float32), (0, 0), 0.7)
-    im /= im.std()
-    k = np.zeros_like(im)
-    d = np.array([np.cos(np.radians(angle)), -np.sin(np.radians(angle))]) * length / 2
-    c = np.array(shape[::-1]) / 2
-    cv2.line(k, tuple(np.round(c - d).astype(int)), tuple(np.round(c + d).astype(int)), 1, 1, cv2.LINE_AA)
-    k = cv2.GaussianBlur(k, (0, 0), 1.9)
-    return np.clip(im + k / k.max() * amp, -4, 4)
+    def make(angle, amp=1.5, shape=(800, 1000), length=236, seed=3):
+        import cv2
+
+        r = np.random.default_rng(seed)
+        im = cv2.GaussianBlur(r.normal(0, 1, shape).astype(np.float32), (0, 0), 0.7)
+        im /= im.std()
+        k = np.zeros_like(im)
+        d = np.array([np.cos(np.radians(angle)), -np.sin(np.radians(angle))]) * length / 2
+        c = np.array(shape[::-1]) / 2
+        cv2.line(k, tuple(np.round(c - d).astype(int)), tuple(np.round(c + d).astype(int)), 1, 1, cv2.LINE_AA)
+        k = cv2.GaussianBlur(k, (0, 0), 1.9)
+        return np.clip(im + k / k.max() * amp, -4, 4)
+
+    return make
 
 
-def test_find_tilt_range():
+def test_find_tilt_range(one_streak):
     # 17 deg off east-west: outside the default +-9 deg and its ~4 deg of reach; found when the range is widened
-    im = _one_streak(20 + 17)
+    im = one_streak(20 + 17)
     u = np.radians(37)
     on = streaks.mask(im.shape, [[500 - 118 * np.cos(u), 400 + 118 * np.sin(u), 500 + 118 * np.cos(u), 400 - 118 * np.sin(u), 0.5]])
     assert not streaks.mask(im.shape, streaks.find(im, 20, 236))[on].any()
     assert streaks.mask(im.shape, streaks.find(im, 20, 236, tilt_deg=18))[on].all()
 
 
-def test_find_mask_size_parameters():
-    im = _one_streak(20, amp=3)
+def test_find_mask_size_parameters(one_streak):
+    im = one_streak(20, amp=3)
     (d,) = streaks.find(im, 20, 236)
     (p,) = streaks.find(im, 20, 236, pad_px=0, half_width_px=(3.0, 5.0))
     length = lambda r: np.hypot(r[2] - r[0], r[3] - r[1])
@@ -226,8 +232,8 @@ def test_find_mask_size_parameters():
     assert d[4] == pytest.approx(min(6 + d[5] / 15, 14)) and p[4] == pytest.approx(min(3 + p[5] / 15, 5))
 
 
-def test_find_default_parameters_are_the_frozen_ones():
-    im = _one_streak(20, amp=3)
+def test_find_default_parameters_are_the_original_ones(one_streak):
+    im = one_streak(20, amp=3)
     np.testing.assert_array_equal(
         streaks.find(im, 20, 236),
         streaks.find(im, 20, 236, z=6.0, tilt_deg=9.0, tilt_step_deg=1.5, width_px=4.5, background_px=12.0,
@@ -245,6 +251,6 @@ def test_find_refuses_bad_parameters(kw):
 
 
 def test_geo_length_px():
-    # M42 subs: 1.896 "/px, dec -5.4: the frozen finder used 7.87 px/s, measured 7.9
+    # M42 subs: 1.896 "/px, dec -5.4: the original finder used 7.87 px/s, measured 7.9
     assert abs(streaks.geo_length_px(20, 1.896, -5.4) / 20 - 7.9) < 0.05
     assert streaks.geo_length_px(30, 1.896, 60) == pytest.approx(streaks.geo_length_px(30, 1.896, 0) / 2, rel=1e-3)

@@ -112,20 +112,26 @@ def test_stack_command_bad_weight():
         stack_command("f_", "out", weight="wfwhm")
 
 
-def _fake_run(monkeypatch, log, code=0, seen=None):
-    def fake(args, **kw):
-        assert isinstance(args, list) and "shell" not in kw
-        if seen is not None:
-            seen["args"] = args
-            seen["script"] = Path(args[args.index("-s") + 1]).read_text()
-        return subprocess.CompletedProcess(args, code, stdout=log, stderr="")
+@pytest.fixture
+def fake_run(monkeypatch):
+    """make(log, code, seen) -> subprocess.run replaced: Siril "prints" `log` and exits with `code`; `seen` gets the args and script."""
 
-    monkeypatch.setattr(subprocess, "run", fake)
+    def make(log, code=0, seen=None):
+        def fake(args, **kw):
+            assert isinstance(args, list) and "shell" not in kw
+            if seen is not None:
+                seen["args"] = args
+                seen["script"] = Path(args[args.index("-s") + 1]).read_text()
+            return subprocess.CompletedProcess(args, code, stdout=log, stderr="")
+
+        monkeypatch.setattr(subprocess, "run", fake)
+
+    return make
 
 
-def test_run_prepends_header(tmp_path, monkeypatch):
+def test_run_prepends_header(fake_run, tmp_path, monkeypatch):
     seen = {}
-    _fake_run(monkeypatch, "log: all good\n", seen=seen)
+    fake_run("log: all good\n", seen=seen)
     out = run("convert f\n", tmp_path, siril=tmp_path / "siril-cli.exe")
     assert seen["script"] == "requires 1.4.0\nset32bits\nconvert f\n"
     assert seen["args"][0] == str(tmp_path / "siril-cli.exe")
@@ -134,19 +140,19 @@ def test_run_prepends_header(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("phrase", ["ignoring weights", "allowed only with"])
-def test_run_raises_on_phrase(tmp_path, monkeypatch, phrase):
-    _fake_run(monkeypatch, f"log: Warning: {phrase} here\n")
+def test_run_raises_on_phrase(fake_run, tmp_path, monkeypatch, phrase):
+    fake_run(f"log: Warning: {phrase} here\n")
     with pytest.raises(SirilError, match=phrase):
         run("x\n", tmp_path, siril="siril")
 
 
-def test_run_allow(tmp_path, monkeypatch):
-    _fake_run(monkeypatch, "log: -weight allowed only with rejection\n")
+def test_run_allow(fake_run, tmp_path, monkeypatch):
+    fake_run("log: -weight allowed only with rejection\n")
     assert run("x\n", tmp_path, siril="siril", allow=("with rejection",))
 
 
-def test_run_raises_on_exit(tmp_path, monkeypatch):
-    _fake_run(monkeypatch, "log: boom\n", code=1)
+def test_run_raises_on_exit(fake_run, tmp_path, monkeypatch):
+    fake_run("log: boom\n", code=1)
     with pytest.raises(SirilError, match="boom"):
         run("x\n", tmp_path, siril="siril")
 
@@ -162,17 +168,23 @@ def test_read_registration_sample():
     assert mats[4] is None
 
 
-def _usage(monkeypatch, free_gb):
-    monkeypatch.setattr(
-        shutil, "disk_usage", lambda p: (10**12, 0, int(free_gb * 1e9))
-    )
+@pytest.fixture
+def fake_disk(monkeypatch):
+    """make(free_gb) -> shutil.disk_usage replaced: the disk has `free_gb` GB free."""
+
+    def make(free_gb):
+        monkeypatch.setattr(
+            shutil, "disk_usage", lambda p: (10**12, 0, int(free_gb * 1e9))
+        )
+
+    return make
 
 
-def test_disk_guard(tmp_path, monkeypatch):
-    _usage(monkeypatch, 5.9)
+def test_disk_guard(fake_disk, tmp_path, monkeypatch):
+    fake_disk(5.9)
     with pytest.raises(OSError):
         disk_guard(tmp_path)
-    _usage(monkeypatch, 6.1)
+    fake_disk(6.1)
     disk_guard(tmp_path)
 
 
@@ -180,16 +192,20 @@ _ID = "1 0 0 0 1 0 0 0 1"
 _SH = "1 0 -7 0 1 -3 0 0 1"
 
 
-def _seq(tmp_path, s_line, rlines):
-    p = tmp_path / "x.seq"
-    p.write_text(s_line + "\nL 1\n" + "\n".join(rlines) + "\n")
-    return p
+@pytest.fixture
+def seq_file(tmp_path):
+    """make(s_line, rlines) -> a Siril .seq file with that S line and registration lines, in tmp_path."""
+
+    def make(s_line, rlines):
+        p = tmp_path / "x.seq"
+        p.write_text(s_line + "\nL 1\n" + "\n".join(rlines) + "\n")
+        return p
+
+    return make
 
 
-def test_read_registration_colour_layer(tmp_path):
-    p = _seq(
-        tmp_path,
-        "S 'my seq' 1 3 3 5 0 6 0 0 0",
+def test_read_registration_colour_layer(seq_file, tmp_path):
+    p = seq_file("S 'my seq' 1 3 3 5 0 6 0 0 0",
         [f"R1 4 4 0.9 0 0.003 20 H {_ID}", f"R1 4 4 0.9 0 0.003 20 H {_SH}", "R1 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0"],
     )
     mats = read_registration(p, 200)
@@ -198,10 +214,8 @@ def test_read_registration_colour_layer(tmp_path):
     assert mats[2] is None
 
 
-def test_read_registration_first_registered_layer(tmp_path):
-    p = _seq(
-        tmp_path,
-        "S 'f_' 1 2 2 5 0 6 0 0 0",
+def test_read_registration_first_registered_layer(seq_file, tmp_path):
+    p = seq_file("S 'f_' 1 2 2 5 0 6 0 0 0",
         ["R0 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0", "R0 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0"]
         + [f"R1 4 4 0.9 0 0.003 20 H {_ID}", f"R1 4 4 0.9 0 0.003 20 H {_SH}"],
     )
@@ -209,33 +223,31 @@ def test_read_registration_first_registered_layer(tmp_path):
     assert len(mats) == 2 and mats[1][0, 2] == -7
 
 
-def test_read_registration_ambiguous_reference(tmp_path):
-    p = _seq(
-        tmp_path,
-        "S 'f_' 1 4 4 5 3 6 0 0 0",
+def test_read_registration_ambiguous_reference(seq_file, tmp_path):
+    p = seq_file("S 'f_' 1 4 4 5 3 6 0 0 0",
         [f"R1 4 4 0.9 0 0.003 20 H {_ID}"] + [f"R1 4 4 0.9 0 0.003 20 H {_SH}"] * 3,
     )
     with pytest.raises(ValueError, match="setref"):
         read_registration(p, 200)
 
 
-def test_read_registration_none(tmp_path):
+def test_read_registration_none(seq_file, tmp_path):
     with pytest.raises(ValueError, match="registration"):
-        read_registration(_seq(tmp_path, "S 'f_' 1 1 1 5 0 6 0 0 0", ["I 1 1"]), 200)
+        read_registration(seq_file("S 'f_' 1 1 1 5 0 6 0 0 0", ["I 1 1"]), 200)
 
 
 _R = [f"R1 4 4 0.9 0 0.003 20 H {_ID}", f"R1 4 4 0.9 0 0.003 20 H {_SH}"]
 
 
 @pytest.mark.parametrize("ref", [-1, 2])
-def test_read_registration_reference_out_of_range(tmp_path, ref):
+def test_read_registration_reference_out_of_range(seq_file, tmp_path, ref):
     with pytest.raises(ValueError, match="reference"):
-        read_registration(_seq(tmp_path, f"S 'f_' 1 2 2 5 {ref} 6 0 0 0", _R[::-1]), 200)
+        read_registration(seq_file(f"S 'f_' 1 2 2 5 {ref} 6 0 0 0", _R[::-1]), 200)
 
 
-def test_read_registration_truncated(tmp_path):
+def test_read_registration_truncated(seq_file, tmp_path):
     with pytest.raises(ValueError, match="3 images"):
-        read_registration(_seq(tmp_path, "S 'f_' 1 3 3 5 0 6 0 0 0", _R), 200)
+        read_registration(seq_file("S 'f_' 1 3 3 5 0 6 0 0 0", _R), 200)
 
 
 def test_read_registration_no_s_line(tmp_path):
@@ -245,10 +257,10 @@ def test_read_registration_no_s_line(tmp_path):
         read_registration(p, 200)
 
 
-def test_read_registration_unregistered_reference(tmp_path):
+def test_read_registration_unregistered_reference(seq_file, tmp_path):
     rows = ["R1 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0", *_R]
     with pytest.raises(ValueError, match="not registered"):
-        read_registration(_seq(tmp_path, "S 'f_' 1 3 3 5 0 6 0 0 0", rows), 200)
+        read_registration(seq_file("S 'f_' 1 3 3 5 0 6 0 0 0", rows), 200)
 
 
 def test_write_refuses_nan(tmp_path):
@@ -258,18 +270,18 @@ def test_write_refuses_nan(tmp_path):
         write_fits(tmp_path / "n.fit", img)
 
 
-def test_read_registration_top_down_files(tmp_path):
+def test_read_registration_top_down_files(seq_file, tmp_path):
     """Frames stored TOP-DOWN: Siril's H is in flipped rows, ours is F @ H @ F with F: y -> 199 - y."""
-    seq = _seq(tmp_path, "S 'f_' 1 2 2 5 0 6 0 0 0", [f"R0 4 4 0.9 0 0.003 20 H {_ID}", "R0 4 4 0.9 0 0.003 20 H 1 0.5 -7 0.25 1 3 0 0 1"])
+    seq = seq_file("S 'f_' 1 2 2 5 0 6 0 0 0", [f"R0 4 4 0.9 0 0.003 20 H {_ID}", "R0 4 4 0.9 0 0.003 20 H 1 0.5 -7 0.25 1 3 0 0 1"])
     np.testing.assert_allclose(
         read_registration(seq, 200, top_down_files=True)[1], [[1, -0.5, 92.5], [-0.25, 1, -3], [0, 0, 1]]
     )
 
 
-def test_run_relative_workdir(tmp_path, monkeypatch):
+def test_run_relative_workdir(fake_run, tmp_path, monkeypatch):
     """Siril changes directory first, so both paths must be absolute."""
     seen = {}
-    _fake_run(monkeypatch, "ok\n", seen=seen)
+    fake_run("ok\n", seen=seen)
     (tmp_path / "rel").mkdir()
     monkeypatch.chdir(tmp_path)
     run("x\n", "rel", siril="siril")
@@ -297,45 +309,49 @@ def test_read_fits_compressed(tmp_path):
     np.testing.assert_allclose(back, img, atol=1e-4)
 
 
-def _exit_codes(monkeypatch, codes):
-    calls = []
+@pytest.fixture
+def fake_exit_codes(monkeypatch):
+    """make(codes) -> subprocess.run replaced: one call per exit code in `codes`; returns the list of calls made."""
 
-    def fake(args, **kw):
-        calls.append(args)
-        return subprocess.CompletedProcess(args, codes[len(calls) - 1], stdout="log: x\n", stderr="")
+    def make(codes):
+        calls = []
 
-    monkeypatch.setattr(subprocess, "run", fake)
-    return calls
+        def fake(args, **kw):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, codes[len(calls) - 1], stdout="log: x\n", stderr="")
+
+        monkeypatch.setattr(subprocess, "run", fake)
+        return calls
+
+    return make
 
 
-def test_run_retries_access_violation(tmp_path, monkeypatch):
+def test_run_retries_access_violation(fake_exit_codes, tmp_path, monkeypatch):
     """Siril 1.4.5 rarely dies with 0xC0000005 while it computes weights; the same script then works."""
-    calls = _exit_codes(monkeypatch, [3221225477, 3221225477, 0])
+    calls = fake_exit_codes([3221225477, 3221225477, 0])
     with pytest.warns(UserWarning, match="crashed"):
         run("x\n", tmp_path, siril="siril")
     assert len(calls) == 3
 
 
-def test_run_gives_up_after_retries(tmp_path, monkeypatch):
-    calls = _exit_codes(monkeypatch, [3221225477] * 5)
+def test_run_gives_up_after_retries(fake_exit_codes, tmp_path, monkeypatch):
+    calls = fake_exit_codes([3221225477] * 5)
     with pytest.warns(UserWarning), pytest.raises(SirilError, match="3221225477"):
         run("x\n", tmp_path, siril="siril")
     assert len(calls) == 3
 
 
-def test_run_does_not_retry_real_errors(tmp_path, monkeypatch):
-    calls = _exit_codes(monkeypatch, [1, 0])
+def test_run_does_not_retry_real_errors(fake_exit_codes, tmp_path, monkeypatch):
+    calls = fake_exit_codes([1, 0])
     with pytest.raises(SirilError):
         run("x\n", tmp_path, siril="siril")
     assert len(calls) == 1
 
 
-def test_read_registration_rebase(tmp_path):
+def test_read_registration_rebase(seq_file, tmp_path):
     """After `register -2pass`, `setref` renames the reference but the matrices stay relative to Siril's own choice."""
     turned = "-1 0 101 0 -1 51 0 0 1"
-    p = _seq(
-        tmp_path,
-        "S 'f_' 1 4 4 5 1 6 0 0 0",
+    p = seq_file("S 'f_' 1 4 4 5 1 6 0 0 0",
         [f"R1 4 4 0.9 0 0.003 20 H {h}" for h in (_ID, turned, _SH)] + ["R1 0 0 0 0 0 0 H 0 0 0 0 0 0 0 0 0"],
     )
     with pytest.raises(ValueError, match="rebase"):

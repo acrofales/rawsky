@@ -142,7 +142,7 @@ def test_sub_residual_toy():
     before = [a.copy() for a in (cfa, ch, back, ok)]
     r, noise = pattern.sub_residual(cfa, ch, back, ok)
     for a, b in zip((cfa, ch, back, ok), before):
-        np.testing.assert_array_equal(a, b)  # the frozen loop changed `ok`
+        np.testing.assert_array_equal(a, b)  # the original loop changed `ok`
     assert r.dtype == np.float32
     assert noise == pytest.approx(1.8739488124847412, rel=2e-6)
     assert (r == 0).sum() == 154
@@ -255,7 +255,7 @@ def test_combine_toy():
     A, B, na, nb = pattern.measure(*pattern.accumulate(enumerate(toy_measure())))
     args = A, B, na * 4, nb * 4  # counts x4 so that some pass 60
     before = [a.copy() for a in args]
-    use, k = pattern.combine(*args, min_subs_strength=60)  # the frozen threshold
+    use, k = pattern.combine(*args, min_subs_strength=60)  # the original threshold
     for a, b in zip(args, before):
         np.testing.assert_array_equal(a, b)
     assert use.dtype == np.float32
@@ -275,41 +275,51 @@ def test_combine_without_data():
         assert k == 0 and not use.any() and use.dtype == np.float32
 
 
-def _filaments(shape):
+@pytest.fixture
+def filaments():
     """Faint 'nebula': random structure on 3-20 px scales, rms 0.5."""
-    r = np.random.default_rng(5)
-    f = 0
-    for s in (3, 8, 20):
-        n = cv2.GaussianBlur(r.normal(0, 1, shape).astype(np.float32), (0, 0), s)
-        f = f + n / n.std()
-    return (f / f.std() * 0.5).astype(np.float32)
+
+    def make(shape):
+        r = np.random.default_rng(5)
+        f = 0
+        for s in (3, 8, 20):
+            n = cv2.GaussianBlur(r.normal(0, 1, shape).astype(np.float32), (0, 0), s)
+            f = f + n / n.std()
+        return (f / f.std() * 0.5).astype(np.float32)
+
+    return make
 
 
-def _drift_run(pat, sky):
+@pytest.fixture
+def drift_run():
     """130 subs of 64x64 drifting over `sky`, stacked and measured through the whole module."""
-    r = np.random.default_rng(1)
-    bayer = np.array([[0, 1], [1, 2]])
-    shape, canvas = (64, 64), sky.shape
-    hs = [_h([[1, 0, 10.3 + 0.31 * i], [0, 1, 12.6 + 0.17 * i]]) for i in range(130)]
-    subs = [pattern.stack_to_sensor(sky, h, shape) + pat + r.normal(0, 2, shape).astype(np.float32) for h in hs]
-    # the stack: mean of the subs on the canvas
-    S = sum(pattern.stack_to_sensor(s, np.linalg.inv(h), canvas) for s, h in zip(subs, hs))
-    W = sum(pattern.stack_to_sensor(np.ones(shape, np.float32), np.linalg.inv(h), canvas) for h in hs)
-    rgb = np.dstack([S / np.maximum(W, 1e-3)] * 3)
-    ok = np.ones(shape, bool)
-    N, D = pattern.accumulate(
-        (i, pattern.sub_residual(s, bayer, pattern.stack_to_sensor(rgb, h, shape), ok)[0]) for i, (s, h) in enumerate(zip(subs, hs))
-    )
-    assert np.median(D) > 60  # odd and even subs each
-    return pattern.combine(*pattern.measure(N, D))
+
+    def make(pat, sky):
+        r = np.random.default_rng(1)
+        bayer = np.array([[0, 1], [1, 2]])
+        shape, canvas = (64, 64), sky.shape
+        hs = [_h([[1, 0, 10.3 + 0.31 * i], [0, 1, 12.6 + 0.17 * i]]) for i in range(130)]
+        subs = [pattern.stack_to_sensor(sky, h, shape) + pat + r.normal(0, 2, shape).astype(np.float32) for h in hs]
+        # the stack: mean of the subs on the canvas
+        S = sum(pattern.stack_to_sensor(s, np.linalg.inv(h), canvas) for s, h in zip(subs, hs))
+        W = sum(pattern.stack_to_sensor(np.ones(shape, np.float32), np.linalg.inv(h), canvas) for h in hs)
+        rgb = np.dstack([S / np.maximum(W, 1e-3)] * 3)
+        ok = np.ones(shape, bool)
+        N, D = pattern.accumulate(
+            (i, pattern.sub_residual(s, bayer, pattern.stack_to_sensor(rgb, h, shape), ok)[0]) for i, (s, h) in enumerate(zip(subs, hs))
+        )
+        assert np.median(D) > 60  # odd and even subs each
+        return pattern.combine(*pattern.measure(N, D))
+
+    return make
 
 
-def test_inject_leak():
+def test_inject_leak(filaments, drift_run):
     """The pattern is found, and real faint nebulosity does not leak into it."""
     pat = np.random.default_rng(0).normal(0, 1, (64, 64)).astype(np.float32)
     sky = np.zeros((110, 130), np.float32)
-    use, k = _drift_run(pat, sky)
-    leak = _drift_run(pat, _filaments(sky.shape))[0] - use
+    use, k = drift_run(pat, sky)
+    leak = drift_run(pat, filaments(sky.shape))[0] - use
     corr = np.corrcoef(use.ravel(), pat.ravel())[0, 1]
     print(f"k {k:.3f}, correlation {corr:.3f}, leak rms / pattern rms {leak.std() / pat.std():.4f}")
     assert 0.8 < k <= 1.01
@@ -318,8 +328,8 @@ def test_inject_leak():
 
 
 @pytest.mark.filterwarnings("error")
-def test_no_pattern():
-    use, k = _drift_run(np.zeros((64, 64), np.float32), np.zeros((110, 130), np.float32))
+def test_no_pattern(drift_run):
+    use, k = drift_run(np.zeros((64, 64), np.float32), np.zeros((110, 130), np.float32))
     print(f"k {k:.4f}, rms {use.std():.5f}")
     assert np.isfinite(k) and k < 0.2
     assert np.isfinite(use).all() and use.std() < 0.05
@@ -338,7 +348,7 @@ def test_corrected_dark():
         np.testing.assert_array_equal(a, b)
 
 
-# keyword parameters: each overrides its default; the defaults are the frozen values (tests above)
+# keyword parameters: each overrides its default; the defaults are the original values (tests above)
 
 
 def test_bad_mask_parameters():

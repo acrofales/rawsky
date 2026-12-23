@@ -10,9 +10,10 @@ readme = "README.md"
 license = "MPL-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["numpy>=2", "astropy>=6", "opencv-python-headless"]
+dependencies = ["numpy>=2", "astropy>=6", "opencv-python-headless", "scipy", "photutils>=2.2"]
 
 [project.optional-dependencies]
+gaia = ["astroquery"]  # rawsky.stars.gaia.stars without a cache file
 dev = ["pytest", "ruff", "colour-demosaicing"]  # colour-demosaicing: reference bilinear for a cross-check test
 
 [tool.hatch.build.targets.wheel]
