@@ -36,8 +36,9 @@ Left out on purpose, each measured in Phase A against Gaia on real fields and on
   79 % of their blue, and after re-whitening red stars were shifted +0.07 in t.
 
 Where it fails: catalogue positions off by more than ~1 px (a bad plate solve; `star_fluxes` warns); stars fully
-clipped out to their wings (NaN); very crowded cores, where Phase A's Double Cluster core still scattered 0.13 in t
-with a deep catalogue (the halo model is the suspect).
+clipped out to their wings (NaN); very crowded cores (the Double Cluster h core still scatters ~0.07 in t after the
+far-halo fix, against 0.13 in Phase A); close Gaia doubles (0.2-0.7 px apart) and stars inside a much brighter star's
+glow, which take that star's colour by design (`paint_over`).
 """
 
 from dataclasses import dataclass
@@ -109,7 +110,9 @@ CIRCLE_SIGMA = 3.0
 """Default circle: as far out as the star's own modelled light (green) stays above this many sky sigmas, and no further
 than half the way to its nearest comparable neighbour. Phase B Task 4 (recipes validation/m3/b_cap_result.txt): on
 Hyades, DC, Pleiades, M33 and M31 it beat or tied each field's best fixed circle on four and missed M31 by 4 % scatter;
-no single multiple of the HFR (2x, 3x, 4x) passed on any four. Provisional until the Task 7 rebuilds (Andrew, 22 Dec)."""
+no single multiple of the HFR (2x, 3x, 4x) passed on any four. Rerun after the far-halo fix (b_cap2_result.txt): the
+circle still matters (without it, scatter M33 0.079 vs 0.043, M31 0.057 vs 0.026, Pleiades 0.064 vs 0.029) and this rule
+stays within rounding of each field's best fixed circle."""
 NEIGHBOUR_DMAG = 2.0
 """For the circle, a neighbour is a star at most this much fainter (>= 16 % of the flux); fainter stars are fitted
 and their leftover is small (Phase A psf_fit.nn_dist)."""
@@ -161,7 +164,7 @@ HALO_ISOLATION_PX = 30.0
 HALO_ISOLATION_DMAG = 1.0
 """A halo star has no star brighter than its own G + HALO_ISOLATION_DMAG within HALO_ISOLATION_PX (DC prototype)."""
 HALO_MASK_PX = 8.0
-"""Other stars are masked within this many px when a halo is measured (ring medians take care of the rest)."""
+"""Other stars are masked within this many px when a halo is measured (the clipped ring means drop the rest)."""
 HALO_SKY_RING = 10
 """A halo star's sky is the median of the outer HALO_SKY_RING px of its stamp."""
 HALO_RENDER_SIGMA = 0.05
@@ -358,8 +361,8 @@ def psf_model(
 
 def _measure_halo(img, xy, g, psf, hfr, sat, R, n_stars):
     """The far halo per channel from the brightest isolated stars whose core reaches LINEAR_FRACTION of saturation (the
-    stars the PSF leaves out): ring medians (other stars masked, sky from the stamp
-    edge), each channel scaled to the PSF over `HALO_JOIN_HFR`, median over stars. -> (R + 1, 3) light per pixel for
+    stars the PSF leaves out): 3-sigma clipped ring means about the true centre (other stars masked, sky from the
+    stamp edge), each channel scaled to the PSF over `HALO_JOIN_HFR`, median over stars. -> (R + 1, 3) light per pixel for
     unit flux, or None with fewer than `HALO_MIN_STARS` usable stars.
 
     The PSF stars are unclipped, so faint: beyond a few HFR their halo is under the noise and the stamp-edge sky makes
