@@ -129,17 +129,13 @@ def test_window_l_shape():
 
 @pytest.fixture
 def toy_layers():
-    """make(exps, mins) -> HDR layers of one scene at each exposure, with each layer's minimum."""
-
-    def make(exps=(2.5, 30.0), mins=(2.0, 10.0)):
-        s, lg = toy_merge()
-        return [(s, exps[0], mins[0]), (lg, exps[1], mins[1])]
-
-    return make
+    """The toy scene as two HDR layers, (image, exposure s, minimum): 2.5 s with minimum 2, 30 s with minimum 10."""
+    s, lg = toy_merge()
+    return [(s, 2.5, 2.0), (lg, 30.0, 10.0)]
 
 
 def test_merge_toy(toy_layers):
-    layers = toy_layers()
+    layers = toy_layers
     out, src, fits = hdr.merge(layers, 1000.0)
     assert out.shape == (160, 200, 3) and src.shape == (160, 200)
     # the zero border of the short layer makes the default cover False there
@@ -163,7 +159,7 @@ def test_merge_toy(toy_layers):
 
 
 def test_merge_explicit_cover_and_np_float64(toy_layers):
-    layers = toy_layers()
+    layers = toy_layers
     cover = (layers[0][0] != 0).all(2)
     a = hdr.merge(layers, 1000.0, cover=cover)
     b = hdr.merge([(im, np.float64(e), np.float64(m)) for im, e, m in layers], np.float64(1000.0), cover=cover)
@@ -205,7 +201,7 @@ def test_merge_default_long_is_the_longest_exposure():
 
 
 def test_merge_parameters_reach_the_ramps_and_the_fit(toy_layers):
-    layers = toy_layers()
+    layers = toy_layers
     _, src, _ = hdr.merge(layers, 1000.0)
     assert (hdr.merge(layers, 1000.0, margin_px=31)[1] == 1).sum() < (src == 1).sum()
     assert (hdr.merge(layers, 1000.0, lo=0.85, hi=0.95)[1] == 1).sum() > (src == 1).sum()

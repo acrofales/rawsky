@@ -19,13 +19,14 @@ neighbour's colour painted into the halo) shows up as a large spread of t betwee
 
 Where it fails: the card assumes the image's colour scale is already balanced to the Sun (pass the white you
 used); it says nothing about how saturated the colours are, only about their order and side. The glow check
-needs a halo brighter than the sky noise in more than half of its sectors (five of eight).
+needs a halo brighter than the sky noise in more than half of its sectors (five of the default eight).
 
 Measured on synthetic twins of real fields (each rebuilt from its Gaia positions and magnitudes with its own
 measured PSF, colour, noise and saturation), where every star's true colour is known.
 """
 
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
 from astropy.stats import mad_std
@@ -34,65 +35,134 @@ from scipy.stats import spearmanr
 
 from rawsky.stars.gaia import SUN_BP_RP
 
-FAR = 0.25
-"""Stars closer than this to the Sun in BP-RP are not judged: their true t is within the noise of 0."""
-T_MIN = 0.12
-"""A star on the wrong side counts only when |t| is above this (about twice a bright star's scatter, 0.03-0.06,
-on the test fields of `rawsky.stars.colour`): smaller is noise about white, not a colour."""
-BP_RP_BINS = ((-1, 0.5), (0.5, 0.57), (1.07, 1.5), (1.5, 2.0), (2.0, 5))
-"""BP-RP bins for the per-bin medians: blue, blue-white, the two sides of the Sun past FAR, red, very red."""
-CROWD_BINS = ((0, 10, "<10 px"), (10, 20, "10-20 px"), (20, np.inf, ">20 px"))
-"""Nearest-neighbour bins, px: inside a star's core, inside its inner halo, isolated."""
-BIN_MIN_STARS = 6
-"""A BP-RP bin with fewer stars than this has no median (NaN): a median of a handful of stars is noise."""
-WHITE_WINDOW = 0.6
-"""Stars within this of the Sun's BP-RP enter the line that finds where the colour curve crosses white. Wide enough for
-a few hundred stars on the test fields, narrow enough that the curve is close to straight."""
-CLIP_SIGMA = 3.0
-"""That line is refitted without stars more than this many robust sigmas off it (the wrong-side stars). 3 worked on
-every test field; lower it if a field has many outliers, raise it to keep more stars."""
-CLIP_ITERATIONS = 4
-"""Refits of that line; on the test fields the kept set stopped changing after 2-3."""
+
+class ColourBin(NamedTuple):
+    """A BP-RP range, ``lo <= bp_rp < hi``."""
+
+    lo: float
+    hi: float
+
+
+class CrowdBin(NamedTuple):
+    """A nearest-neighbour distance range, px, ``lo <= nn < hi``, and its name in `Card.crowd`."""
+
+    lo: float
+    hi: float
+    label: str
+
+
+class Ring(NamedTuple):
+    """A ring round a star, px from its centre, ``r_in <= r < r_out``."""
+
+    r_in: float
+    r_out: float
+
+
+@dataclass(frozen=True)
+class CardSettings:
+    """The rules of `report_card`. The defaults were set on synthetic twins of the test fields."""
+
+    sun: float = SUN_BP_RP
+    """BP-RP of a white star: the Sun's."""
+    far: float = 0.25
+    """Stars closer than this to `sun` in BP-RP are not judged: their true t is within the noise of 0."""
+    t_min: float = 0.12
+    """A star on the wrong side counts only when |t| is above this (about twice a bright star's scatter, 0.03-0.06,
+    on the test fields of `rawsky.stars.colour`): smaller is noise about white, not a colour."""
+    colour_bins: tuple[ColourBin, ...] = (
+        ColourBin(-1, 0.5),
+        ColourBin(0.5, 0.57),
+        ColourBin(1.07, 1.5),
+        ColourBin(1.5, 2.0),
+        ColourBin(2.0, 5),
+    )
+    """BP-RP ranges for the per-bin medians in `Card.bins`: blue, blue-white, the two sides of the Sun just past
+    `far`, red, very red."""
+    crowd_bins: tuple[CrowdBin, ...] = (
+        CrowdBin(0, 10, "<10 px"),
+        CrowdBin(10, 20, "10-20 px"),
+        CrowdBin(20, np.inf, ">20 px"),
+    )
+    """Nearest-neighbour ranges for `Card.crowd`: inside a star's core, inside its inner halo, isolated."""
+    bin_min_stars: int = 6
+    """A colour bin with fewer stars than this has no median (NaN): a median of a handful of stars is noise."""
+    white_window: float = 0.6
+    """Stars within this of `sun` in BP-RP enter the line that finds where the colour curve crosses white. Wide
+    enough for a few hundred stars on the test fields, narrow enough that the curve is close to straight."""
+    clip_sigma: float = 3.0
+    """That line is refitted without the stars more than this many robust sigmas off it (the wrong-side stars). 3
+    worked on every test field; lower it if a field has many outliers, raise it to keep more stars."""
+    clip_iterations: int = 4
+    """Refits of that line; on the test fields the kept set stopped changing after 2-3."""
+
+    def __post_init__(self):
+        for b in (*self.colour_bins, *self.crowd_bins):
+            if not b.lo < b.hi:
+                raise ValueError(f"bin {b}: lo must be below hi")
+
+
+@dataclass(frozen=True)
+class GlowSettings:
+    """The geometry of `glow`. The defaults were set on synthetic twins of the test fields."""
+
+    rings: tuple[Ring, ...] = (Ring(12, 20), Ring(20, 30), Ring(30, 40))
+    """Halo rings: outside the core (which is the star's own colour) and inside the halo."""
+    sectors: int = 8
+    """Sectors per ring: 45 degrees each, small enough that a faint neighbour's patch fills most of one."""
+    min_pixels: int = 10
+    """Fewer free pixels in a sector than this: that sector is not measured."""
+    mask_px: float = 8
+    """Pixels within this many px of another catalogue star are left out: about 3x the HFR of the test fields'
+    faint stars, so their cores (their own colour, not a patch in the halo) are out."""
+    self_px: float = 2.0
+    """A catalogue star within this many px of the checked star is that star itself, and is not masked."""
+
+    def __post_init__(self):
+        if not self.rings or any(not 0 <= r.r_in < r.r_out for r in self.rings):
+            raise ValueError(f"rings {self.rings}: need at least one, each with 0 <= r_in < r_out")
+        if self.sectors < 2:
+            raise ValueError(f"sectors {self.sectors}: need at least 2")
+
 
 GLOW_FLAG = 0.5
 """Sector spread of t in a halo that counts as a patch: x1.65 in B/R. A clean painted halo stays under 0.1 on the
 twins; the blue speckles round Double Cluster core stars measured 0.6-1.2."""
-GLOW_RINGS = ((12, 20), (20, 30), (30, 40))
-"""Halo rings, px from the star: outside the core (which is the star's own colour) and inside the halo."""
 GLOW_FLOOR_SIGMA = 3.0
-"""Sectors fainter than this many sky sigmas are left out of `glow` (3 x the noisiest channel)."""
-GLOW_SECTORS = 8
-"""Sectors round each star: 45 degrees each, small enough that a faint neighbour's patch fills most of one."""
-GLOW_MIN_PIXELS = 10
-"""Fewer free pixels in a sector than this: that sector is not measured."""
-GLOW_MASK_PX = 8
-"""Pixels within this many px of another catalogue star are left out of `glow`: about 3x the HFR of the test fields'
-faint stars, so their cores (their own colour, not a patch in the halo) are out."""
-GLOW_SELF_PX = 2.0
-"""A catalogue star within this many px of the checked star is that star itself, and is not masked."""
+"""Pass ``floor = GLOW_FLOOR_SIGMA * sky noise`` (the noisiest channel) to `glow`: fainter sectors are sky noise."""
 
 
 @dataclass(frozen=True)
 class Crowd:
-    n: int  # stars in this bin that are judged (far from the Sun's colour)
-    wrong: float  # share of them on the wrong side of white
+    """The wrong-side count for the stars in one crowding bin."""
+
+    n: int
+    """Stars in this bin that are judged (far from the Sun's colour)."""
+    wrong: float
+    """Share of them on the wrong side of white."""
 
 
 @dataclass(frozen=True)
 class Card:
-    n: int  # stars scored (with a measured t and a Gaia BP-RP)
-    n_no_colour: int  # stars left out: t or BP-RP missing
-    wrong: float  # share of judged stars on the wrong side of white
+    """The report card of one image's star colours."""
+
+    n: int
+    """Stars scored (with a measured t and a Gaia BP-RP)."""
+    n_no_colour: int
+    """Stars left out: t or BP-RP missing."""
+    wrong: float
+    """Share of the judged stars on the wrong side of white."""
     n_wrong: int
-    spearman: float  # rank correlation of t with BP-RP (a perfect order is -1)
-    scatter: float  # robust scatter of t about a quadratic in BP-RP
-    white_bp: float  # BP-RP where the colour curve crosses white (the Sun is 0.82)
-    bins: dict = field(
-        default_factory=dict
-    )  # median t per BP_RP_BINS bin (NaN with fewer than BIN_MIN_STARS stars)
-    crowd: dict = field(
-        default_factory=dict
-    )  # Crowd per CROWD_BINS label, when nn was given
+    """Number of them."""
+    spearman: float
+    """Rank correlation of t with BP-RP (a perfect order is -1)."""
+    scatter: float
+    """Robust scatter of t about a quadratic in BP-RP."""
+    white_bp: float
+    """BP-RP where the colour curve crosses white (the Sun's is 0.82)."""
+    bins: dict = field(default_factory=dict)
+    """Median t per `CardSettings.colour_bins` bin, keyed "lo-hi" (NaN with fewer than `bin_min_stars` stars)."""
+    crowd: dict = field(default_factory=dict)
+    """`Crowd` per `CardSettings.crowd_bins` label, when nn was given."""
 
 
 def _wrong(t, bp, sun, far, t_min):
@@ -106,15 +176,14 @@ def report_card(
     *,
     white: float,
     nn: np.ndarray | None = None,
-    sun: float = SUN_BP_RP,
-    far: float = FAR,
-    t_min: float = T_MIN,
-    bins: tuple = BP_RP_BINS,
-    bin_min_stars: int = BIN_MIN_STARS,
-    white_window: float = WHITE_WINDOW,
-    clip_sigma: float = CLIP_SIGMA,
+    settings: CardSettings | None = None,
 ) -> Card:
     """Score star colours against Gaia BP-RP.
+
+    Stars more than `CardSettings.far` from the Sun's BP-RP are judged; one counts as wrong when ``t - white`` is
+    on the wrong side of 0 by more than `CardSettings.t_min`. Where the colour crosses white (`Card.white_bp`) is a
+    line through the stars within `CardSettings.white_window` of the Sun, refitted `CardSettings.clip_iterations`
+    times without the stars more than `CardSettings.clip_sigma` robust sigmas off it (the wrong-side stars).
 
     Parameters
     ----------
@@ -125,46 +194,39 @@ def report_card(
     white : float
         The t that is white in this image (from `rawsky.stars.colour.sun_white`); the card scores ``t - white``.
     nn : array, optional
-        Distance to the nearest comparable neighbour, px, for the crowding breakdown.
-    sun, far, t_min : float
-        The wrong-side rule: stars more than `far` from `sun` in BP-RP, with ``|t - white| > t_min``.
-    bins : tuple of (lo, hi)
-        BP-RP bins for the per-bin medians.
-    bin_min_stars : int
-        Fewer stars than this in a bin: its median is NaN.
-    white_window, clip_sigma : float
-        Where the colour crosses white (``Card.white_bp``): a line through the stars within `white_window` of `sun`,
-        refitted `CLIP_ITERATIONS` times without the stars more than `clip_sigma` robust sigmas off it.
+        Distance to the nearest comparable neighbour, px, for the crowding breakdown (`Card.crowd`).
+    settings : CardSettings, optional
+        The rules; the defaults when omitted.
 
     Example
     -------
     >>> card = report_card(t, gaia["bp_rp"], white=w, nn=nn)
     >>> print(f"{100 * card.wrong:.1f} % on the wrong side, Spearman {card.spearman:.2f}")
     """
+    cs = settings or CardSettings()
     t, bp = np.asarray(t, float), np.asarray(bp_rp, float)
     if t.shape != bp.shape:
         raise ValueError(f"t has {t.size} stars, bp_rp {bp.size}")
     ok = np.isfinite(t) & np.isfinite(bp)
     t, bp = t[ok] - white, bp[ok]
-    w, judged = _wrong(t, bp, sun, far, t_min)
-    # where the colour crosses white: a line fitted near the Sun, clipped at 3 sigma (outliers are the wrong-side stars)
-    near = np.abs(bp - sun) < white_window
+    w, judged = _wrong(t, bp, cs.sun, cs.far, cs.t_min)
+    near = np.abs(bp - cs.sun) < cs.white_window
     p = np.polyfit(bp[near], t[near], 1)
-    for _ in range(CLIP_ITERATIONS):
+    for _ in range(cs.clip_iterations):
         e = t[near] - np.polyval(p, bp[near])
-        k = np.abs(e) < clip_sigma * mad_std(e)
+        k = np.abs(e) < cs.clip_sigma * mad_std(e)
         p = np.polyfit(bp[near][k], t[near][k], 1)
     q = np.polyfit(bp, t, 2)
     crowd = {}
     if nn is not None:
         nn = np.asarray(nn, float)[ok]
-        for lo, hi, label in CROWD_BINS:
-            s = judged & (nn >= lo) & (nn < hi)
-            crowd[label] = Crowd(int(s.sum()), float(w[s].sum() / max(s.sum(), 1)))
+        for b in cs.crowd_bins:
+            s = judged & (nn >= b.lo) & (nn < b.hi)
+            crowd[b.label] = Crowd(int(s.sum()), float(w[s].sum() / max(s.sum(), 1)))
     med = {}
-    for a, b in bins:
-        s = (bp >= a) & (bp < b)
-        med[f"{a}-{b}"] = float(np.median(t[s])) if s.sum() >= bin_min_stars else np.nan
+    for b in cs.colour_bins:
+        s = (bp >= b.lo) & (bp < b.hi)
+        med[f"{b.lo}-{b.hi}"] = float(np.median(t[s])) if s.sum() >= cs.bin_min_stars else np.nan
     return Card(
         n=int(ok.sum()),
         n_no_colour=int((~ok).sum()),
@@ -185,14 +247,13 @@ def glow(
     sky=(0.0, 0.0, 0.0),
     floor: float = 0.0,
     others: np.ndarray | None = None,
-    mask_r: float = GLOW_MASK_PX,
-    rings: tuple = GLOW_RINGS,
+    settings: GlowSettings | None = None,
 ) -> np.ndarray:
     """Colour spread round each star's halo: the largest difference of t = ln(B/R) between sectors, over the rings.
 
     A patch shows as a spread above `GLOW_FLAG`; count flags with ``np.sum(glow(...) > GLOW_FLAG)``.
 
-    How: each ring round the star is cut into `GLOW_SECTORS` sectors, and each sector's colour is t of its median
+    How: each ring round the star (`GlowSettings.rings`) is cut into `GlowSettings.sectors` sectors, and each sector's colour is t of its median
     pixel. A halo painted in one colour gives the same t in every sector, whatever its brightness, so the spread
     (largest t minus smallest) is about 0. A faint neighbour's colour painted into the halo fills one or two sectors
     and shows as a large spread. The median, not the mean, so a few stray pixels do not move a sector. A ring counts
@@ -211,12 +272,10 @@ def glow(
         A sector counts only where its median R and B are above this (after the sky): below it the "colour" is sky
         noise. Pass `GLOW_FLOOR_SIGMA` x the sky noise per pixel; 0 counts every sector.
     others : (m, 2) array, optional
-        Every catalogue star; pixels within `mask_r` px of another star are left out (its own colour is not a patch).
-        Stars within `GLOW_SELF_PX` of the checked star are that star, and are not masked.
-    mask_r : float
-        Radius left out round each of `others`, px.
-    rings : tuple of (r_in, r_out)
-        Halo rings, px.
+        Every catalogue star; pixels within `GlowSettings.mask_px` of another star are left out (its own colour is not
+        a patch). Stars within `GlowSettings.self_px` of the checked star are that star, and are not masked.
+    settings : GlowSettings, optional
+        Rings, sectors and masking; the defaults when omitted.
 
     Returns
     -------
@@ -226,12 +285,11 @@ def glow(
     -------
     >>> flags = glow(rgb, bright_xy, sky=sky, floor=GLOW_FLOOR_SIGMA * noise.max(), others=all_xy) > GLOW_FLAG
     """
-    R = int(max(r for _, r in rings))
+    gs = settings or GlowSettings()
+    R = int(np.ceil(max(r.r_out for r in gs.rings)))
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1]
     rr = np.hypot(yy, xx)
-    sec = ((np.arctan2(yy, xx) + np.pi) / (2 * np.pi) * GLOW_SECTORS).astype(
-        int
-    ) % GLOW_SECTORS
+    sec = ((np.arctan2(yy, xx) + np.pi) / (2 * np.pi) * gs.sectors).astype(int) % gs.sectors
     H, W = img.shape[:2]
     tree = cKDTree(others) if others is not None else None
     out = np.full(len(stars_xy), np.nan)
@@ -243,18 +301,18 @@ def glow(
         )
         free = np.ones(rr.shape, bool)
         if tree is not None:
-            for j in tree.query_ball_point([x, y], R + mask_r):
+            for j in tree.query_ball_point([x, y], R + gs.mask_px):
                 ox, oy = others[j][0] - x, others[j][1] - y
-                if np.hypot(ox, oy) > GLOW_SELF_PX:
-                    free &= np.hypot(yy - oy, xx - ox) > mask_r
-        for r0, r1 in rings:
-            t = np.full(GLOW_SECTORS, np.nan)
-            for s in range(GLOW_SECTORS):
-                m = (rr >= r0) & (rr < r1) & (sec == s) & free
-                if m.sum() >= GLOW_MIN_PIXELS:
+                if np.hypot(ox, oy) > gs.self_px:
+                    free &= np.hypot(yy - oy, xx - ox) > gs.mask_px
+        for ring in gs.rings:
+            t = np.full(gs.sectors, np.nan)
+            for s in range(gs.sectors):
+                m = (rr >= ring.r_in) & (rr < ring.r_out) & (sec == s) & free
+                if m.sum() >= gs.min_pixels:
                     v = np.median(q[m], 0)
                     if v[0] > floor and v[2] > floor:
                         t[s] = np.log(v[2] / v[0])
-            if np.isfinite(t).sum() > GLOW_SECTORS // 2:  # more than half the sectors measured
+            if np.isfinite(t).sum() > gs.sectors // 2:  # more than half the sectors measured
                 out[i] = np.nanmax([out[i], np.nanmax(t) - np.nanmin(t)])
     return out

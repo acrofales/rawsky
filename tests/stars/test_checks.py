@@ -69,7 +69,7 @@ def test_card_crowding_breakdown(catalogue):
 def test_card_bins_report_median_colour(catalogue):
     t, bp, _ = catalogue(wrong=0.0)
     c = K.report_card(t, bp, white=0.0)
-    assert set(c.bins) == {f"{a}-{b}" for a, b in K.BP_RP_BINS}
+    assert set(c.bins) == {f"{b.lo}-{b.hi}" for b in K.CardSettings().colour_bins}
     assert c.bins["2.0-5"] < -0.6  # red stars: t well below white
 
 
@@ -121,9 +121,9 @@ def test_glow_skips_sectors_below_the_floor(glow_image):
 def test_card_bin_needs_bin_min_stars(catalogue):
     t, bp, _ = catalogue(n=20, wrong=0.0)
     n_red = int(((bp >= 2.0) & (bp < 5)).sum())
-    assert 2 <= n_red < K.BIN_MIN_STARS  # this sample: too few red stars for the default
+    assert 2 <= n_red < K.CardSettings().bin_min_stars  # this sample: too few red stars for the default
     assert np.isnan(K.report_card(t, bp, white=0.0).bins["2.0-5"])
-    assert np.isfinite(K.report_card(t, bp, white=0.0, bin_min_stars=n_red).bins["2.0-5"])
+    assert np.isfinite(K.report_card(t, bp, white=0.0, settings=K.CardSettings(bin_min_stars=n_red)).bins["2.0-5"])
 
 
 def test_card_white_fit_clip_sigma_is_a_parameter(catalogue):
@@ -131,7 +131,7 @@ def test_card_white_fit_clip_sigma_is_a_parameter(catalogue):
     near = np.abs(bp - 0.82) < 0.3
     t[np.nonzero(near)[0][:60]] += 0.5  # outliers near the Sun pull an unclipped line
     clipped = K.report_card(t, bp, white=0.0).white_bp
-    loose = K.report_card(t, bp, white=0.0, clip_sigma=1e6).white_bp
+    loose = K.report_card(t, bp, white=0.0, settings=K.CardSettings(clip_sigma=1e6)).white_bp
     assert abs(clipped - 0.92) < 0.03
     assert abs(loose - 0.92) > abs(clipped - 0.92)
 
@@ -144,4 +144,21 @@ def test_glow_masks_other_stars_out_to_mask_r():
     xy, others = np.array([[50, 50]]), np.array([[50, 50], [44, 65]])
     assert K.glow(img, xy)[0] > K.GLOW_FLAG  # the neighbour's red reads as a patch
     assert K.glow(img, xy, others=others)[0] < 0.01  # masked at the default GLOW_MASK_PX
-    assert K.glow(img, xy, others=others, mask_r=1)[0] > K.GLOW_FLAG  # too small a mask leaves it in
+    assert K.glow(img, xy, others=others, settings=K.GlowSettings(mask_px=1))[0] > K.GLOW_FLAG  # too small a mask leaves it in
+
+
+def test_settings_reject_empty_bins_and_rings():
+    with pytest.raises(ValueError):
+        K.CardSettings(colour_bins=(K.ColourBin(1.0, 0.5),))
+    with pytest.raises(ValueError):
+        K.GlowSettings(rings=(K.Ring(20, 12),))
+    with pytest.raises(ValueError):
+        K.GlowSettings(rings=())
+
+
+def test_glow_rings_are_a_setting(glow_image):
+    """A patch at r 12-30 px is not seen from rings beyond it."""
+    xy = np.array([[100.0, 100.0]])
+    assert K.glow(glow_image(patch=True), xy)[0] > K.GLOW_FLAG
+    far_out = K.GlowSettings(rings=(K.Ring(32, 44),))
+    assert K.glow(glow_image(patch=True), xy, settings=far_out)[0] < 0.05
