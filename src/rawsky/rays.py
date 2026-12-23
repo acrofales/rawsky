@@ -27,7 +27,10 @@ astropy-affiliated packages were checked, 23 Dec 2026), so this is rawsky's own.
 
 Where it fails: a real filament that points straight at the star is removed with the rays; rays inside the clipped
 core (r < `r_in`) are left; a neighbour bright enough to have its own wide halo inside the zone must be protected
-(`protect`), or its halo edge reads as a ray.
+(`protect`), or its halo edge reads as a ray. `find_ray_stars` reads a star's ray reach from ring medians, so a star
+inside bright nebula gets a reach well past its rays (Pleiades: Maia and Merope 229 px, against 130-140 px set by
+eye); with the noise cut on that only costs time, as nothing above the noise is found out there. Stars whose clipped
+core is under `min_clip_px` are skipped (Pleiades: Celaeno, Asterope, two G 5.4-5.6 stars; no visible rays left).
 """
 
 import cv2
