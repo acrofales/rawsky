@@ -45,7 +45,7 @@ def test_derays_takes_nothing_from_a_star_without_rays():
 
 
 def test_derays_with_ray_sigma_0_is_the_frozen_recipe():
-    """ray_sigma=0 keeps every positive radial median, as pl_rays did: noise then reads as a small ray."""
+    """ray_sigma=0 keeps every positive radial median, as pl_rays did (capped at the pixel's own excess): noise then reads as a small ray."""
     f = _field()
     img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
@@ -149,3 +149,22 @@ def test_find_ray_stars_centres_on_the_clipped_core_when_the_catalogue_lacks_the
     t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
     a = t[t["g"] == 11.9][0]
     assert abs(a["x"] - 200) < 1.0 and abs(a["y"] - 200) < 1.0
+
+
+@pytest.mark.parametrize("protected", [True, False])
+def test_derays_digs_no_hole_between_stars_lined_up_on_a_radius(protected):
+    """A chain of small stars along one radius reads as a ray to the radial median; the sky between them must keep its
+    light (Pleiades, 23 Dec: a dark blue dot among Alcyone's companions, 1 of 2.3 sky units taken)."""
+    f = _field()
+    yy, xx = f["yy"], f["xx"]
+    a = np.radians(250)  # no ray here
+    pts = [(CX + r * np.cos(a), CY + r * np.sin(a)) for r in (95, 107, 119, 131, 143)]
+    chain = sum(150 * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * 2.0**2)) for x, y in pts)
+    img = (f["img"] + chain).astype(np.float32)
+    discs = np.zeros((H, W), bool)
+    for x, y in pts:
+        discs |= np.hypot(xx - x, yy - y) < 5
+    out = rays.derays(img, CX, CY, 16, 170, protect=discs if protected else None)
+    th = np.arctan2(yy - CY, xx - CX)
+    gaps = (np.abs(np.angle(np.exp(1j * (th - a)))) * f["rr"] < 1.5) & (f["rr"] > 97) & (f["rr"] < 141) & ~discs
+    assert (f["base"] - out)[gaps].max() < 0.05 * f["base"][gaps].min()  # nothing ends below the background

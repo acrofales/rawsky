@@ -17,7 +17,10 @@ in angle and long in radius. So:
 1. residual = polar image - its median over a window of `arc_px` px of arc at each radius (the smooth halo goes);
 2. ray = the median of that residual over `radial_px` px of radius (field stars and trails that cross the radial
    direction are shorter than that and drop out);
-3. rays below `ray_sigma` x their own noise are dropped (noise is not a ray);
+3. rays below `ray_sigma` x their own noise are dropped (noise is not a ray), and no pixel loses more than its own
+   light above the angular median (new here: small stars lined up on one radius read as a ray to step 2, and pl_rays
+   dug a dark hole in the sky between them, e.g. among Alcyone's companions; so ``ray_sigma=0`` is pl_rays plus
+   this cap);
 4. the rays are mapped back, ramped in over `ramp_px` from `r_in` and tapered out over `taper_px` before `r_out`,
    and subtracted. Nothing changes outside `r_in` < r < `r_out`.
 
@@ -159,7 +162,9 @@ def _ray_image(win, c, R, protect, arc_px, radial_px, ray_sigma):
         q = np.percentile(res, [25, 75], axis=0)
         s = median_filter((q[1] - q[0]) / 1.349, size=radial_px, mode="nearest")  # residual noise per radius (robust)
         ray = np.where(ray > ray_sigma * _MEDIAN_EFF * s / np.sqrt(radial_px), ray, 0)
-    ray = np.clip(ray, 0, None).astype(np.float32)
+    # never more than the pixel's own light above the angular median: stars lined up on a radius read as a ray to the
+    # radial median, and the sky between them would lose light it never had (a dark hole)
+    ray = np.clip(np.minimum(ray, res), 0, None).astype(np.float32)
     C = cv2.warpPolar(ray, win.shape[::-1], c, R, cv2.WARP_POLAR_LINEAR | cv2.WARP_INVERSE_MAP | cv2.INTER_LINEAR)
     return np.nan_to_num(C)
 
