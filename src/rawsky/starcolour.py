@@ -885,8 +885,9 @@ def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Ta
     epoch : float or astropy.time.Time
         Date of the image (decimal year, or a Time from the header's DATE-OBS).
     cache : path, optional
-        ECSV file. Read when it exists; otherwise the query result is written to it. Without it, every call
-        queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).
+        ECSV file. Read when it exists; otherwise the query result is written to it, with its `g_max`. A cache
+        written to a shallower `g_max` than asked raises (it would silently lack the faint stars). Without it, every
+        call queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).
     margin : float
         Stars up to this many px outside the frame are kept: their halos reach into it.
 
@@ -908,6 +909,8 @@ def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Ta
     H, W = shape[:2]
     if cache is not None and Path(cache).exists():
         t = Table.read(cache)
+        if t.meta.get("g_max", np.inf) < g_max:  # written by an earlier call, to a shallower depth
+            raise ValueError(f"the cache {cache} holds G <= {t.meta['g_max']}, asked for G <= {g_max}: delete it or pass another path")
     else:
         from astroquery.gaia import Gaia
 
@@ -920,6 +923,7 @@ def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Ta
         )
         t = Gaia.launch_job_async(q).get_results()
         t = Table({n: np.ma.filled(np.asarray(t[n], float) if not np.ma.isMaskedArray(t[n]) else t[n].astype(float), np.nan) for n in t.colnames})
+        t.meta["g_max"] = float(g_max)
         if cache is not None:
             t.write(cache, overwrite=True)
     t = t[np.asarray(t["phot_g_mean_mag"], float) <= g_max]

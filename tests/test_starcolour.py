@@ -151,6 +151,18 @@ def test_gaia_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path):
     assert len(s) == 1 and s["y"][0] > 1000
 
 
+
+def test_gaia_stars_refuses_a_cache_shallower_than_asked(tmp_path):
+    """A cache fetched to G 12 cannot serve g_max 13: the fit would silently miss its faint stars."""
+    cache = tmp_path / "gaia.ecsv"
+    t = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0], "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
+    t.meta["g_max"] = 12.0
+    t.write(cache)
+    assert len(SC.gaia_stars(_wcs(), (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
+    with pytest.raises(ValueError, match="G <= 12"):
+        SC.gaia_stars(_wcs(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+
+
 # --- star_fluxes -------------------------------------------------------------------------------------------------
 
 PAIR_SHAPE = (300, 400)
