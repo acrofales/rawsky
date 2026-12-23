@@ -190,7 +190,7 @@ def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_si
     sat : float or one per channel
         Saturation level.
     noise : float
-        Sky noise per pixel (of the channel mean), e.g. ``colour.sky(img, xy)[1].mean()``.
+        Sky noise per pixel (of the channel mean), e.g. ``rawsky.stars.psf.sky(img, xy)[1].mean()``.
 
     Returns
     -------
