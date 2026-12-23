@@ -76,12 +76,12 @@ def lattice(shape, spacing=140, margin=60, jitter=10, seed=1):
 
 
 def exact_model(*, fwhm=3.5, halo=True, rad=0.0, noise=1.0, sat=1e9, oversampling=4):
-    """A PsfModel holding the true (field-constant) PSF, oversampled analytically: tests the fit, not the PSF estimate.
+    """A Psf holding the true (field-constant) PSF, oversampled analytically: tests the fit, not the PSF estimate.
     Render the field with the same `rad` (render(..., fixed_rad=rad))."""
     from astropy.nddata import NDData
     from photutils.psf import GriddedPSFModel
 
-    from rawsky.stars import colour as SC
+    from rawsky.stars.psf import Psf
 
     n = 2 * R_STAMP * oversampling + 1
     u = (np.arange(n) - n // 2) / oversampling
@@ -108,4 +108,4 @@ def exact_model(*, fwhm=3.5, halo=True, rad=0.0, noise=1.0, sat=1e9, oversamplin
     rr1 = np.hypot(*np.mgrid[-R_STAMP : R_STAMP + 1, -R_STAMP : R_STAMP + 1])
     truth = _true_psf(0.0, 0.0, rad, fwhm, halo)  # `psf` is the model tuple here
     ring = np.array([[truth[(rr1 >= r) & (rr1 < r + 1), c].mean() for c in range(3)] for r in range(R_STAMP + 1)])
-    return SC.PsfModel(psf, np.full(3, float(sat)), np.full(3, float(noise)), hfr, R_STAMP, (), ring)
+    return Psf(psf, np.full(3, float(sat)), np.full(3, float(noise)), hfr, R_STAMP, (), ring, halo_from=12.0)

@@ -16,13 +16,12 @@ from astropy.table import Table
 from numpy.polynomial.polynomial import polyval
 from scipy.spatial import cKDTree
 
+from rawsky.stars.psf import PsfSettings
+
 GAIA_EPOCH = 2016.0
 """Gaia DR3 reference epoch (Gaia Collaboration, Vallenari et al. 2023)."""
 SUN_BP_RP = 0.82
 """Gaia DR3 BP-RP of the Sun (Casagrande & VandenBerg 2018, MNRAS 479, L102). White in a balanced image."""
-MARGIN_PX = 45
-"""Stars up to this many px outside the frame are kept by default: their halos reach in (the same reach as
-`rawsky.stars.colour.PSF_RADIUS`)."""
 
 _C_STAR_PIECES = (
     (0.5, (1.154360, 0.033772, 0.032277)),
@@ -46,7 +45,7 @@ BLEND_DMAG = 2.5
 """Default: a neighbour at most this much fainter (>= 10 % of the star's flux) mixes the star's colour."""
 
 
-def stars(wcs, shape, *, g_max, epoch, cache=None, margin=MARGIN_PX) -> Table:
+def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float = PsfSettings().radius) -> Table:
     """Gaia DR3 stars on the image, moved from Gaia's epoch to the image's by their proper motion.
 
     Parameters
@@ -56,7 +55,7 @@ def stars(wcs, shape, *, g_max, epoch, cache=None, margin=MARGIN_PX) -> Table:
     shape : (H, W, ...)
         Image shape.
     g_max : float
-        Faintest G magnitude. For `rawsky.stars.colour.star_fluxes` this is the scored depth plus its `fit_depth`.
+        Faintest G magnitude. For `rawsky.stars.photometry.StarFit` this is the scored depth plus its `fit_depth`.
     epoch : float or astropy.time.Time
         Date of the image (decimal year, or a Time from the header's DATE-OBS).
     cache : path, optional
@@ -64,7 +63,8 @@ def stars(wcs, shape, *, g_max, epoch, cache=None, margin=MARGIN_PX) -> Table:
         written to a shallower `g_max` than asked raises (it would silently lack the faint stars). Without it, every
         call queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).
     margin : float
-        Stars up to this many px outside the frame are kept: their halos reach into it.
+        Stars up to this many px outside the frame are kept: their halos reach into it. Default: the PSF radius
+        (`rawsky.stars.psf.PsfSettings.radius`), as far as the fit models a star's light.
 
     Returns
     -------

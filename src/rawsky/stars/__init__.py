@@ -2,5 +2,6 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Bright stars: placing them from Gaia (`gaia`), measuring and painting their colour (`colour`), and the checks that
-score the result (`checks`)."""
+"""Bright stars: placing them from Gaia (`gaia`), their PSF per channel (`psf`), each star's light separated from its
+neighbours' (`photometry`), their colour measured and painted (`colour`, whose `colour_stars` runs it all), and the
+checks that score the result (`checks`)."""
