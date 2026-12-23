@@ -140,7 +140,7 @@ SHRINK_N_REF = 200
 """Brightest stars that set the natural spread of colours in `shrink` (the frozen recipe's 200)."""
 PAINT_OVER = 30.0
 """Default flux ratio (3.7 mag) above which a bright star paints over the fainter stars inside its halo; stars closer
-in brightness keep their own colour. Andrew's call (23 Dec 2026) from sheets at 10/20/30/50/100x of the Double Cluster
+in brightness keep their own colour. The author's call (23 Dec 2026) from sheets at 10/20/30/50/100x of the Double Cluster
 h core, the Trapezium and the Pleiades with the measured halo (recipes validation/m3/sheets/*_10-100.jpg): 30x keeps
 faint stars of a visibly different colour distinct; 100x shows small stars that belong to a bright star's halo. Gaia
 agrees (b_paint_zoom_po.py, stars freed going from 10x, own colour vs the colour they would be painted with): Pleiades
