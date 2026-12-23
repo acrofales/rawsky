@@ -7,7 +7,10 @@ from numpy.polynomial.polynomial import polyval
 from rawsky.stars import gaia as G
 
 
-def _wcs(shape=(1000, 1000), scale=2.0, ra=60.0, dec=20.0):
+@pytest.fixture
+def wcs():
+    """A 1000 x 1000 px TAN plate solution at 2"/px, centred on RA 60, Dec 20."""
+    shape, scale, ra, dec = (1000, 1000), 2.0, 60.0, 20.0
     w = WCS(naxis=2)
     w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
     w.wcs.crval = [ra, dec]
@@ -16,7 +19,7 @@ def _wcs(shape=(1000, 1000), scale=2.0, ra=60.0, dec=20.0):
     return w
 
 
-def test_stars_applies_proper_motion_from_the_cache(tmp_path):
+def test_stars_applies_proper_motion_from_the_cache(tmp_path, wcs):
     cache = tmp_path / "gaia.ecsv"
     Table(
         {
@@ -29,7 +32,7 @@ def test_stars_applies_proper_motion_from_the_cache(tmp_path):
             "phot_bp_rp_excess_factor": [1.2, 1.25, np.nan, 1.2],
         }
     ).write(cache)
-    w = _wcs()
+    w = wcs
     s16 = G.stars(w, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     s26 = G.stars(w, (1000, 1000), g_max=13, epoch=2026.0, cache=cache)
     assert len(s26) == 3  # the star 15 degrees away is off the frame
@@ -41,7 +44,7 @@ def test_stars_applies_proper_motion_from_the_cache(tmp_path):
     assert abs(s26["x"][0] - 499.5) < 1e-6 and abs(s26["y"][0] - 499.5) < 1e-6
 
 
-def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path):
+def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
     cache = tmp_path / "gaia.ecsv"
     dec_edge = 20.0 + (500 + 20) * 2.0 / 3600  # 20 px beyond the top edge
     Table(
@@ -55,20 +58,20 @@ def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path):
             "phot_bp_rp_excess_factor": [1.2],
         }
     ).write(cache)
-    s = G.stars(_wcs(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    s = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(s) == 1 and s["y"][0] > 1000
 
 
 
-def test_stars_refuses_a_cache_shallower_than_asked(tmp_path):
+def test_stars_refuses_a_cache_shallower_than_asked(tmp_path, wcs):
     """A cache fetched to G 12 cannot serve g_max 13: the fit would silently miss its faint stars."""
     cache = tmp_path / "gaia.ecsv"
     t = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0], "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
     t.meta["g_max"] = 12.0
     t.write(cache)
-    assert len(G.stars(_wcs(), (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
+    assert len(G.stars(wcs, (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
     with pytest.raises(ValueError, match="G <= 12"):
-        G.stars(_wcs(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+        G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
 
 
 def test_blended_flags_excess_and_close_bright_neighbours():
