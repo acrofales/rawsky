@@ -37,7 +37,7 @@ Left out on purpose, each measured on those fields and their twins:
   tuning per image.
 - clamping t to a percentile range: it hid measurement errors rather than fixing them.
 - the clipped-core wing ring: the fit leaves clipped pixels out and uses the wings directly.
-- capping blue at max(R, G) in star halos (the older M31 recipe): it removed real colour. The hottest stars kept
+- capping blue at max(R, G) in star halos: it removed real colour. The hottest stars kept
   79 % of their blue, and after re-whitening red stars were shifted +0.07 in t.
 
 Where it fails: catalogue positions off by more than ~1 px (a bad plate solve; `star_fluxes` warns); stars fully
