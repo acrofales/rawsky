@@ -168,8 +168,10 @@ def _xyg(stars):
 def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_sigma=EXTENT_SIGMA, max_r=MAX_R) -> Table:
     """The stars bright enough to throw rays, with where their rays start and end.
 
-    A star qualifies when its clipped core reaches `min_clip_px`; `r_in` is that clip radius. A fainter catalogue star
-    whose position falls in a brighter star's clipped core is that star's companion, not a ray star. `r_out` is where
+    A star qualifies when its clipped core reaches `min_clip_px`; `r_in` is that clip radius, measured from the clipped
+    core's own centre, which is also the returned ``x``, ``y`` (Gaia lacks some of the brightest stars, and then a faint
+    entry inside the core is the only one that finds it; ``g`` is the brightest entry in the core). A fainter catalogue
+    star whose position falls in a brighter star's clipped core is that star's companion, not a ray star. `r_out` is where
     the star's ring-median light (other light in the ring is mostly not the star's, so the median) above the sky falls
     below `extent_sigma` x `noise`, capped at `max_r`; the sky is the median of the outer 10 px of the `max_r` circle.
 
@@ -208,18 +210,20 @@ def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_si
             continue
         taken.add(lab[Y, X])
         py, px = np.nonzero(lab == lab[Y, X])
-        r_in = float(np.hypot(px - x[i], py - y[i]).max())
+        cx, cy = px.mean(), py.mean()  # the clipped core's own centre: the catalogue may lack the star that owns it
+        r_in = float(np.hypot(px - cx, py - cy).max())
         if r_in < min_clip_px:
             continue
+        X, Y = int(np.rint(cx)), int(np.rint(cy))
         y0, y1, x0, x1 = max(Y - max_r, 0), min(Y + max_r + 1, H), max(X - max_r, 0), min(X + max_r + 1, W)
         gy, gx = np.mgrid[y0:y1, x0:x1]
-        rr = np.hypot(gx - x[i], gy - y[i]).astype(int)
+        rr = np.hypot(gx - cx, gy - cy).astype(int)
         q = L[y0:y1, x0:x1]
         sky = np.median(q[(rr >= max_r - 10) & (rr <= max_r)])
         prof = ndi.median(q, rr, index=np.arange(max_r + 1))
         below = np.nonzero((np.arange(max_r + 1) > r_in) & (np.asarray(prof) - sky < extent_sigma * noise))[0]
         r_out = int(below[0]) if len(below) else int(max_r)
-        out.append((x[i], y[i], g[i], r_in, r_out))
+        out.append((cx, cy, g[i], r_in, r_out))
     return Table(rows=out, names=("x", "y", "g", "r_in", "r_out"), dtype=(float, float, float, float, int))
 
 

@@ -139,3 +139,13 @@ def test_protect_mask_covers_the_other_catalogue_stars_by_magnitude_not_the_star
     assert m[100, 150 + 31] and not m[100, 150 + 33]  # G < 6: 32 px
     assert m[150 + 19, 100] and not m[150 + 21, 100]  # G < 8: 20 px
     assert m[160, 160 + 8] and not m[160, 160 + 10]  # fainter: 9 px
+
+
+def test_find_ray_stars_centres_on_the_clipped_core_when_the_catalogue_lacks_the_bright_star():
+    """Gaia lacks some of the brightest stars: a faint catalogue star 4 px off inside the clipped core must not move
+    the ray centre there (Hyades, 23 Dec: a G 11.9 entry took a bright star's core)."""
+    img, stars, sat = _clipped_field()
+    stars = {"x": np.array([204.0, 420.0]), "y": np.array([197.0, 380.0]), "g": np.array([11.9, 4.5])}  # no entry for (200, 200)
+    t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
+    a = t[t["g"] == 11.9][0]
+    assert abs(a["x"] - 200) < 1.0 and abs(a["y"] - 200) < 1.0
