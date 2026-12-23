@@ -2,7 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Synthetic star fields with a known PSF per channel, for the starcolour tests.
+"""Synthetic star fields with a known PSF per channel, for the star-colour tests.
 
 The PSF is a Gaussian core plus a wide halo. The halo's share of the light differs per channel and, in blue, falls
 from the field centre to the edge (B halo / R halo 4x at the centre, 2x at the edge, like the Phase A Pleiades
@@ -81,7 +81,7 @@ def exact_model(*, fwhm=3.5, halo=True, rad=0.0, noise=1.0, sat=1e9, oversamplin
     from astropy.nddata import NDData
     from photutils.psf import GriddedPSFModel
 
-    from rawsky import starcolour as SC
+    from rawsky.stars import colour as SC
 
     n = 2 * R_STAMP * oversampling + 1
     u = (np.arange(n) - n // 2) / oversampling

@@ -12,7 +12,7 @@ crowded field the halos overlap, so each star's light has to be separated from i
 
 Method (milestone 3 Phase A, recipes ``validation/m3/findings.md``):
 
-1. `gaia_stars`: catalogue positions on the image (Gaia DR3, moved to the date of the image).
+1. `rawsky.stars.gaia.stars`: catalogue positions on the image (Gaia DR3, moved to the date of the image).
 2. `psf_model`: the PSF per channel, measured on isolated stars, varying across the field.
 3. `star_fluxes`: every catalogue star fitted at once at its known position (so neighbours' light is assigned to
    them), then each star's fitted flux plus its own leftover light inside a small circle (so a star whose shape
@@ -46,11 +46,12 @@ from dataclasses import dataclass
 import numpy as np
 from astropy.nddata import NDData
 from astropy.stats import SigmaClip, mad_std
-from astropy.table import Table
 from photutils.background import Background2D, MedianBackground
 from photutils.psf import GriddedPSFModel
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
+
+from rawsky.stars.gaia import SUN_BP_RP
 
 PSF_RADIUS = 45
 """PSF stamp half-width, px. Phase A (bench.py): 30 px stamps cut off the Evolux 62ED's blue halo, whose B/R is still
@@ -89,8 +90,6 @@ SKY_MASK_R = 10
 SKY_EXCLUDE_PERCENT = 50.0
 """A sky box is used when at most this share of it is masked; photutils fills the others from their neighbours. Its
 default (10 %) leaves no box in a cluster core or a dense star field (tests: one star per 60 px)."""
-GAIA_EPOCH = 2016.0
-"""Gaia DR3 reference epoch (Gaia Collaboration, Vallenari et al. 2023)."""
 FIT_RADIUS = 12
 """Pixels within this radius of each star enter the joint fit (core and inner halo; Phase A psf_fit.R_FIT). The fitted
 flux is the PSF's whole-stamp total, so the outer halo is accounted for by the PSF model itself."""
@@ -129,8 +128,8 @@ registration jitter or very saturated stars, 0 for a single frame."""
 MAX_OFFSET_PX = 1.0
 """A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of the core
 (Phase A matched Gaia to 0.4 px)."""
-SUN_RANGE = (0.72, 0.92)
-"""Gaia BP-RP of "Sun-like" for the white point: the Sun's 0.82 (Casagrande & VandenBerg 2018) +- 0.10."""
+SUN_RANGE = (round(SUN_BP_RP - 0.10, 2), round(SUN_BP_RP + 0.10, 2))
+"""Gaia BP-RP of "Sun-like" for the white point: the Sun's colour (`rawsky.stars.gaia.SUN_BP_RP`) +- 0.10."""
 WHITE_ISOLATION_PX = 40.0
 """White-point stars have no comparable neighbour within this many px (Phase A, diag_fit.to_t): a blend's colour is mixed."""
 WHITE_MIN_STARS = 20
@@ -264,7 +263,7 @@ def psf_model(
     img : (H, W, 3) array
         Linear stack, sky not subtracted.
     stars : table
-        Catalogue stars on the image, columns ``x``, ``y``, ``g`` (as `gaia_stars` returns them).
+        Catalogue stars on the image, columns ``x``, ``y``, ``g`` (as `rawsky.stars.gaia.stars` returns them).
     grid : int
         PSF points per side.
     stars_per_cell : int
@@ -295,7 +294,7 @@ def psf_model(
 
     Example
     -------
-    >>> model = psf_model(img, gaia_stars(wcs, img.shape, g_max=14, epoch=2026.95))
+    >>> model = psf_model(img, gaia.stars(wcs, img.shape, g_max=14, epoch=2026.95))
     >>> model.hfr
     2.7
     """
@@ -584,7 +583,7 @@ def star_fluxes(
     img : (H, W, 3) array
         Linear stack.
     stars : table
-        ``x``, ``y``, ``g`` (as `gaia_stars` returns them, fetched to ``score_g_max + fit_depth``).
+        ``x``, ``y``, ``g`` (as `rawsky.stars.gaia.stars` returns them, fetched to ``score_g_max + fit_depth``).
     model : PsfModel
         From `psf_model`.
     score_g_max : float
@@ -612,7 +611,7 @@ def star_fluxes(
 
     Example
     -------
-    >>> stars = gaia_stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
+    >>> stars = gaia.stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
     >>> f = star_fluxes(img, stars, psf_model(img, stars[stars["g"] <= 14]), score_g_max=14)
     >>> t = colour_t(f.flux)
     """
@@ -869,86 +868,3 @@ def apply(stars_rgb, t_map, *, sky=0.0) -> np.ndarray:
     col = np.stack([np.exp(-tm / 2), np.ones_like(tm), np.exp(tm / 2)], -1)
     col = col / col.mean(-1, keepdims=True)
     return np.where(np.isfinite(t_map)[..., None], bg + L[..., None] * col, rgb).astype(np.float32)
-
-
-def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Table:
-    """Gaia DR3 stars on the image, moved from Gaia's epoch to the image's by their proper motion.
-
-    Parameters
-    ----------
-    wcs : astropy.wcs.WCS
-        The image's plate solution (Siril writes one into the FITS header).
-    shape : (H, W, ...)
-        Image shape.
-    g_max : float
-        Faintest G magnitude. For `star_fluxes` this is the scored depth plus its `fit_depth`.
-    epoch : float or astropy.time.Time
-        Date of the image (decimal year, or a Time from the header's DATE-OBS).
-    cache : path, optional
-        ECSV file. Read when it exists; otherwise the query result is written to it, with its `g_max`. A cache
-        written to a shallower `g_max` than asked raises (it would silently lack the faint stars). Without it, every
-        call queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).
-    margin : float
-        Stars up to this many px outside the frame are kept: their halos reach into it.
-
-    Returns
-    -------
-    Table with ``x``, ``y`` (px, 0-based), ``g``, ``bp_rp`` (NaN when Gaia has none), ``excess``
-    (``phot_bp_rp_excess_factor``), plus the raw columns.
-
-    Example
-    -------
-    >>> stars = gaia_stars(WCS(header), img.shape, g_max=16, epoch=Time(header["DATE-OBS"]), cache="gaia.ecsv")
-    """
-    from pathlib import Path
-
-    import astropy.units as u
-    from astropy.coordinates import SkyCoord
-    from astropy.time import Time
-
-    H, W = shape[:2]
-    if cache is not None and Path(cache).exists():
-        t = Table.read(cache)
-        if t.meta.get("g_max", np.inf) < g_max:  # written by an earlier call, to a shallower depth
-            raise ValueError(f"the cache {cache} holds G <= {t.meta['g_max']}, asked for G <= {g_max}: delete it or pass another path")
-    else:
-        from astroquery.gaia import Gaia
-
-        c0 = wcs.pixel_to_world(W / 2, H / 2)
-        rad = max(c0.separation(wcs.pixel_to_world(x, y)).deg for x, y in ((-margin, -margin), (W + margin, H + margin), (-margin, H + margin), (W + margin, -margin)))
-        q = (
-            "SELECT ra, dec, pmra, pmdec, phot_g_mean_mag, bp_rp, phot_bp_rp_excess_factor FROM gaiadr3.gaia_source "
-            f"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {c0.ra.deg:.6f}, {c0.dec.deg:.6f}, {rad:.5f})) "
-            f"AND phot_g_mean_mag <= {g_max:.3f}"
-        )
-        t = Gaia.launch_job_async(q).get_results()
-        t = Table({n: np.ma.filled(np.asarray(t[n], float) if not np.ma.isMaskedArray(t[n]) else t[n].astype(float), np.nan) for n in t.colnames})
-        t.meta["g_max"] = float(g_max)
-        if cache is not None:
-            t.write(cache, overwrite=True)
-    t = t[np.asarray(t["phot_g_mean_mag"], float) <= g_max]
-    pmra = np.nan_to_num(np.asarray(t["pmra"], float))
-    pmdec = np.nan_to_num(np.asarray(t["pmdec"], float))
-    c = SkyCoord(
-        ra=np.asarray(t["ra"], float) * u.deg,
-        dec=np.asarray(t["dec"], float) * u.deg,
-        pm_ra_cosdec=pmra * u.mas / u.yr,
-        pm_dec=pmdec * u.mas / u.yr,
-        obstime=Time(GAIA_EPOCH, format="jyear"),
-    )
-    when = epoch if isinstance(epoch, Time) else Time(float(epoch), format="jyear")
-    import warnings
-
-    from erfa import ErfaWarning
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", ErfaWarning)  # no parallax given: ERFA assumes a distant star, as wanted
-        c = c.apply_space_motion(new_obstime=when)
-    x, y = wcs.world_to_pixel(c)
-    on = (x > -margin) & (y > -margin) & (x < W + margin) & (y < H + margin)
-    out = t[on]
-    out["x"], out["y"] = x[on], y[on]
-    out["g"] = np.asarray(out["phot_g_mean_mag"], float)
-    out["bp_rp"] = np.asarray(out["bp_rp"], float)
-    out["excess"] = np.asarray(out["phot_bp_rp_excess_factor"], float)
-    return out

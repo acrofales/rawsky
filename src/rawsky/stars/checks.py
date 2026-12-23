@@ -11,8 +11,8 @@ correlation (Spearman) of t with BP-RP, the scatter about a smooth colour curve,
 crosses white (which should be the Sun's BP-RP). Gaia is only the measuring stick here: nothing in this module
 sets a colour.
 
-**Gaia's own colours** are mixed for blended stars (two stars inside Gaia's BP/RP window). `gaia_blended`
-flags them so a crowded cluster core is not judged against Gaia colours that are themselves wrong.
+**Gaia's own colours** are mixed for blended stars (two stars inside Gaia's BP/RP window).
+`rawsky.stars.gaia.blended` flags them so a crowded cluster core is not judged against Gaia colours that are themselves wrong.
 
 **Glow check.** A bright star's halo should have one colour all round. A patch of another colour (a faint
 neighbour's colour painted into the halo) shows up as a large spread of t between sectors round the star.
@@ -29,12 +29,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from astropy.stats import mad_std
-from numpy.polynomial.polynomial import polyval
 from scipy.spatial import cKDTree
 from scipy.stats import spearmanr
 
-SUN_BP_RP = 0.82
-"""Gaia DR3 BP-RP of the Sun (Casagrande & VandenBerg 2018, MNRAS 479, L102). White in a balanced image."""
+from rawsky.stars.gaia import SUN_BP_RP
+
 FAR = 0.25
 """Stars closer than this to the Sun in BP-RP are not judged: their true t is within the noise of 0."""
 T_MIN = 0.12
@@ -55,24 +54,6 @@ GLOW_FLOOR_SIGMA = 3.0
 GLOW_SECTORS = 8
 GLOW_MIN_PIXELS = 10
 """Fewer free pixels in a sector than this: that sector is not measured."""
-
-C_STAR_PIECES = (
-    (0.5, (1.154360, 0.033772, 0.032277)),
-    (4.0, (1.162004, 0.011464, 0.049255, -0.005879)),
-    (np.inf, (1.057572, 0.140537)),
-)
-"""Expected ``phot_bp_rp_excess_factor`` of a clean, isolated star as a function of x = BP-RP (Riello et al. 2021,
-A&A 649, A3, eq. 6 and Table 2): one polynomial per piece, (upper bound of x, coefficients a0, a1, ... of x^0, x^1, ...).
-The measured excess minus this is the corrected excess C*, about 0 for clean photometry."""
-C_STAR_SIGMA = (0.0059898, 8.817481e-12, 7.618399)
-"""1 sigma scatter of C* for clean stars at magnitude G: a + b * G**c (Riello et al. 2021, eq. 18), as (a, b, c)."""
-BLEND_SIGMA = 3.0
-"""|C*| beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated (Riello et al. 2021, A&A 649, A3)."""
-BLEND_WINDOW_ARCSEC = 3.5
-"""Gaia's BP/RP window is 3.5 x 2.1 arcsec (Riello et al. 2021). Its angle on the sky changes from scan to scan, so
-any neighbour within the long side counts."""
-BLEND_DMAG = 2.5
-"""A neighbour at most this much fainter (>= 10 % of the star's flux) mixes its colour."""
 
 
 @dataclass(frozen=True)
@@ -115,7 +96,7 @@ def report_card(
     bp_rp : array
         Gaia BP-RP of the same stars. NaN where Gaia has none.
     white : float
-        The t that is white in this image (from `rawsky.starcolour.sun_white`); the card scores ``t - white``.
+        The t that is white in this image (from `rawsky.stars.colour.sun_white`); the card scores ``t - white``.
     nn : array, optional
         Distance to the nearest comparable neighbour, px, for the crowding breakdown.
     sun, far, t_min : float
@@ -163,38 +144,6 @@ def report_card(
         bins=med,
         crowd=crowd,
     )
-
-
-def gaia_blended(stars, *, pixel_scale) -> np.ndarray:
-    """Flag Gaia stars whose BP-RP is itself mixed: excess flux in BP+RP beyond 3 sigma of the corrected C*
-    (Riello et al. 2021, eq. 6 and 18), or a neighbour within Gaia's BP/RP window that is bright enough to matter.
-
-    Parameters
-    ----------
-    stars : table
-        Columns ``x``, ``y`` (px), ``g``, ``bp_rp`` and ``excess`` (``phot_bp_rp_excess_factor``), as
-        `rawsky.starcolour.gaia_stars` returns them.
-    pixel_scale : float
-        Image scale, arcsec/px.
-
-    Example
-    -------
-    >>> keep = ~gaia_blended(stars, pixel_scale=1.9)
-    """
-    x, g = np.asarray(stars["bp_rp"], float), np.asarray(stars["g"], float)
-    expected = np.select(
-        [x < hi for hi, _ in C_STAR_PIECES], [polyval(x, c) for _, c in C_STAR_PIECES], np.nan
-    )
-    c_star = np.asarray(stars["excess"], float) - expected
-    a, b, c = C_STAR_SIGMA
-    sigma = a + b * g**c
-    out = np.abs(c_star) > BLEND_SIGMA * sigma
-    xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
-    for i, js in enumerate(
-        cKDTree(xy).query_ball_point(xy, BLEND_WINDOW_ARCSEC / pixel_scale)
-    ):
-        out[i] |= any(j != i and g[j] < g[i] + BLEND_DMAG for j in js)
-    return out
 
 
 def glow(

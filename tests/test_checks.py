@@ -1,9 +1,7 @@
 import numpy as np
 import pytest
-from astropy.table import Table
-from numpy.polynomial.polynomial import polyval
 
-from rawsky import checks as K
+from rawsky.stars import checks as K
 
 
 def _catalogue(n=3000, wrong=0.05, white_t=0.0, seed=1):
@@ -72,24 +70,6 @@ def test_card_bins_report_median_colour():
 def test_card_rejects_mismatched_lengths():
     with pytest.raises(ValueError):
         K.report_card(np.zeros(10), np.zeros(11), white=0.0)
-
-
-def test_gaia_blended_flags_excess_and_close_bright_neighbours():
-    bp = np.array([1.0, 1.0, 1.0, 1.0])
-    f_ok = polyval(1.0, K.C_STAR_PIECES[1][1])  # expected excess of a clean star at BP-RP 1.0
-    stars = Table(
-        {
-            "x": [100.0, 300.0, 500.0, 501.0],
-            "y": [100.0, 300.0, 500.0, 500.0],
-            "g": [12.0, 12.0, 13.0, 12.0],
-            "bp_rp": bp,
-            "excess": [f_ok, f_ok + 0.2, f_ok, f_ok],
-        }
-    )
-    b = K.gaia_blended(stars, pixel_scale=1.9)
-    # star 1: excess far beyond 3 sigma; star 2: a brighter star 1.9 arcsec away; star 3 is that brighter star
-    # (its neighbour is 1 mag fainter: 40 % of its flux, so it is blended too)
-    assert b.tolist() == [False, True, True, True]
 
 
 def _glow_image(patch=False):
