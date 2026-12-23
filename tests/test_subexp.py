@@ -11,13 +11,24 @@ def test_penalty_matches_the_original_selftest():
 
 
 def test_table_rows():
-    rows = subexp.table(9.0, 30)
-    assert [r[0] for r in rows] == pytest.approx([60, 30, 20, 15, 10])
-    _, noise, time_eq = rows[1]
-    assert noise == pytest.approx(1) and time_eq == pytest.approx(0)
-    assert (
-        rows[3][1] > 1 and rows[3][2] > 0
-    )  # shorter subs: more noise, like losing time
+    (l1, l2), (d1, d2) = _frames()
+    rows = subexp.sky_read(l1, l2, d1, d2, "RGGB", exposure=30).table()
+    assert [r.sub for r in rows] == pytest.approx([30 * f for f in subexp.SUB_FACTORS])
+    same = rows[subexp.SUB_FACTORS.index(1)]
+    assert same.noise == pytest.approx(1) and same.time_lost == pytest.approx(0)
+    half = rows[subexp.SUB_FACTORS.index(1 / 2)]
+    assert half.noise > 1 and half.time_lost > 0  # shorter subs: more noise, like losing time
+
+
+def test_sky_read_knows_its_sub_length():
+    """One call measures, the result answers "what if I shot t s subs": the ~14 % rule of thumb at ratio 5."""
+    (l1, l2), (d1, d2) = _frames()
+    r = subexp.sky_read(l1, l2, d1, d2, "RGGB", exposure=30)
+    assert r.exposure == 30
+    assert r.penalty(15) == subexp.penalty(r.ratio, 15, 30)
+    assert r.penalty(30) == pytest.approx(1)
+    five = subexp.SkyRead(200.0, 1.0, 1.0, 5.0, subexp.PATCH, 30)
+    assert five.table((1 / 2,))[0].time_lost == pytest.approx(0.143, abs=0.002)
 
 
 def _frames(read=3.0, sky_sigma=9.0, sky=200.0, shape=(800, 800), seed=1):
@@ -32,7 +43,7 @@ def _frames(read=3.0, sky_sigma=9.0, sky=200.0, shape=(800, 800), seed=1):
 
 def test_ratio_of_known_noise():
     (l1, l2), (d1, d2) = _frames()
-    r = subexp.sky_read(l1, l2, d1, d2, "RGGB")
+    r = subexp.sky_read(l1, l2, d1, d2, "RGGB", exposure=30)
     assert r.read == pytest.approx(3.0, rel=0.03)
     assert r.ratio == pytest.approx(9.0, rel=0.05)
     assert r.sky_adu == pytest.approx(200.0, abs=1)
@@ -40,7 +51,7 @@ def test_ratio_of_known_noise():
 
 def test_a_star_in_the_patch_barely_moves_the_ratio():
     (l1, l2), (d1, d2) = _frames()
-    base = subexp.sky_read(l1, l2, d1, d2, "RGGB").ratio
+    base = subexp.sky_read(l1, l2, d1, d2, "RGGB", exposure=30).ratio
     yy, xx = np.mgrid[:800, :800]
     star = (5000 * np.exp(-((yy - 400) ** 2 + (xx - 400) ** 2) / (2 * 2.0**2))).astype(
         np.float32
@@ -50,7 +61,7 @@ def test_a_star_in_the_patch_barely_moves_the_ratio():
         l1 + star + rng.normal(0, 1, l1.shape) * np.sqrt(star)
     )  # the star's own shot noise differs per frame
     l2s = l2 + star + rng.normal(0, 1, l2.shape) * np.sqrt(star)
-    assert subexp.sky_read(l1s, l2s, d1, d2, "RGGB").ratio == pytest.approx(
+    assert subexp.sky_read(l1s, l2s, d1, d2, "RGGB", exposure=30).ratio == pytest.approx(
         base, rel=0.02
     )
 
@@ -68,9 +79,9 @@ def test_bad_inputs_raise():
     (l1, l2), (d1, d2) = _frames(shape=(100, 100))
     with pytest.raises(ValueError, match="patch"):
         subexp.sky_read(
-            l1, l2, d1, d2, "RGGB"
+            l1, l2, d1, d2, "RGGB", exposure=30
         )  # default patch 100:700 is outside a 100 px frame
     with pytest.raises(ValueError, match="pattern"):
-        subexp.sky_read(l1, l2, d1, d2, "XYZW", patch=(slice(0, 50), slice(0, 50)))
+        subexp.sky_read(l1, l2, d1, d2, "XYZW", exposure=30, patch=(slice(0, 50), slice(0, 50)))
     with pytest.raises(ValueError, match="same shape"):
-        subexp.sky_read(l1, l2[:50], d1, d2, "RGGB", patch=(slice(0, 50), slice(0, 50)))
+        subexp.sky_read(l1, l2[:50], d1, d2, "RGGB", exposure=30, patch=(slice(0, 50), slice(0, 50)))

@@ -8,9 +8,20 @@ Shoot two lights and two darks at the same ISO and exposure. Differences of same
 pattern; a robust sigma shrugs off stars. Measured on green sites of an empty sky patch (move it off any nebula
 or galaxy). Inputs are CFA frames as Siril converts them (`siril.read_fits`), not camera raws.
 
+Usage: one call measures, its result answers "what if I shot other sub lengths":
+
+>>> r = sky_read(light1, light2, dark1, dark2, "RGGB", exposure=30)
+>>> r.ratio                 # sky variance / read variance at 30 s
+>>> for row in r.table():   # 60, 30, 20, 15, 10 s
+...     print(f"{row.sub:4.0f} s  noise x{row.noise:.3f}  {100 * row.time_lost:+.0f} % of the night")
+
+`penalty` is the formula behind it: in a fixed total time, shorter subs add one more read noise per sub, so the
+noise grows by sqrt(1 + 1 / (ratio x t / t0)) / sqrt(1 + 1 / ratio); "time lost" is the extra exposure the shorter
+subs would need to match the noise of the longer ones.
+
 Our rule of thumb: the sky swamps read noise once sky variance is about 5x read variance (SkyRead.ratio >= 5). From
-there, halving the sub costs only ~14 % of exposure time, and `table` shows the cost at other lengths. The module
-reports the numbers and leaves the choice of sub length to you.
+there, halving the sub costs only ~14 % of exposure time, and `SkyRead.table` shows the cost at other lengths. The
+module reports the numbers and leaves the choice of sub length to you.
 """
 
 from dataclasses import dataclass
@@ -22,15 +33,51 @@ from .debayer import BayerPattern
 
 PATCH = (slice(100, 700), slice(100, 700))
 """Default sky patch in CFA pixels: near the top-left corner, clear of most centred targets."""
+SUB_FACTORS = (2, 1, 2 / 3, 1 / 2, 1 / 3)
+"""Sub lengths `SkyRead.table` shows by default, as multiples of the measured one: double, the same, and the usual
+shorter steps (30 s -> 60, 30, 20, 15, 10 s)."""
+
+
+@dataclass(frozen=True)
+class SubCost:
+    """One row of `SkyRead.table`."""
+
+    sub: float
+    """Sub length, s."""
+    noise: float
+    """Noise in the same total time, relative to subs of the measured length."""
+    time_lost: float
+    """Share of exposure time these subs lose to read noise against the measured length; negative = gained."""
 
 
 @dataclass(frozen=True)
 class SkyRead:
-    sky_adu: float  # sky above the dark, median, ADU per sub
-    total: float  # noise of one light, ADU
-    read: float  # noise of one dark, ADU
-    ratio: float  # sky variance / read variance
-    patch: tuple  # where it was measured (CFA pixels)
+    """What `sky_read` measured, and what it means for other sub lengths."""
+
+    sky_adu: float
+    """Sky above the dark, median, ADU per sub."""
+    total: float
+    """Noise of one light, ADU."""
+    read: float
+    """Noise of one dark, ADU."""
+    ratio: float
+    """Sky variance / read variance."""
+    patch: tuple
+    """Where it was measured (CFA pixels)."""
+    exposure: float
+    """Sub length of the lights, s."""
+
+    def penalty(self, t: float) -> float:
+        """Noise with subs of `t` s against the measured length, in the same total time (`penalty`)."""
+        return penalty(self.ratio, t, self.exposure)
+
+    def table(self, factors: tuple = SUB_FACTORS) -> list[SubCost]:
+        """The cost of each sub length ``exposure * factor``."""
+        rows = []
+        for f in factors:
+            p = self.penalty(self.exposure * f)
+            rows.append(SubCost(self.exposure * f, p, 1 - 1 / p**2))
+        return rows
 
 
 def green_sites(cfa, pattern: BayerPattern | str, patch=PATCH) -> np.ndarray:
@@ -64,9 +111,30 @@ def pair_noise(a, b) -> float:
 
 
 def sky_read(
-    light1, light2, dark1, dark2, pattern: BayerPattern | str, *, patch=PATCH
+    light1: np.ndarray,
+    light2: np.ndarray,
+    dark1: np.ndarray,
+    dark2: np.ndarray,
+    pattern: BayerPattern | str,
+    *,
+    exposure: float,
+    patch: tuple = PATCH,
 ) -> SkyRead:
-    """Sky level, light and read noise, and their variance ratio, on green sites of `patch`."""
+    """Sky level, light and read noise, and their variance ratio, on green sites of `patch`.
+
+    Parameters
+    ----------
+    light1, light2, dark1, dark2 : (H, W) arrays
+        CFA frames, all at the same ISO and exposure.
+    pattern : BayerPattern or str
+        The sensor's Bayer pattern.
+    exposure : float
+        Their sub length, s: `SkyRead.table` and `SkyRead.penalty` compare other lengths to it.
+    patch : (slice, slice)
+        Empty sky, CFA pixels.
+    """
+    if exposure <= 0:
+        raise ValueError(f"exposure must be positive, got {exposure}")
     if not light1.shape == light2.shape == dark1.shape == dark2.shape:
         raise ValueError("lights and darks must have the same shape")
     L1, L2, D1, D2 = (
@@ -75,24 +143,12 @@ def sky_read(
     read, total = pair_noise(D1, D2), pair_noise(L1, L2)
     ratio = (total**2 - read**2) / read**2
     return SkyRead(
-        float(np.median(L1) - np.median(D1)), total, read, float(ratio), patch
+        float(np.median(L1) - np.median(D1)), total, read, float(ratio), patch, float(exposure)
     )
 
 
-def penalty(ratio, t, t0) -> float:
+def penalty(ratio: float, t: float, t0: float) -> float:
     """Noise in a fixed total time with subs of t s against subs of t0 s, given the sky/read ratio at t0."""
     if ratio <= 0 or t <= 0 or t0 <= 0:
         raise ValueError("ratio, t and t0 must be positive")
     return float(np.sqrt(1 + 1 / (ratio * t / t0)) / np.sqrt(1 + 1 / ratio))
-
-
-def table(
-    ratio, t0, factors=(2, 1, 2 / 3, 1 / 2, 1 / 3)
-) -> list[tuple[float, float, float]]:
-    """(sub length, noise factor, exposure time lost as a fraction) for sub lengths t0 * factors.
-    A negative fraction is time gained (longer subs)."""
-    rows = []
-    for f in factors:
-        p = penalty(ratio, t0 * f, t0)
-        rows.append((t0 * f, p, 1 - 1 / p**2))
-    return rows
