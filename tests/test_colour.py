@@ -225,8 +225,8 @@ def test_sun_white_raises_with_too_few_stars():
         SC.sun_white(np.zeros(19), np.full(19, 0.82), np.full(19, 100.0))
 
 
-def test_shrink_matches_the_frozen_formula():
-    """recipes m31_keeper/process.py:star_total_colour, shrink='noise', fixed 10 px aperture (317 pixels)."""
+def test_shrink_matches_the_original_formula():
+    """The original star-colour code's shrink (shrink='noise'), with its fixed 10 px aperture (317 pixels)."""
     rng = np.random.default_rng(1)
     tot = 10 ** rng.uniform(2, 5, (300, 3))
     t = np.log(tot[:, 2] / tot[:, 0])

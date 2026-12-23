@@ -142,7 +142,7 @@ def test_sub_residual_toy():
     before = [a.copy() for a in (cfa, ch, back, ok)]
     r, noise = pattern.sub_residual(cfa, ch, back, ok)
     for a, b in zip((cfa, ch, back, ok), before):
-        np.testing.assert_array_equal(a, b)  # the frozen loop changed `ok`
+        np.testing.assert_array_equal(a, b)  # the original loop changed `ok`
     assert r.dtype == np.float32
     assert noise == pytest.approx(1.8739488124847412, rel=2e-6)
     assert (r == 0).sum() == 154
@@ -255,7 +255,7 @@ def test_combine_toy():
     A, B, na, nb = pattern.measure(*pattern.accumulate(enumerate(toy_measure())))
     args = A, B, na * 4, nb * 4  # counts x4 so that some pass 60
     before = [a.copy() for a in args]
-    use, k = pattern.combine(*args, min_subs_strength=60)  # the frozen threshold
+    use, k = pattern.combine(*args, min_subs_strength=60)  # the original threshold
     for a, b in zip(args, before):
         np.testing.assert_array_equal(a, b)
     assert use.dtype == np.float32
@@ -338,7 +338,7 @@ def test_corrected_dark():
         np.testing.assert_array_equal(a, b)
 
 
-# keyword parameters: each overrides its default; the defaults are the frozen values (tests above)
+# keyword parameters: each overrides its default; the defaults are the original values (tests above)
 
 
 def test_bad_mask_parameters():

@@ -198,7 +198,7 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     d = sub_g - ref_g
     bad = (ref_g == 0) | (sub_g == 0)
     d -= np.median(d[~bad][::7])
-    d /= mad_std(d[~bad][::7])  # centred first, as frozen
+    d /= mad_std(d[~bad][::7])  # centred first, as in the original code
     B = _NOISE_BLOCK_PX
     h, w = d.shape[0] // B, d.shape[1] // B
     blocks = d[: h * B, : w * B].reshape(h, B, w, B).swapaxes(1, 2).reshape(h, w, -1)

@@ -118,7 +118,7 @@ def merge(
     lo, hi, margin_px, soften_px: see `valid_ramp`; fit_percentile, clip_rounds, clip_sigma: see `fit_scale`.
     Returns the full-frame hdr, the source map (index of the layer; len(shorts) = long) and fits[exp] = (a, b, n)
     with ref ≈ a*layer + b. Crop with `window(cover)`."""
-    # Python floats, as frozen: np.float64 scalars would promote the float32 weights to double
+    # Python floats, as in the original code: np.float64 scalars would promote the float32 weights to double
     secs = [float(e) for _, e, _ in layers]
     if len(set(secs)) < len(secs):
         raise ValueError(f"two layers have the same exposure ({secs}): stack them together first")

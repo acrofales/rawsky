@@ -23,7 +23,7 @@ GROW_PX = 15
 OUTLIER_SIGMA = 4.0
 HP_PX = 12.0
 MIN_SUBS = 15
-MIN_SUBS_STRENGTH = 15  # 60 in the frozen code; see combine
+MIN_SUBS_STRENGTH = 15  # the original code used 60; see combine
 SHRINK_SUBS = 30
 
 
@@ -95,7 +95,7 @@ def sub_residual(cfa, bayer, stack_back, ok, *, outlier_sigma=OUTLIER_SIGMA) -> 
             q, k = r[y::2, x::2], ok[y::2, x::2]  # views: changed in place
             q -= stack_back[y::2, x::2, bayer[y][x]]
             q -= np.median(q[k][::5])
-            e = mad_std(q[k][::5])  # centred first, as frozen
+            e = mad_std(q[k][::5])  # centred first, as in the original code
             k &= np.abs(q) < outlier_sigma * e
             q[~k] = 0
             noise.append(e)
@@ -146,7 +146,7 @@ def combine(A, B, na, nb, *, min_subs_strength=MIN_SUBS_STRENGTH, shrink_subs=SH
     n / (n + shrink_subs), n = its subs in both halves: fewer subs, noisier mean, less trust.
     min_subs_strength: k is measured on pixels with more than this many subs in each half. Without such pixels,
         or with nothing measured, the pattern is 0 and k = 0. k is one number averaged over the whole sensor, so it
-        needs few subs per pixel: 15 recovers a pattern from 40-80 subs where the frozen 60 returned nothing (a run
+        needs few subs per pixel: 15 recovers a pattern from 40-80 subs where the original 60 returned nothing (a run
         needed over 120 subs), adds almost nothing where there is no pattern (k comes out <= 0), and moved k on the
         192-sub M42 run by 1 % (0.863 -> 0.853), in simulation.
     shrink_subs: 0 = no shrink per pixel.

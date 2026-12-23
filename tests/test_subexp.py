@@ -4,7 +4,7 @@ import pytest
 from rawsky import subexp
 
 
-def test_penalty_matches_the_frozen_selftest():
+def test_penalty_matches_the_original_selftest():
     assert np.isclose(subexp.penalty(1.8, 30, 30), 1)
     assert subexp.penalty(1.8, 15, 30) > 1.15
     assert subexp.penalty(100, 15, 30) < 1.01
