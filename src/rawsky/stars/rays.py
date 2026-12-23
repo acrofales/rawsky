@@ -10,17 +10,16 @@ bright star. They are fixed to the optics, not the sky (on the Pleiades they did
 across sessions). The Merope nebula's parallel striations are real and look much like them, so a blur or a star
 mask that hides the rays hides the striations too.
 
-Method (ported from recipes ``2026-12-08_pleiades_double_cluster/pl_rays.py``, the author's Pleiades final): unwrap
-the image round the star into polar coordinates (rows = angle, columns = radius, OpenCV ``warpPolar``). A ray is thin
-in angle and long in radius. So:
+Method (first tuned by hand on a Pleiades stack, Lumix G9 + Evolux 62ED at 1.9"/px, where the defaults below were
+set; "the hand-tuned version" below is that first one): unwrap the image round the star into polar coordinates
+(rows = angle, columns = radius, OpenCV ``warpPolar``). A ray is thin in angle and long in radius. So:
 
 1. residual = polar image - its median over a window of `arc_px` px of arc at each radius (the smooth halo goes);
 2. ray = the median of that residual over `radial_px` px of radius (field stars and trails that cross the radial
    direction are shorter than that and drop out);
 3. rays below `ray_sigma` x their own noise are dropped (noise is not a ray), and no pixel loses more than its own
-   light above the angular median (new here: small stars lined up on one radius read as a ray to step 2, and pl_rays
-   dug a dark hole in the sky between them, e.g. among Alcyone's companions; so ``ray_sigma=0`` is pl_rays plus
-   this cap);
+   light above the angular median (small stars lined up on one radius read as a ray to step 2, and without this cap
+   the hand-tuned version dug a dark hole in the sky between them, e.g. among Alcyone's companions);
 4. the rays are mapped back, ramped in over `ramp_px` from `r_in` and tapered out over `taper_px` before `r_out`,
    and subtracted. Nothing changes outside `r_in` < r < `r_out`.
 
@@ -43,37 +42,36 @@ from scipy import ndimage as ndi
 from scipy.ndimage import median_filter
 
 ARC_PX = 6.0
-"""Half-width of the median over angle, px of arc at each radius. A ray is ~2 px wide; a fixed +-3 deg window (the
-first pl_rays version) was too narrow in px inside r ~80 and missed the rays there."""
+"""Half-width of the median over angle, px of arc at each radius. A ray is ~2 px wide; a fixed +-3 deg window was
+too narrow in px inside r ~80 and missed the rays there."""
 RADIAL_PX = 41
 """Length of the median over radius, px (odd). Longer than a field star's core and than the stretch of a slanted
-trail inside one angle bin, shorter than a ray (pl_rays: rays ran 100-170 px)."""
+trail inside one angle bin, shorter than a ray (on the Pleiades rays ran 100-170 px)."""
 TAPER_PX = 20.0
-"""The rays fade out over this many px before `r_out` (pl_rays: Atlas, r_out 140, with Pleione 159 px away)."""
+"""The rays fade out over this many px before `r_out` (on the Pleiades: Atlas's rays end at 140 px, with Pleione 159 px away)."""
 RAMP_PX = 4.0
 """The rays are ramped in over this many px from `r_in`. Starting 2 px further out left visible inner spikes
-(pl_rays, 11 Dec v1)."""
+on the Pleiades."""
 RAY_SIGMA = 3.0
 """A ray is kept where it is above this many times its own noise (the sky noise in the residual, reduced by the radial
-median). pl_rays kept every positive median (``ray_sigma=0``), which takes ~0.04 sky sigma of noise off a star
+median). The hand-tuned version kept every positive median (``ray_sigma=0``), which takes ~0.04 sky sigma of noise off a star
 without rays (tests)."""
 MIN_CLIP_PX = 6.0
-"""A star gets its rays removed when its clipped core reaches at least this far, px: pl_rays took every Gaia G < 6.5
-star whose clipped core reached 6 px after bursts were still seen on Pleione, Taygeta and Electra (11 Dec). The
-rays scale with how far the star is overexposed, so the clip radius is the measure, not the magnitude."""
+"""A star gets its rays removed when its clipped core reaches at least this far, px: on the Pleiades, bursts were still
+seen round Pleione, Taygeta and Electra until every star whose clipped core reached 6 px was treated. The rays scale with how far the star is overexposed, so the clip radius is the measure, not the magnitude."""
 CLIP_FRACTION = 0.95
 """Pixels at or above this fraction of the saturation level count as clipped (as in `rawsky.stars.colour`)."""
 EXTENT_SIGMA = 1.0
 """The rays end where the star's ring-median light falls below this many sky sigmas (per pixel): where its halo, and
 so its rays, are lost in the noise (the visible extent `rawsky.stars.colour` paints, HALO_SIGMA)."""
 MAX_R = 250
-"""Largest ray radius searched, px (pl_rays' longest: Alcyone, 170 px on the G9 + Evolux 62ED at 1.9"/px)."""
+"""Largest ray radius searched, px (the longest on the Pleiades: Alcyone, 170 px)."""
 PROTECT_RADII = ((6.0, 32.0), (8.0, 20.0), (np.inf, 9.0))
-"""(G below, radius px): other catalogue stars inside a ray zone are protected out to these radii (pl_rays: 32 px for
-G < 6, 20 for G < 8, 9 for the rest). Scale them with the plate scale and the seeing."""
+"""(G below, radius px): other catalogue stars inside a ray zone are protected out to these radii (set on the Pleiades:
+32 px for G < 6, 20 for G < 8, 9 for the rest). Scale them with the plate scale and the seeing."""
 PROTECT_EXCLUDE_PX = 5.0
 """Catalogue entries closer than this to the ray star are the star itself (or its unresolved companion): not
-protected (pl_rays)."""
+protected."""
 _MEDIAN_EFF = 1.2533
 """Noise of a median of n Gaussian samples is sqrt(pi/2) / sqrt(n) of one sample's."""
 

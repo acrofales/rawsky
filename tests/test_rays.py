@@ -8,7 +8,7 @@ CX = CY = 200
 
 
 def _field(cx=CX, cy=CY, seed=0, noise=0.0):
-    """The frozen pl_rays self-test field: a bright star with five rays, a compact field star at r ~94 and a straight
+    """The hand-tuned version's self-test field: a bright star with five rays, a compact field star at r ~94 and a straight
     streak that does not pass through the star."""
     yy, xx = np.mgrid[:H, :W].astype(np.float32)
     rr = np.hypot(xx - cx, yy - cy)
@@ -23,7 +23,7 @@ def _field(cx=CX, cy=CY, seed=0, noise=0.0):
 
 
 def test_derays_removes_rays_and_keeps_a_field_star_and_a_streak():
-    """The frozen self-test (pl_rays.selftest), with its limits."""
+    """The hand-tuned version's self-test, with its limits."""
     f = _field()
     out = rays.derays(f["img"], CX, CY, 16, 170)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
@@ -44,8 +44,8 @@ def test_derays_takes_nothing_from_a_star_without_rays():
     assert (img - out)[ring].mean() < 0.01 * 2.0
 
 
-def test_derays_with_ray_sigma_0_is_the_frozen_recipe():
-    """ray_sigma=0 keeps every positive radial median, as pl_rays did (capped at the pixel's own excess): noise then reads as a small ray."""
+def test_derays_with_ray_sigma_0_is_the_hand_tuned_version():
+    """ray_sigma=0 keeps every positive radial median, as the hand-tuned version did (capped at the pixel's own excess): noise then reads as a small ray."""
     f = _field()
     img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
