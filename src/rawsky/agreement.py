@@ -4,7 +4,53 @@
 
 """Which colour in a stack is real? Measure it from two independent stacks, and keep only that much.
 
-Usage section and method notes: see the end of this docstring (written with the method's checks).
+Colour noise and real colour look alike in one stack. Two stacks of the same target with independent noise tell
+them apart: real colour structure is in both, noise is not. The stacks can be two nights, or the odd and even subs of
+one night. Two nights test more, because they also differ in sky, flats and colour balance; odd/even halves share
+those, so they only separate real colour from random noise.
+
+Method (first done by hand on M31, two and three nights, Lumix G9 + Evolux 62ED):
+
+1. Both stacks are averaged in `bin` x `bin` blocks, their sky level is taken off per channel, and each channel is
+   blurred at the scales `scales_px` (Gaussian sigmas; masked pixels count as missing, not as zeros).
+2. At each scale, two colour indices: t = ln(B/R), warm to blue, and e = 2 ln G - ln(RB), pink to green. A band is
+   the colour that changes between two neighbouring scales: index(scale_i) - index(scale_i+1).
+3. Pixels are grouped by brightness (`level_edges`, in sky-noise sigmas): faint parts are noisier, so the same band
+   can be real in a core and noise in the outskirts. For each index, level and band, the correlation r between the
+   two stacks is the share of the band's variance that both share. In their average, the real share is
+   2r / (1 + r) (Spearman-Brown).
+4. `weighted_colour` rebuilds an image's colour from the base scale plus each band times its real share at that
+   pixel's brightness. Brightness is kept, and colour is only ever removed, never added.
+
+The blurs are OpenCV's: astropy's ``convolve_fft`` with the same missing-pixel rule gives the same result (median
+relative difference 2.5e-7 on an M31 stack) at 13x the time for the largest scale (checked 23 Dec 2026).
+
+Checked against the hand-made M31 measurement (10 vs 12 Dec): every one of its 20 region and scale cells agrees
+within 0.022, and the default bands reproduce the weights its final image was made with within 0.03.
+
+What it assumes: the two stacks are registered on one grid, independent (no shared subs), and colour-balanced the
+same way; their sky can be a pedestal but not a colour gradient (take gradients off first). `weighted_colour` wants
+a starless image: stars' colour was never measured (mask them in `measure`).
+
+Where it fails:
+- Anything both stacks share counts as real: a flat-field error, a gradient left in both, or a satellite trail
+  present in both. Two nights catch more of this than odd/even halves.
+- Pearson's r weights pixels by their scatter: in a wide level bin, a few very faint pixels (a sky edge, a masked
+  border) can outweigh the rest and leave r uncertain. The default bins are 2-2.5x wide for that reason.
+- Colour finer than the smallest scale is never measured; `fine_share` decides how much of it to keep (none by
+  default).
+- A cell with fewer than `min_pixels` pixels has no correlation (NaN) and a real share of 0.
+
+Usage
+-----
+>>> from rawsky import agreement
+>>> ag = agreement.measure(night1, night2, mask)  # (H, W, 3) each, registered; mask: stars off, both covered
+>>> for row in ag.table():
+...     print(f"{row.index} {row.level_lo:g}-{row.level_hi:g} sigma, {row.scale_lo:g}-{row.scale_hi:g} px: "
+...           f"real {row.share:.2f}")
+>>> clean = agreement.weighted_colour(starless, ag)  # starless: on the nights' flux scale, e.g. their average
+
+Odd and even halves of one night (e.g. two Siril stacks of the odd and even subs) are used the same way.
 """
 
 import itertools
