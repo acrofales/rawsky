@@ -61,8 +61,8 @@ class AgreementSettings:
         if int(self.bin) != self.bin or self.bin < 1:
             raise ValueError(f"bin must be a positive integer, got {self.bin}")
         e = self.level_edges
-        if len(e) < 2 or any(b <= a for a, b in itertools.pairwise(e)):
-            raise ValueError(f"level_edges must be at least two increasing values, got {e}")
+        if len(e) < 2 or e[0] <= 0 or any(b <= a for a, b in itertools.pairwise(e)):
+            raise ValueError(f"level_edges must be at least two increasing values above 0, got {e}")
         if self.outlier_mad <= 0 or self.floor_sigma < 0 or self.reference_px <= 0:
             raise ValueError("outlier_mad and reference_px must be > 0, floor_sigma >= 0")
         if self.stride < 1 or self.min_pixels < 1:
@@ -214,3 +214,58 @@ def measure(a, b, mask=None, settings: AgreementSettings = AgreementSettings()) 
                     r[i, j, k] = np.corrcoef(u, v)[0, 1]
                     amp[i, j, k] = u.std()
     return Agreement(r, amp, n, edges, sky, noise, s)
+
+
+def _rgb_from(lum, t, e):
+    """Channels with mean `lum` and colour indices t, e (ln R = -t/2 - e/6, ln G = e/3, ln B = t/2 - e/6)."""
+    c = np.stack([np.exp(-t / 2 - e / 6), np.exp(e / 3), np.exp(t / 2 - e / 6)], -1)
+    return lum[..., None] * c / c.mean(-1, keepdims=True)
+
+
+def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
+    """`image` with its colour rebuilt from the share of each band that `agreement` found real.
+
+    For each index (t and e) the colour at the base scale is kept whole; each band is added back times its real
+    share at that pixel's brightness (interpolated in log brightness between the level bins' centres); colour finer
+    than the smallest scale is added times `settings.fine_share`. Brightness (the channel mean) is unchanged.
+
+    image: (H, W, 3) linear, starless (stars' colour was never measured), on the same flux scale as the two stacks
+    `agreement` was measured on, e.g. their average or a deeper stack put in the same units. Its own sky pedestal
+    is measured and kept. mask: (H, W) bool, True = use; masked and NaN pixels are left out of the blurs and keep
+    their input values. Returns a new float32 array.
+    """
+    img = np.asarray(image, np.float32)
+    if img.ndim != 3 or img.shape[2] != 3:
+        raise ValueError(f"image must be (H, W, 3), got {img.shape}")
+    s = agreement.settings
+    ok = _valid(img, mask)
+    xb, mb = _binned(img, ok, s.bin)
+    sky, _ = _sky(xb, mb, s)
+    xb = xb - sky.astype(np.float32)
+    m = (mb > 0.5).astype(np.float32)
+    floor = s.floor_sigma * agreement.sky_noise
+    per_scale = [_indices(_blur(xb, m, q / s.bin)[0], floor) for q in s.scales_px]
+    ref, _ = _blur(xb.mean(2), m, s.reference_px / s.bin)
+    e = agreement.level_edges_flux
+    centres = np.log(np.sqrt(e[:-1] * e[1:]))
+    lr = np.log(np.maximum(ref, e[0] * 1e-6))
+    share = agreement.real_share()
+    rebuilt = per_scale[-1].copy()
+    for k in range(len(per_scale) - 1):
+        for i in range(len(INDICES)):
+            w = np.interp(lr, centres, share[i, :, k]).astype(np.float32)
+            rebuilt[i] += w * (per_scale[k][i] - per_scale[k + 1][i])
+    h, w = xb.shape[0] * s.bin, xb.shape[1] * s.bin
+    up = lambda x: cv2.resize(x.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+    full = np.pad(np.stack([up(rebuilt[i]) for i in range(2)], -1), ((0, img.shape[0] - h), (0, img.shape[1] - w), (0, 0)),
+                  mode="edge")
+    x = np.where(ok[..., None], img, 0) - sky.astype(np.float32)
+    if s.fine_share:
+        finest = np.pad(np.stack([up(per_scale[0][i]) for i in range(2)], -1),
+                        ((0, img.shape[0] - h), (0, img.shape[1] - w), (0, 0)), mode="edge")
+        full += s.fine_share * (np.moveaxis(_indices(x, floor), 0, -1) - finest)
+    lum = x.mean(2)
+    change = ok & (lum > floor)
+    out = img.copy()
+    out[change] = _rgb_from(lum[change], full[change][:, 0], full[change][:, 1]) + sky.astype(np.float32)
+    return out

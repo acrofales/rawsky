@@ -169,6 +169,7 @@ def test_table_has_one_row_per_cell(stacks):
         {"bin": 0},
         {"level_edges": (5.0,)},
         {"level_edges": (5.0, 2.0)},
+        {"level_edges": (0.0, 5.0)},
         {"outlier_mad": 0.0},
         {"floor_sigma": -1.0},
         {"stride": 0},
@@ -197,3 +198,116 @@ def test_stacks_must_match(stacks):
         agreement.measure(a, b[:-8])
     with pytest.raises(ValueError):
         agreement.measure(a[..., 0], b[..., 0])
+
+
+# weighted_colour
+
+
+def _agreement(share, settings, edges_flux, sky_noise=1.0):
+    """An Agreement with the given real shares (index, level, band): r from share = 2r / (1 + r)."""
+    share = np.asarray(share, float)
+    r = share / (2 - share)
+    return Agreement(r=r, amplitude=np.ones_like(r), n=np.full(r.shape, 10**6), level_edges_flux=np.asarray(edges_flux),
+                     sky=np.zeros(3), sky_noise=sky_noise, settings=settings)
+
+
+def _t(img):
+    return np.log(img[..., 2] / img[..., 0])
+
+
+def test_luminance_is_kept(stacks):
+    a, b, _ = stacks(level=20.0, t_amp=0.05)
+    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    out = agreement.weighted_colour(a, ag)
+    assert out.shape == a.shape
+    bright = a.mean(2) > 5
+    assert np.allclose(out.mean(2)[bright], a.mean(2)[bright], rtol=1e-5)
+
+
+def test_all_shares_one_with_fine_colour_returns_the_input(stacks):
+    a, _, _ = stacks(level=20.0, t_amp=0.05)
+    s = AgreementSettings(level_edges=(1.0, 1e6), fine_share=1.0, **SMALL)
+    ag = _agreement(np.ones((2, 1, 2)), s, [1.0, 1e6])
+    out = agreement.weighted_colour(a, ag)
+    above = (a > 5).all(2)
+    assert np.allclose(out[above], a[above], rtol=1e-4)
+
+
+def test_colour_never_gains_structure(stacks):
+    """Whatever the shares, no band of the output has more colour structure than the input's."""
+    a, _, _ = stacks(level=20.0, t_amp=0.05, blob=True)
+    s = AgreementSettings(level_edges=(1.0, 5.0, 1e6), **SMALL)
+    ag = _agreement([[[0.9, 0.3], [0.5, 1.0]], [[0.0, 0.7], [1.0, 0.2]]], s, np.array([1.0, 5.0, 1e6]) * 0.3,
+                    sky_noise=0.3)
+    out = agreement.weighted_colour(a, ag)
+    m = np.ones(a.shape[:2], bool)
+    before = agreement.measure(a, a, m, settings=s).amplitude
+    after = agreement.measure(out, out, m, settings=s).amplitude
+    ok = np.isfinite(before)
+    assert (after[ok] <= before[ok] * 1.01 + 1e-6).all()
+
+
+def test_zero_shares_keep_only_the_base_colour(stacks):
+    """Shares 0 and no fine colour: the output's colour is the input's colour at the base scale, nothing finer."""
+    a, _, _ = stacks(level=20.0, t_amp=0.05)
+    s = AgreementSettings(level_edges=(1.0, 1e6), **SMALL)
+    out = agreement.weighted_colour(a, _agreement(np.zeros((2, 1, 2)), s, [1.0, 1e6]))
+    h, w = (a.shape[0] // 2) * 2, (a.shape[1] // 2) * 2
+    ab, mb = agreement._binned(a, np.ones(a.shape[:2], bool), 2)
+    sky, _ = agreement._sky(ab, mb, s)
+    base = agreement._indices(agreement._blur(ab - sky.astype(np.float32), np.ones(mb.shape, np.float32), 8.0)[0],
+                              s.floor_sigma)
+    up = cv2.resize(base[0].astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+    above = (a[:h, :w] > 5).all(2)
+    o = out[:h, :w][above]
+    out_t = np.log((o[:, 2] - sky[2]) / (o[:, 0] - sky[0]))
+    assert np.median(np.abs(out_t - up[above])) < 1e-3
+
+
+def test_masked_and_nan_pixels_keep_the_input(stacks):
+    a, b, _ = stacks(shape=(771, 769), level=20.0, t_amp=0.05)
+    a[100:120, 600:640] = np.nan
+    mask = np.ones(a.shape[:2], bool)
+    mask[400:450, 400:450] = False
+    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    out = agreement.weighted_colour(a, ag, mask)
+    assert out.shape == a.shape
+    assert np.isnan(out[100:120, 600:640]).all()
+    assert np.array_equal(out[400:450, 400:450], a[400:450, 400:450])
+    assert np.isfinite(out[~np.isnan(a).any(2)]).all()
+
+
+def test_frozen_rule(stacks):
+    """The rule the M31 three-night final was made with: t = T(base) + sum_j w_j (T_j - T_j+1), weights interpolated
+    in log brightness between level centres, here worked out independently with plain OpenCV on a noise-free galaxy."""
+    lev = np.array([1.1, 2.5, 6.3, 25.0])
+    real = np.array([[0.33, 0.53, 0.68, 0.84], [0.58, 0.78, 0.89, 0.95], [0.77, 0.93, 0.98, 0.99],
+                     [0.80, 0.92, 0.96, 0.97]])
+    yy, xx = np.mgrid[:2048, :2048]
+    lum = 60 * np.exp(-((xx - 1024) ** 2 + (yy - 1024) ** 2) / (2 * 400.0**2))
+    rng = np.random.default_rng(3)
+    t = sum(0.1 * cv2.GaussianBlur(rng.standard_normal(lum.shape).astype(np.float32), (0, 0), q) * q
+            for q in (6.0, 12.0, 24.0, 48.0))
+    img = _rgb(lum, t)
+    e1 = np.sqrt(lev[:-1] * lev[1:])
+    edges = np.r_[lev[0] ** 2 / e1[0], e1, lev[-1] ** 2 / e1[-1]]  # bins whose geometric centres are lev
+    s = AgreementSettings(level_edges=tuple(edges), reference_px=24.0, floor_sigma=1.0)
+    share = np.stack([real, np.zeros_like(real)])
+    out = agreement.weighted_colour(img, _agreement(share, s, edges, sky_noise=0.05))
+
+    q = cv2.resize(img, (512, 512), interpolation=cv2.INTER_AREA)
+    g = lambda x, sg: cv2.GaussianBlur(x, (0, 0), sg)
+    big_t = [np.log(np.maximum(g(q, sg), 0.05)[..., 2] / np.maximum(g(q, sg), 0.05)[..., 0]) for sg in (2, 4, 8, 16, 40)]
+    ll = np.log(np.maximum(g(q.mean(2), 6), 0.05))
+    frozen = big_t[4].copy()
+    for j in range(4):
+        frozen += np.interp(ll, np.log(lev), real[:, j]) * (big_t[j] - big_t[j + 1])
+    frozen = cv2.resize(frozen.astype(np.float32), (2048, 2048), interpolation=cv2.INTER_CUBIC)
+    inner = (np.hypot(xx - 1024, yy - 1024) < 500) & (lum > 3)  # away from the frame edge (borders differ)
+    assert np.median(np.abs(_t(out) - frozen)[inner]) < 0.01
+
+
+def test_weighted_colour_needs_rgb(stacks):
+    a, b, _ = stacks()
+    with pytest.raises(ValueError):
+        agreement.weighted_colour(a[..., 0], agreement.measure(a, b, settings=ONE_LEVEL))
