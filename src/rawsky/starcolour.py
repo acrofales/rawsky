@@ -819,7 +819,7 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
     owner = np.full((H, W), -1)
     top = np.zeros((H, W))  # flux of the brightest star whose halo covers the pixel
     top_id = np.full((H, W), -1)
-    R = model.radius
+    R = model.radius if model.halo is None else max(model.radius, len(model.halo) - 1)  # as far as the light is modelled
     for i in np.argsort(-np.nan_to_num(fg, nan=-1.0)):
         if not fg[i] > 0:
             continue
@@ -842,21 +842,26 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
     return np.where(owner >= 0, t[np.maximum(owner, 0)], np.nan)
 
 
-def apply(stars_rgb, t_map) -> np.ndarray:
-    """Colour a star layer: each painted pixel keeps its luminance (mean of R, G, B) and takes the colour t of its
-    star on the orange-white-blue line (B/R = e^t, G the geometric mean), as the frozen recipe did. Pixels with NaN
-    t are left as they are.
+def apply(stars_rgb, t_map, *, sky=0.0) -> np.ndarray:
+    """Colour a star layer: in each painted pixel the light above `sky` keeps its luminance (mean of R, G, B) and takes
+    the colour t of its star on the orange-white-blue line (B/R = e^t, G the geometric mean), as the frozen recipe did;
+    the sky under it keeps its own colour. Pixels with NaN t are left as they are.
+
+    `sky`: what is not starlight, per channel (a scalar, (3,) or an (H, W, 3) background map). 0 for a StarNet star
+    layer; for a whole stack, its background (e.g. `sky(img, xy)[0]`). Without it a pedestal or sky glow under a
+    star's faint halo turns the star's colour (Task 7, Double Cluster: a blue haze between the core's blue stars).
 
     Example
     -------
     >>> coloured = apply(star_layer, paint(star_layer.shape, xy, f.flux, t, model))
     """
     rgb = np.asarray(stars_rgb, np.float32)
-    L = np.clip(rgb, 0, None).mean(2)
+    bg = np.broadcast_to(np.asarray(sky, np.float32), rgb.shape)
+    L = np.clip(rgb - bg, 0, None).mean(2)
     tm = np.nan_to_num(t_map, nan=0.0)
     col = np.stack([np.exp(-tm / 2), np.ones_like(tm), np.exp(tm / 2)], -1)
     col = col / col.mean(-1, keepdims=True)
-    return np.where(np.isfinite(t_map)[..., None], L[..., None] * col, rgb).astype(np.float32)
+    return np.where(np.isfinite(t_map)[..., None], bg + L[..., None] * col, rgb).astype(np.float32)
 
 
 def gaia_stars(wcs, shape, *, g_max, epoch, cache=None, margin=PSF_RADIUS) -> Table:

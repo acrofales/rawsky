@@ -490,3 +490,31 @@ def test_star_fluxes_faint_star_in_a_bright_glow_keeps_its_colour():
     f = SC.star_fluxes(img, st, m, score_g_max=30, clip_grow=0)  # one frame: no stack smear
     near, far = (list(f.index).index(len(xy) - k) for k in (2, 1))
     assert np.all(np.abs(f.flux[near] / f.flux[far] - 1) < 0.02), f.flux[near] / f.flux[far]
+
+
+def test_paint_reaches_as_far_as_the_halo_round_not_square():
+    """The measured halo reaches past the PSF stamp: a bright star's painted area follows it, a disc, not the stamp's
+    square (Task 7 DC sheet: a visible square round the brightest core star)."""
+    from dataclasses import replace
+
+    r = np.arange(121) + 0.5
+    halo = np.repeat((1e-2 * np.maximum(r, 1) ** -3.0)[:, None], 3, 1)
+    m = replace(S.exact_model(), halo=halo, halo_from=8.0)
+    tm = SC.paint((300, 300), np.array([[150.0, 150.0]]), np.array([[1e9, 1e9, 1e9]]), np.array([0.4]), m)
+    assert np.isfinite(tm[150, 150 + 60])  # 60 px out along the axis: past the 45 px stamp
+    assert np.isfinite(tm[150 + 43, 150 + 43])  # 61 px out on the diagonal: as far as on the axis
+    assert np.isnan(tm[150, 150 + 149])  # past the halo's end (120 px)
+
+
+def test_apply_recolours_only_the_light_above_the_sky():
+    """Sky left in the image (a pedestal, a background) keeps its own colour under a star's glow; only the star's light
+    takes the star's colour, and luminance is kept."""
+    sky = np.array([100.0, 90.0, 80.0], np.float32)
+    img = np.tile(sky, (4, 4, 1)).astype(np.float32)
+    img[1, 1] += 30.0  # a star pixel
+    tm = np.full((4, 4), 0.5)
+    out = SC.apply(img, tm, sky=sky)
+    assert np.allclose(out[0, 0], sky)  # no star light: the sky is untouched
+    assert np.isclose(out[1, 1].mean(), img[1, 1].mean())
+    star = out[1, 1] - sky
+    assert star[2] > star[0]  # the star's part is blue (t > 0)
