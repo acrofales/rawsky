@@ -104,3 +104,32 @@ def test_glow_skips_sectors_below_the_floor():
     floored = K.glow(img, xy, floor=K.GLOW_FLOOR_SIGMA * 60.0)[0]
     assert noisy > K.GLOW_FLAG
     assert not floored > K.GLOW_FLAG
+
+
+def test_card_bin_needs_bin_min_stars():
+    t, bp, _ = _catalogue(n=20, wrong=0.0)
+    n_red = int(((bp >= 2.0) & (bp < 5)).sum())
+    assert 2 <= n_red < K.BIN_MIN_STARS  # this sample: too few red stars for the default
+    assert np.isnan(K.report_card(t, bp, white=0.0).bins["2.0-5"])
+    assert np.isfinite(K.report_card(t, bp, white=0.0, bin_min_stars=n_red).bins["2.0-5"])
+
+
+def test_card_white_fit_clip_sigma_is_a_parameter():
+    t, bp, _ = _catalogue(wrong=0.0, white_t=0.06)
+    near = np.abs(bp - 0.82) < 0.3
+    t[np.nonzero(near)[0][:60]] += 0.5  # outliers near the Sun pull an unclipped line
+    clipped = K.report_card(t, bp, white=0.0).white_bp
+    loose = K.report_card(t, bp, white=0.0, clip_sigma=1e6).white_bp
+    assert abs(clipped - 0.92) < 0.03
+    assert abs(loose - 0.92) > abs(clipped - 0.92)
+
+
+def test_glow_masks_other_stars_out_to_mask_r():
+    img = np.full((101, 101, 3), 100.0)
+    img[..., 2] = 120.0  # an even blue halo all round
+    yy, xx = np.mgrid[:101, :101]
+    img[np.hypot(yy - 65, xx - 44) <= 6] = (300.0, 100.0, 100.0)  # a red neighbour 16 px out, mid-sector
+    xy, others = np.array([[50, 50]]), np.array([[50, 50], [44, 65]])
+    assert K.glow(img, xy)[0] > K.GLOW_FLAG  # the neighbour's red reads as a patch
+    assert K.glow(img, xy, others=others)[0] < 0.01  # masked at the default GLOW_MASK_PX
+    assert K.glow(img, xy, others=others, mask_r=1)[0] > K.GLOW_FLAG  # too small a mask leaves it in

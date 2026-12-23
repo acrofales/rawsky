@@ -24,14 +24,14 @@ Method:
 
 Gaia is used to place the stars and to choose the Sun-like reference stars. It never sets a star's colour.
 
-Tested against Gaia BP-RP on five fields: stacks of the Hyades (Lumix G80), the Double Cluster and the Pleiades
-(Lumix G9 + Evolux 62ED refractor, 1.9"/px), and M33 and M31; and on a synthetic twin of each, the field rebuilt from
-its Gaia positions and magnitudes with its own measured PSF, colour, noise and saturation, so that every star's true
-colour is known. "Wrong side" and "scatter" below are the scores of `rawsky.stars.checks.report_card`.
+Tested against Gaia BP-RP on five fields: stacks of the Hyades (Lumix G80 + Olympus M.Zuiko 75-300mm II at 75 mm),
+the Double Cluster and the Pleiades (Lumix G9 + Evolux 62ED refractor, 1.9"/px), and M33 and M31; and on a synthetic
+twin of each, the field rebuilt from its Gaia positions and magnitudes with its own measured PSF, colour, noise and
+saturation, so that every star's true colour is known. "Wrong side" and "scatter" below are the scores of `rawsky.stars.checks.report_card`.
 
-Left out on purpose, each measured on those fields and their twins:
+Tried on those stacks and their twins, and discarded:
 
-- averaging the colours of close pairs (and its ``pair_good`` repair): the joint fit separates pairs instead;
+- averaging the colours of close pairs, and repairing the pairs one by one: the joint fit separates pairs instead;
   averaging greyed out real colour differences.
 - a white from the 200 brightest stars, then a per-image white shift: replaced by `sun_white`, which needs no
   tuning per image.

@@ -24,23 +24,26 @@ MARGIN_PX = 45
 """Stars up to this many px outside the frame are kept by default: their halos reach in (the same reach as
 `rawsky.stars.colour.PSF_RADIUS`)."""
 
-C_STAR_PIECES = (
+_C_STAR_PIECES = (
     (0.5, (1.154360, 0.033772, 0.032277)),
     (4.0, (1.162004, 0.011464, 0.049255, -0.005879)),
     (np.inf, (1.057572, 0.140537)),
 )
 """Expected ``phot_bp_rp_excess_factor`` of a clean, isolated star as a function of x = BP-RP (Riello et al. 2021,
 A&A 649, A3, eq. 6 and Table 2): one polynomial per piece, (upper bound of x, coefficients a0, a1, ... of x^0, x^1, ...).
-The measured excess minus this is the corrected excess C*, about 0 for clean photometry."""
-C_STAR_SIGMA = (0.0059898, 8.817481e-12, 7.618399)
+The measured excess minus this is the corrected excess C*, about 0 for clean photometry. A property of Gaia DR3: a new
+calibration means a new version of this module, not a parameter."""
+_C_STAR_SIGMA = (0.0059898, 8.817481e-12, 7.618399)
 """1 sigma scatter of C* for clean stars at magnitude G: a + b * G**c (Riello et al. 2021, eq. 18), as (a, b, c)."""
-BLEND_SIGMA = 3.0
-"""|C*| beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated (Riello et al. 2021, A&A 649, A3)."""
-BLEND_WINDOW_ARCSEC = 3.5
+_BLEND_WINDOW_ARCSEC = 3.5
 """Gaia's BP/RP window is 3.5 x 2.1 arcsec (Riello et al. 2021). Its angle on the sky changes from scan to scan, so
 any neighbour within the long side counts."""
+
+BLEND_SIGMA = 3.0
+"""Default cut: |C*| beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated. Riello et al. 2021 leave
+the multiple to the user (their examples use 1, 3 and 5); 3 is the usual choice."""
 BLEND_DMAG = 2.5
-"""A neighbour at most this much fainter (>= 10 % of the star's flux) mixes its colour."""
+"""Default: a neighbour at most this much fainter (>= 10 % of the star's flux) mixes the star's colour."""
 
 
 def stars(wcs, shape, *, g_max, epoch, cache=None, margin=MARGIN_PX) -> Table:
@@ -126,8 +129,8 @@ def stars(wcs, shape, *, g_max, epoch, cache=None, margin=MARGIN_PX) -> Table:
     return out
 
 
-def blended(stars, *, pixel_scale) -> np.ndarray:
-    """Flag Gaia stars whose BP-RP is itself mixed: excess flux in BP+RP beyond 3 sigma of the corrected C*
+def blended(stars: Table, *, pixel_scale: float, n_sigma: float = BLEND_SIGMA, dmag: float = BLEND_DMAG) -> np.ndarray:
+    """Flag Gaia stars whose BP-RP is itself mixed: excess flux in BP+RP beyond `n_sigma` of the corrected C*
     (Riello et al. 2021, eq. 6 and 18), or a neighbour within Gaia's BP/RP window that is bright enough to matter.
 
     Parameters
@@ -137,6 +140,10 @@ def blended(stars, *, pixel_scale) -> np.ndarray:
         `stars` returns them.
     pixel_scale : float
         Image scale, arcsec/px.
+    n_sigma : float
+        |C*| beyond this many sigma_C*(G) flags the star.
+    dmag : float
+        A neighbour inside the window at most this much fainter flags the star (a brighter one always does).
 
     Example
     -------
@@ -144,15 +151,15 @@ def blended(stars, *, pixel_scale) -> np.ndarray:
     """
     x, g = np.asarray(stars["bp_rp"], float), np.asarray(stars["g"], float)
     expected = np.select(
-        [x < hi for hi, _ in C_STAR_PIECES], [polyval(x, c) for _, c in C_STAR_PIECES], np.nan
+        [x < hi for hi, _ in _C_STAR_PIECES], [polyval(x, c) for _, c in _C_STAR_PIECES], np.nan
     )
     c_star = np.asarray(stars["excess"], float) - expected
-    a, b, c = C_STAR_SIGMA
+    a, b, c = _C_STAR_SIGMA
     sigma = a + b * g**c
-    out = np.abs(c_star) > BLEND_SIGMA * sigma
+    out = np.abs(c_star) > n_sigma * sigma
     xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
     for i, js in enumerate(
-        cKDTree(xy).query_ball_point(xy, BLEND_WINDOW_ARCSEC / pixel_scale)
+        cKDTree(xy).query_ball_point(xy, _BLEND_WINDOW_ARCSEC / pixel_scale)
     ):
-        out[i] |= any(j != i and g[j] < g[i] + BLEND_DMAG for j in js)
+        out[i] |= any(j != i and g[j] < g[i] + dmag for j in js)
     return out
