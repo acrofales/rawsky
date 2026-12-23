@@ -785,7 +785,8 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
     flux), counted only where that light is above `halo_sigma` x the sky noise: the star's visible extent, set by
     its own flux and the measured PSF. A star at least `paint_over` times fainter than a star whose halo it sits in
     loses its pixels to the bright star, so a bright star's glow is one colour instead of a mottle of its faint
-    neighbours' colours. Stars closer in brightness keep their own colour (the Trapezium stays four stars). Stars
+    neighbours' colours; this reaches `model.radius` (the PSF stamp), beyond which a faint star outshines the far halo
+    and keeps its own colour. Stars closer in brightness keep their own colour (the Trapezium stays four stars). Stars
     without a measured colour (NaN t: clipped out to their wings) are painted white.
 
     Parameters
@@ -832,13 +833,16 @@ def paint(shape, stars_xy, flux, t, model, *, paint_over=PAINT_OVER, halo_sigma=
         if y0 >= y1 or x0 >= x1:
             continue
         gy, gx = np.mgrid[y0:y1, x0:x1].astype(float)
-        light = fg[i] * prof(np.hypot(gx - x, gy - y))
+        d = np.hypot(gx - x, gy - y)
+        light = fg[i] * prof(d)
         seen = light > floor
         b, o = best[y0:y1, x0:x1], owner[y0:y1, x0:x1]
         win = seen & (light > b)
         b[win], o[win] = light[win], i
         tp, ti = top[y0:y1, x0:x1], top_id[y0:y1, x0:x1]
-        first = seen & (ti < 0)  # brightest first: the first halo to reach a pixel is its brightest
+        # brightest first: the first halo to reach a pixel is its brightest. Painting over only within the PSF radius,
+        # where paint_over was chosen: further out a much fainter star still outshines the thin far halo (Task 7, M33)
+        first = seen & (ti < 0) & (d <= model.radius)
         tp[first], ti[first] = fg[i], i
     over = (owner >= 0) & (top_id >= 0) & (fg[np.maximum(owner, 0)] * paint_over <= top)
     owner = np.where(over, top_id, owner)

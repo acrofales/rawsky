@@ -518,3 +518,18 @@ def test_apply_recolours_only_the_light_above_the_sky():
     assert np.isclose(out[1, 1].mean(), img[1, 1].mean())
     star = out[1, 1] - sky
     assert star[2] > star[0]  # the star's part is blue (t > 0)
+
+
+def test_paint_over_reaches_only_the_psf_radius_where_paint_over_was_chosen():
+    """A star 50x fainter keeps its own colour beyond the PSF stamp radius, even inside the bright star's far halo
+    (Task 7, M33: red stars 60-80 px from a blue giant were painted blue once paint followed the halo out)."""
+    from dataclasses import replace
+
+    r = np.arange(121) + 0.5
+    halo = np.repeat((1e-2 * np.maximum(r, 1) ** -3.0)[:, None], 3, 1)
+    m = replace(S.exact_model(), halo=halo, halo_from=8.0)
+    xy = np.array([[150.0, 150.0], [150.0 + 80, 150.0], [150.0 + 20, 150.0]])
+    F = np.array([[1e9] * 3, [2e7] * 3, [2e7] * 3])
+    tm = SC.paint((300, 300), xy, F, np.array([0.5, -0.6, -0.6]), m)
+    assert np.isclose(tm[150, 230], -0.6)  # 80 px out, past the 45 px radius: its own colour
+    assert np.isclose(tm[150, 170], 0.5)  # 20 px out: inside the bright star's glow, painted over
