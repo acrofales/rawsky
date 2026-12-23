@@ -10,7 +10,7 @@ bright star. They are fixed to the optics, not the sky (on the Pleiades they did
 across sessions). The Merope nebula's parallel striations are real and look much like them, so a blur or a star
 mask that hides the rays hides the striations too.
 
-Method (ported from recipes ``2026-12-08_pleiades_double_cluster/pl_rays.py``, Andrew's Pleiades final): unwrap
+Method (ported from recipes ``2026-12-08_pleiades_double_cluster/pl_rays.py``, the author's Pleiades final): unwrap
 the image round the star into polar coordinates (rows = angle, columns = radius, OpenCV ``warpPolar``). A ray is thin
 in angle and long in radius. So:
 
@@ -59,7 +59,7 @@ median). pl_rays kept every positive median (``ray_sigma=0``), which takes ~0.04
 without rays (tests)."""
 MIN_CLIP_PX = 6.0
 """A star gets its rays removed when its clipped core reaches at least this far, px: pl_rays took every Gaia G < 6.5
-star whose clipped core reached 6 px after Andrew still saw bursts on Pleione, Taygeta and Electra (11 Dec). The
+star whose clipped core reached 6 px after bursts were still seen on Pleione, Taygeta and Electra (11 Dec). The
 rays scale with how far the star is overexposed, so the clip radius is the measure, not the magnitude."""
 CLIP_FRACTION = 0.95
 """Pixels at or above this fraction of the saturation level count as clipped (as in `rawsky.starcolour`)."""
