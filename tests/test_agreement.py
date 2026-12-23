@@ -295,13 +295,14 @@ def test_zero_shares_keep_only_the_base_colour(stacks):
     out = agreement.weighted_colour(a, _agreement(np.zeros((2, 1, 2)), s, [1.0, 1e6]))
     h, w = (a.shape[0] // 2) * 2, (a.shape[1] // 2) * 2
     ab, mb = agreement._binned(a, np.ones(a.shape[:2], bool), 2)
-    sky, _ = agreement._sky(ab, mb, s)
-    base = agreement._indices(agreement._blur(ab - sky.astype(np.float32), np.ones(mb.shape, np.float32), 8.0)[0],
+    planes, _ = agreement._sky(ab, mb, s)
+    base = agreement._indices(agreement._blur(ab - agreement._plane(planes, *mb.shape), np.ones(mb.shape, np.float32), 8.0)[0],
                               s.floor_sigma)
     up = cv2.resize(base[0].astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
     above = (a[:h, :w] > 5).all(2)
     o = out[:h, :w][above]
-    out_t = np.log((o[:, 2] - sky[2]) / (o[:, 0] - sky[0]))
+    sky = agreement._plane(planes, h, w, 2)[above]
+    out_t = np.log((o[:, 2] - sky[:, 2]) / (o[:, 0] - sky[:, 0]))
     assert np.median(np.abs(out_t - up[above])) < 1e-3
 
 
@@ -352,3 +353,41 @@ def test_weighted_colour_needs_rgb(stacks):
     a, b, _ = stacks()
     with pytest.raises(ValueError):
         agreement.weighted_colour(a[..., 0], agreement.measure(a, b, settings=ONE_LEVEL))
+
+
+def test_shared_sky_colour_gradient_is_not_real(stacks):
+    """A colour gradient left in both stacks is sky, not target colour: independent noise must still disagree."""
+    a, b, _ = stacks(level=30.0)
+    ramp = np.linspace(0, 1, a.shape[1], dtype=np.float32)[None, :]
+    for x in (a, b):
+        x[..., 0] += 5 * ramp
+        x[..., 2] += 5 * (1 - ramp)
+    ag = agreement.measure(a, b, _field_mask(a.shape), settings=ONE_LEVEL)
+    assert _cells(ag).all()
+    assert np.abs(ag.r).max() < 0.05
+
+
+def test_image_on_another_flux_scale_is_refused(stacks):
+    a, b, _ = stacks(level=30.0, t_amp=0.1)
+    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    agreement.weighted_colour((a + b) / 2, ag)  # the stacks' own scale is fine
+    with pytest.raises(ValueError, match="flux scale"):
+        agreement.weighted_colour((a + b) / 2 / 1000, ag)  # e.g. a 0-1 export
+
+
+def test_integer_mask_works_like_bool(stacks):
+    a, b, _ = stacks(level=30.0, t_amp=0.1)
+    mask = _field_mask(a.shape)
+    ag = agreement.measure(a, b, mask.astype(np.uint8), settings=ONE_LEVEL)
+    assert np.array_equal(ag.n, agreement.measure(a, b, mask, settings=ONE_LEVEL).n)
+    img = (a + b) / 2
+    assert np.array_equal(agreement.weighted_colour(img, ag, mask.astype(np.uint8)), agreement.weighted_colour(img, ag, mask))
+
+
+def test_mask_must_match_the_image(stacks):
+    a, b, _ = stacks(level=30.0)
+    with pytest.raises(ValueError, match="mask"):
+        agreement.measure(a, b, np.ones(a.shape[1], bool), settings=ONE_LEVEL)
+    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    with pytest.raises(ValueError, match="mask"):
+        agreement.weighted_colour(a, ag, np.ones(a.shape[1], bool))

@@ -29,7 +29,8 @@ Checked against the hand-made M31 measurement (10 vs 12 Dec): every one of its 2
 within 0.022, and the default bands reproduce the weights its final image was made with within 0.03.
 
 What it assumes: the two stacks are registered on one grid, independent (no shared subs), and colour-balanced the
-same way; their sky can be a pedestal but not a colour gradient (take gradients off first). `weighted_colour` wants
+same way; a sky plane per channel is taken off, but a curved gradient must go first. The faintest `sky_quantile`
+of the frame must be empty sky: a crop inside the target has none. `weighted_colour` wants
 a starless image: stars' colour was never measured (mask them in `measure`).
 
 Where it fails:
@@ -65,7 +66,8 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
-from astropy.stats import mad_std, sigma_clipped_stats
+from astropy.modeling import fitting, models
+from astropy.stats import mad_std, sigma_clip
 
 INDICES = ("t", "e")
 """The two colour indices: t = ln(B/R), warm (negative) to blue (positive); e = 2 ln G - ln(RB), pink (negative)
@@ -77,6 +79,11 @@ LEVEL_EDGES_SIGMA = (7.0, 14.0, 35.0, 87.0, 700.0)
 regions of M31 (Lumix G9 + Evolux 62ED, two nights at 20 and 30 s) in which this measurement was first made,
 converted from ADU to sky sigmas of the default brightness reference. Each bin is 2-2.5x wide (the bulge's 8x), so
 a cell's pixels have similar noise."""
+
+NOISE_RATIO_RANGE = (0.1, 10.0)
+"""Accepted sky noise of `weighted_colour`'s image over the stacks' sky noise. Images of one target on one flux scale
+differ by depth: the average of the two stacks is 1/sqrt(2), a stack 100x deeper 0.1. A flux-scale mistake is orders
+of magnitude off (16-bit ADU vs 0-1: 65535x; 8-bit: 256x), and would otherwise put every pixel in the wrong level."""
 
 
 @dataclass(frozen=True)
@@ -162,7 +169,7 @@ class Agreement:
     level_edges_flux: np.ndarray
     """The level edges in the stacks' own flux units above the sky (`settings.level_edges` x `sky_noise`)."""
     sky: np.ndarray
-    """Sky level per channel, mean of the two stacks' (each stack's own sky is taken off it), flux units."""
+    """Sky level per channel: the mean of each stack's sky plane, averaged over the two stacks, flux units."""
     sky_noise: float
     """Noise of the binned luminance in the sky, mean of the two stacks, flux units: the unit of the level edges."""
     settings: AgreementSettings = field(default_factory=AgreementSettings)
@@ -176,17 +183,22 @@ class Agreement:
 
     def table(self) -> list[AgreementRow]:
         """One row per index, level and band."""
-        s, share, e, sc = self.settings, self.real_share(), self.settings.level_edges, self.settings.scales_px
+        share, e, sc = self.real_share(), self.settings.level_edges, self.settings.scales_px
         return [
             AgreementRow(INDICES[i], e[j], e[j + 1], sc[k], sc[k + 1], float(self.r[i, j, k]), float(share[i, j, k]),
                          float(self.amplitude[i, j, k]), int(self.n[i, j, k]))
-            for i in range(len(INDICES)) for j in range(len(e) - 1) for k in range(len(s.scales_px) - 1)
+            for i in range(len(INDICES)) for j in range(len(e) - 1) for k in range(len(sc) - 1)
         ]
 
 
 def _valid(img, mask):
     ok = np.isfinite(img).all(2)
-    return ok if mask is None else ok & mask
+    if mask is None:
+        return ok
+    mask = np.asarray(mask, bool)
+    if mask.shape != ok.shape:
+        raise ValueError(f"mask must be (H, W) = {ok.shape}, got {mask.shape}")
+    return ok & mask
 
 
 def _binned(img, ok, b):
@@ -214,21 +226,41 @@ def _indices(c, floor):
 
 
 def _sky(xb, mb, s):
-    """Per-channel sky level and the sky noise of the luminance, from the faintest valid binned pixels."""
+    """Per-channel sky plane and the sky noise of the luminance, from the faintest valid binned pixels.
+
+    A plane, not a constant: a colour gradient left in both stacks would otherwise correlate between them and read
+    as real colour (a 5 ADU red-to-blue ramp under noise of 1 made pure noise 96-100 % "real"). The slope is a
+    least-squares fit with 3-sigma outliers clipped (faint stars); the level is the median of what is left, so the
+    faint end of the target and recoloured noise move it less than they move a mean."""
     lum = xb.mean(2)
     use = mb > 0.5
     ref, _ = _blur(lum, use.astype(np.float32), s.reference_px / s.bin)
     faint = use & (ref <= np.quantile(ref[use], s.sky_quantile))
-    sky = np.array([sigma_clipped_stats(xb[..., c][faint])[1] for c in range(xb.shape[2])])
+    yy, xx = np.nonzero(faint)
+    fit = fitting.FittingWithOutlierRemoval(fitting.LinearLSQFitter(), sigma_clip, niter=3, sigma=3.0)
+    planes = []
+    for c in range(xb.shape[2]):
+        v = xb[..., c][faint]
+        p = fit(models.Polynomial2D(1), xx, yy, v)[0]
+        p.c0_0 = p.c0_0.value + float(np.median(v - p(xx, yy)))
+        planes.append(p)
     flat, _ = _blur(lum, use.astype(np.float32), s.scales_px[-1] / s.bin)
-    return sky, float(mad_std((lum - flat)[faint]))
+    return planes, float(mad_std((lum - flat)[faint]))
+
+
+def _plane(planes, h, w, b=1):
+    """The sky planes on an (h, w) grid whose pixels are 1/`b` of the binned grid they were fitted on."""
+    y = ((np.arange(h, dtype=np.float32) - (b - 1) / 2) / b)[:, None]
+    x = ((np.arange(w, dtype=np.float32) - (b - 1) / 2) / b)[None, :]
+    return np.dstack([np.float32(p.c0_0.value) + np.float32(p.c1_0.value) * x + np.float32(p.c0_1.value) * y
+                      for p in planes])
 
 
 def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = AgreementSettings()) -> Agreement:
     """Agreement of two independent stacks of one target, per colour index, brightness level and scale band.
 
-    a, b: (H, W, 3) linear RGB on the same grid (registered), colour-balanced the same way. Any per-channel sky
-    pedestal is measured and taken off; NaN pixels are treated as masked.
+    a, b: (H, W, 3) linear RGB on the same grid (registered), colour-balanced the same way. Each stack's sky (a
+    plane per channel, from its faintest pixels) is measured and taken off; NaN pixels are treated as masked.
     mask: (H, W) bool, True = use (stars off, both stacks covered). None: every finite pixel.
     reference: (H, W) brightness above the sky, in the stacks' flux units, that sets each pixel's level, used as
     given (binned to the measuring grid). A starless stack, smoothed, is the best choice: no star holes, less
@@ -237,6 +269,9 @@ def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = Ag
     Every pixel counts, however strongly coloured: rare strong colour (star clouds, a dust lane) is signal, and a
     robust cut on the colour itself would throw it away (measured on M31: the bulge's 24 px band fell from 0.93 to
     0.80). Mask stars and bad pixels instead.
+
+    >>> ag = measure(night1, night2, mask)
+    >>> ag.real_share()[0]  # warm-blue: (level, band) shares
     """
     a, b = np.asarray(a, np.float32), np.asarray(b, np.float32)
     if a.shape != b.shape or a.ndim != 3 or a.shape[2] != 3:
@@ -245,12 +280,13 @@ def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = Ag
     ok = _valid(a, mask) & _valid(b, None)
     ab, mb = _binned(a, ok, s.bin)
     bb, _ = _binned(b, ok, s.bin)
-    sky_a, noise = _sky(ab, mb, s)
-    sky_b, noise_b = _sky(bb, mb, s)
-    noise, sky = (noise + noise_b) / 2, (sky_a + sky_b) / 2
+    planes_a, noise = _sky(ab, mb, s)
+    planes_b, noise_b = _sky(bb, mb, s)
+    sky_a, sky_b = _plane(planes_a, *mb.shape), _plane(planes_b, *mb.shape)
+    noise, sky = (noise + noise_b) / 2, (sky_a.mean((0, 1)) + sky_b.mean((0, 1))) / 2
     if not noise > _ROUNDING * max(float(np.abs(sky).max()), 1e-30):
         raise ValueError("no sky noise in the faintest pixels: levels are in sky-noise units, so the stacks need sky")
-    ab, bb = ab - sky_a.astype(np.float32), bb - sky_b.astype(np.float32)
+    ab, bb = ab - sky_a, bb - sky_b
     m = (mb > 0.5).astype(np.float32)
     if reference is None:
         ref, _ = _blur((ab + bb).mean(2) / 2, m, s.reference_px / s.bin)
@@ -294,9 +330,12 @@ def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
     than the smallest scale is added times `settings.fine_share`. Brightness (the channel mean) is unchanged.
 
     image: (H, W, 3) linear, starless (stars' colour was never measured), on the same flux scale as the two stacks
-    `agreement` was measured on, e.g. their average or a deeper stack put in the same units. Its own sky pedestal
-    is measured and kept. mask: (H, W) bool, True = use; masked and NaN pixels are left out of the blurs and keep
-    their input values. Returns a new float32 array.
+    `agreement` was measured on, e.g. their average or a deeper stack put in the same units, and at the same pixel
+    scale. Its own sky plane is measured and kept. Raises ValueError if its sky noise is not within
+    `NOISE_RATIO_RANGE` of the stacks' (a different flux scale). mask: (H, W) bool, True = use; masked and NaN
+    pixels are left out of the blurs and keep their input values. Returns a new float32 array.
+
+    >>> clean = weighted_colour((night1_starless + night2_starless) / 2, measure(night1, night2, mask))
     """
     img = np.asarray(image, np.float32)
     if img.ndim != 3 or img.shape[2] != 3:
@@ -304,8 +343,12 @@ def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
     s = agreement.settings
     ok = _valid(img, mask)
     xb, mb = _binned(img, ok, s.bin)
-    sky, _ = _sky(xb, mb, s)
-    xb = xb - sky.astype(np.float32)
+    planes, own_noise = _sky(xb, mb, s)
+    ratio = own_noise / agreement.sky_noise
+    if not NOISE_RATIO_RANGE[0] <= ratio <= NOISE_RATIO_RANGE[1]:
+        raise ValueError(f"image sky noise is {ratio:.3g}x the stacks': not on their flux scale (accepted "
+                         f"{NOISE_RATIO_RANGE[0]:g}-{NOISE_RATIO_RANGE[1]:g}x)")
+    xb = xb - _plane(planes, *mb.shape)
     m = (mb > 0.5).astype(np.float32)
     floor = s.floor_sigma * agreement.sky_noise
     per_scale = [_indices(_blur(xb, m, q / s.bin)[0], floor) for q in s.scales_px]
@@ -323,7 +366,8 @@ def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
     up = lambda x: cv2.resize(x.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
     full = np.pad(np.stack([up(rebuilt[i]) for i in range(2)], -1), ((0, img.shape[0] - h), (0, img.shape[1] - w), (0, 0)),
                   mode="edge")
-    x = np.where(ok[..., None], img, 0) - sky.astype(np.float32)
+    sky = _plane(planes, *img.shape[:2], s.bin)
+    x = np.where(ok[..., None], img, 0) - sky
     if s.fine_share:
         finest = np.pad(np.stack([up(per_scale[0][i]) for i in range(2)], -1),
                         ((0, img.shape[0] - h), (0, img.shape[1] - w), (0, 0)), mode="edge")
@@ -331,5 +375,5 @@ def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
     lum = x.mean(2)
     change = ok & (lum > floor)
     out = img.copy()
-    out[change] = _rgb_from(lum[change], full[change][:, 0], full[change][:, 1]) + sky.astype(np.float32)
+    out[change] = _rgb_from(lum[change], full[change][:, 0], full[change][:, 1]) + sky[change]
     return out
