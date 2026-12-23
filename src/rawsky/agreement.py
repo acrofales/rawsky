@@ -34,7 +34,10 @@ a starless image: stars' colour was never measured (mask them in `measure`).
 
 Where it fails:
 - Anything both stacks share counts as real: a flat-field error, a gradient left in both, or a satellite trail
-  present in both. Two nights catch more of this than odd/even halves.
+  present in both. Two nights catch more of this than odd/even halves, which also share the noise of their
+  calibration masters (on M31 odd/even halves, faint sky pixels still correlated by r ~ 0.1).
+- Star halos outside the star mask are the same in both stacks, so their colour counts as real: mask stars
+  generously (on M31, a 7 px mask left r 0.28 in the faint sky; 20 px more cut it to 0.11).
 - Pearson's r weights pixels by their scatter: in a wide level bin, a few very faint pixels (a sky edge, a masked
   border) can outweigh the rest and leave r uncertain. The default bins are 2-2.5x wide for that reason.
 - The colour at the largest scale (the base) is kept in full and never tested: an overall tint from the colour
