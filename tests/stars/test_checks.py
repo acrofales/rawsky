@@ -162,3 +162,8 @@ def test_glow_rings_are_a_setting(glow_image):
     assert K.glow(glow_image(patch=True), xy)[0] > K.GLOW_FLAG
     far_out = K.GlowSettings(rings=(K.Ring(32, 44),))
     assert K.glow(glow_image(patch=True), xy, settings=far_out)[0] < 0.05
+
+
+def test_glow_settings_need_two_sectors():
+    with pytest.raises(ValueError, match="sectors"):
+        K.GlowSettings(sectors=1)

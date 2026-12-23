@@ -257,7 +257,7 @@ def derays_stars(img, ray_stars, stars, **kw) -> np.ndarray:
     -------
     >>> clean = derays_stars(stack, find_ray_stars(stack, stars, sat=model.sat, noise=model.noise.mean()), stars)
     """
-    out = np.asarray(img, np.float32)
+    out = np.array(img, np.float32)  # a copy, as `derays` returns, even with nothing to do
     for s in ray_stars:
         out = derays(out, s["x"], s["y"], s["r_in"], s["r_out"], protect=protect_mask(out.shape, stars, s["x"], s["y"], s["r_out"]), **kw)
     return out

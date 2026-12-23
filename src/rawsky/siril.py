@@ -90,6 +90,8 @@ def run(
     Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is
     retried, up to `retries` times, after deleting the new files the crash left in workdir
     (`convert` would take them as input). Files it changed, or wrote elsewhere, are not restored."""
+    if retries < 0:
+        raise ValueError(f"retries must be >= 0, got {retries}")
     exe = find_siril() if siril is None else siril
     workdir = Path(workdir).resolve()  # Siril changes directory before it opens the script
     path = workdir / "rawsky.ssf"

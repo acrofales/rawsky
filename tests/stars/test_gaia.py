@@ -99,3 +99,47 @@ def test_blended_thresholds_are_parameters():
     # a 1e3-sigma cut keeps star 0; with dmag 0.5 the bright star of the pair ignores its 1 mag fainter neighbour,
     # while the faint one still has a brighter neighbour
     assert G.blended(stars, pixel_scale=1.9, n_sigma=1e3, dmag=0.5).tolist() == [False, False, True]
+
+
+def test_stars_queries_the_archive_once_and_caches_what_it_got(tmp_path, wcs, monkeypatch):
+    """Without a cache: one query for the cone over the frame and its margin, masked values as NaN, the result
+    written with its depth; the next call reads the cache and does not query."""
+    import re
+    import sys
+    import types
+
+    from astropy.table import MaskedColumn
+
+    queries = []
+    rows = Table(
+        {
+            "ra": [60.0, 60.01],
+            "dec": [20.0, 20.0],
+            "pmra": [0.0, 0.0],
+            "pmdec": [0.0, 0.0],
+            "phot_g_mean_mag": [10.0, 12.0],
+            "bp_rp": MaskedColumn([0.8, 0.0], mask=[False, True]),
+            "phot_bp_rp_excess_factor": [1.2, 1.2],
+        }
+    )
+
+    def launch_job_async(q):
+        queries.append(q)
+        return types.SimpleNamespace(get_results=lambda: rows)
+
+    archive = types.ModuleType("astroquery.gaia")
+    archive.Gaia = types.SimpleNamespace(launch_job_async=launch_job_async)
+    monkeypatch.setitem(sys.modules, "astroquery", types.ModuleType("astroquery"))
+    monkeypatch.setitem(sys.modules, "astroquery.gaia", archive)
+    cache = tmp_path / "gaia.ecsv"
+    s = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    assert len(queries) == 1
+    centre_ra, centre_dec, rad = map(float, re.search(r"CIRCLE\('ICRS', ([\d.]+), ([\d.]+), ([\d.]+)\)", queries[0]).groups())
+    assert (centre_ra, centre_dec) == (60.0, 20.0)
+    assert 0.42 < rad < 0.44  # half the diagonal of the frame and its 45 px margin, at 2"/px
+    assert "phot_g_mean_mag <= 13.000" in queries[0]
+    s.sort("g")
+    assert s["bp_rp"][0] == 0.8 and np.isnan(s["bp_rp"][1])
+    assert Table.read(cache).meta["g_max"] == 13
+    again = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    assert len(queries) == 1 and len(again) == 2

@@ -3,6 +3,7 @@ import pytest
 from astropy.table import Table
 
 from rawsky.stars import colour as SC
+from rawsky.stars import psf as PS
 from rawsky.stars.photometry import FitSettings, StarFit
 from rawsky.stars.psf import Psf, PsfSettings
 
@@ -542,3 +543,49 @@ def test_colour_stars_runs_the_steps_in_order(lattice_field):
     layer = np.clip(img - 100.0, 0, None)  # a star layer without sky
     on_layer = SC.colour_stars(img, stars, score_g_max=30, star_layer=layer, psf_settings=PsfSettings(grid=1), sat=NO_CLIP)
     assert np.array_equal(on_layer.image, SC.Painter.apply(layer, res.t_map))
+
+
+def test_psf_sky_ignores_stars_off_the_image(lattice_field):
+    img, stars = lattice_field
+    xy = np.c_[stars["x"], stars["y"]]
+    with_off = np.r_[xy, [[-500.0, -500.0], [1e4, 50.0]]]
+    for a, b in zip(PS.sky(img, xy), PS.sky(img, with_off)):
+        np.testing.assert_array_equal(a, b)
+
+
+def test_psf_render_lights_the_frame_with_the_halo_of_a_star_just_off_it(exact_psf):
+    """A star 50 px off the edge: its core stamp misses the frame, its halo reaches in; a channel with no flux stays
+    dark, and a star past its halo's reach adds nothing."""
+    from dataclasses import replace
+
+    r = np.arange(121) + 0.5
+    halo = np.repeat((1e-2 * np.maximum(r, 1) ** -3.0)[:, None], 3, 1)
+    m = replace(exact_psf, halo=halo, halo_from=8.0)
+    shape = (200, 200)
+    off = m.render(np.array([[-50.0, 100.0]]), np.array([[1e8, 1e8, 0.0]]), shape)
+    assert (off[100, :60, 1] > 0).all()  # out to 110 px from the star
+    assert (off[100, 75:, 1] == 0).all()  # past the halo's 120 px
+    assert (off[..., 2] == 0).all()
+    far = m.render(np.array([[-50.0, 100.0], [-500.0, 100.0]]), np.array([[1e8, 1e8, 0.0], [1e9, 1e9, 1e9]]), shape)
+    np.testing.assert_array_equal(off, far)
+
+
+def test_starfit_does_not_score_a_star_off_the_image_and_leaves_the_others(synth, exact_psf):
+    """Only stars centred on the frame are scored; one wholly off it is fitted with no pixels and disturbs nothing."""
+    xy = np.array([[200.0, 150.0], [-80.0, 150.0]])
+    flux = np.array([1e5, 1e5])
+    img = synth.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    f = _fluxes(img, _stars(xy, flux), exact_psf, score_g_max=30)
+    assert list(f.index) == [0]
+    np.testing.assert_allclose(f.flux[0], 1e5, rtol=0.02)
+
+
+def test_fit_settings_reject_r_cap_below_r_min():
+    with pytest.raises(ValueError, match="r_cap"):
+        FitSettings(r_min=6, r_cap=4)
+
+
+def test_colour_map_stars_without_light_or_out_of_reach_paint_nothing(colour_map):
+    alone = colour_map([[100, 100]], [1e5], [0.3])
+    crowd = colour_map([[100, 100], [50, 50], [150, 150], [-900, 100]], [1e5, np.nan, 0.0, 1e9], [0.3, -0.4, -0.4, -0.4])
+    np.testing.assert_array_equal(alone, crowd)

@@ -174,3 +174,47 @@ def test_derays_digs_no_hole_between_stars_lined_up_on_a_radius(protected, ray_f
     th = np.arctan2(yy - CY, xx - CX)
     gaps = (np.abs(np.angle(np.exp(1j * (th - a)))) * f["rr"] < 1.5) & (f["rr"] > 97) & (f["rr"] < 141) & ~discs
     assert (f["base"] - out)[gaps].max() < 0.05 * f["base"][gaps].min()  # nothing ends below the background
+
+
+def test_derays_stars_clears_each_listed_star_and_keeps_the_catalogue_stars(ray_field):
+    from astropy.table import Table
+
+    f = ray_field()
+    todo = Table({"x": [float(CX)], "y": [float(CY)], "g": [1.0], "r_in": [16.0], "r_out": [170]})
+    stars = {"x": np.array([CX, CX + 80.0]), "y": np.array([CY, CY - 50.0]), "g": np.array([1.0, 9.0])}
+    out = rays.derays_stars(f["img"], todo, stars)
+    ring = (f["rr"] > 30) & (f["rr"] < 140)
+    left = np.abs(out - f["base"] - f["star"] - f["streak"])[ring].sum() / f["rays"][ring].sum()
+    sw = (f["xx"] - 280) ** 2 + (f["yy"] - 150) ** 2 < 36
+    keep_star = (out - f["base"])[sw].sum() / (f["star"] + f["rays"])[sw].sum()
+    assert left < 0.3 and keep_star > 0.95
+
+
+def test_derays_stars_with_nothing_to_do_returns_a_copy(ray_field):
+    from astropy.table import Table
+
+    img = ray_field()["img"]
+    none = Table(names=("x", "y", "g", "r_in", "r_out"), dtype=(float, float, float, float, int))
+    out = rays.derays_stars(img, none, {"x": np.array([]), "y": np.array([]), "g": np.array([])})
+    assert out.dtype == np.float32 and np.array_equal(out, img) and not np.shares_memory(out, img)
+
+
+def test_derays_star_off_the_frame_changes_nothing(ray_field):
+    img = ray_field()["img"]
+    out = rays.derays(img, -500, -500, 16, 170)
+    assert np.array_equal(out, img) and not np.shares_memory(out, img)
+
+
+def test_derays_leaves_an_all_nan_channel_alone_and_derays_the_others(ray_field):
+    img = ray_field()["img"]
+    rgb = np.dstack([img, img, np.full(img.shape, np.nan, np.float32)])
+    out = rays.derays(rgb, CX, CY, 16, 170)
+    assert np.isnan(out[..., 2]).all()
+    np.testing.assert_allclose(out[..., 0], rays.derays(img, CX, CY, 16, 170), rtol=1e-6)
+
+
+def test_find_ray_stars_rejects_bad_parameters(clipped_field):
+    img, stars, sat = clipped_field
+    for bad in ({"noise": 0.0}, {"noise": 1.0, "max_r": 0}, {"noise": 1.0, "min_clip_px": 0}):
+        with pytest.raises(ValueError):
+            rays.find_ray_stars(img, stars, sat=[sat] * 3, **bad)
