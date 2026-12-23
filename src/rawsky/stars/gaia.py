@@ -89,8 +89,9 @@ def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float =
     else:
         from astroquery.gaia import Gaia
 
-        c0 = wcs.pixel_to_world(W / 2, H / 2)
-        rad = max(c0.separation(wcs.pixel_to_world(x, y)).deg for x, y in ((-margin, -margin), (W + margin, H + margin), (-margin, H + margin), (W + margin, -margin)))
+        c0 = wcs.pixel_to_world((W - 1) / 2, (H - 1) / 2)  # 0-based pixel centres: the frame spans -0.5 to W - 0.5
+        lo_x, hi_x, lo_y, hi_y = -0.5 - margin, W - 0.5 + margin, -0.5 - margin, H - 0.5 + margin
+        rad = max(c0.separation(wcs.pixel_to_world(x, y)).deg for x, y in ((lo_x, lo_y), (hi_x, hi_y), (lo_x, hi_y), (hi_x, lo_y)))
         q = (
             "SELECT ra, dec, pmra, pmdec, phot_g_mean_mag, bp_rp, phot_bp_rp_excess_factor FROM gaiadr3.gaia_source "
             f"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {c0.ra.deg:.6f}, {c0.dec.deg:.6f}, {rad:.5f})) "

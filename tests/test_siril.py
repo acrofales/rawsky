@@ -373,12 +373,13 @@ def test_run_retry_starts_from_a_clean_folder(tmp_path, monkeypatch):
         seen.append(sorted(p.name for p in tmp_path.iterdir() if p.suffix != ".ssf"))
         (tmp_path / "b_00001.fit").write_text("half")
         (tmp_path / "old" / "s_00001.fit").write_text("half")
+        (tmp_path / "made").mkdir(exist_ok=True)  # a folder the crashed run made: not input to convert, left alone
         return subprocess.CompletedProcess(cmd, 3221225477 if len(seen) == 1 else 0, "", "")
 
     monkeypatch.setattr(subprocess, "run", siril)
     with pytest.warns(UserWarning, match="crashed"):
         run("convert b\n", tmp_path, siril="siril")
-    assert seen == [["light.raw", "old"]] * 2
+    assert seen == [["light.raw", "old"], ["light.raw", "made", "old"]]
     assert (tmp_path / "b_00001.fit").exists() and (tmp_path / "light.raw").exists()
 
 
@@ -407,3 +408,20 @@ def test_wrong_matches_accepts_a_wide_field_that_drifted():
     turn = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
     h = k @ turn @ np.linalg.inv(k)
     assert wrong_matches([h / h[2, 2]], (3464, 4608)) == []
+
+
+def test_find_siril_on_path(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("siril-cli.exe", "siril-cli"):
+        (bin_dir / name).write_bytes(b"")
+        (bin_dir / name).chmod(0o755)
+    monkeypatch.delenv("RAWSKY_SIRIL", raising=False)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    assert find_siril().parent == bin_dir
+
+
+def test_run_rejects_negative_retries(tmp_path, monkeypatch):
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("Siril must not run"))
+    with pytest.raises(ValueError, match="retries"):
+        run("x\n", tmp_path, siril="siril", retries=-1)

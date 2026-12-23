@@ -91,3 +91,12 @@ def test_bad_inputs_raise(frames):
         subexp.sky_read(l1, l2, d1, d2, "XYZW", exposure=30, patch=(slice(0, 50), slice(0, 50)))
     with pytest.raises(ValueError, match="same shape"):
         subexp.sky_read(l1, l2[:50], d1, d2, "RGGB", exposure=30, patch=(slice(0, 50), slice(0, 50)))
+
+
+def test_sub_lengths_must_be_positive(frames):
+    (l1, l2), (d1, d2) = frames(shape=(100, 100))
+    with pytest.raises(ValueError, match="exposure"):
+        subexp.sky_read(l1, l2, d1, d2, "RGGB", exposure=0, patch=(slice(0, 50), slice(0, 50)))
+    for args in ((0, 15, 30), (5, 0, 30), (5, 15, -30)):
+        with pytest.raises(ValueError, match="positive"):
+            subexp.penalty(*args)

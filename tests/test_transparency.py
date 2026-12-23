@@ -145,3 +145,8 @@ def test_bad_parameters_raise():
         T.star_flux(img, np.array([[50.0, 50.0]]), 0)
     with pytest.raises(ValueError):
         T.star_flux(img, np.array([[50.0, 50.0]]), 5, annulus=(6, 3))
+
+
+def test_all_stars_near_the_edge_give_all_nan():
+    f = T.star_flux(np.ones((100, 100), np.float32), np.array([[5.0, 50.0], [95.0, 3.0]]), 10)
+    assert f.shape == (2,) and np.isnan(f).all()
