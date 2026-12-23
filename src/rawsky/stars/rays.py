@@ -23,6 +23,9 @@ set; "the hand-tuned version" below is that first one): unwrap the image round t
 4. the rays are mapped back, ramped in over `ramp_px` from `r_in` and tapered out over `taper_px` before `r_out`,
    and subtracted. Nothing changes outside `r_in` < r < `r_out`.
 
+`arc_px`, `radial_px`, `ray_sigma`, `ramp_px` and `taper_px` are fields of `DeraySettings`; which stars are treated
+(`min_clip_px`) and how far their rays reach are set by `RayFindSettings`.
+
 The same polar-unwrap-and-median-over-angle idea finds diffraction spikes in survey images (Diego et al. 2024,
 arXiv:2401.16473, PLCK G287.0+32.9); no Python library removes rays this way (photutils, scikit-image and the
 astropy-affiliated packages were checked, 23 Dec 2026), so this is rawsky's own.
@@ -33,50 +36,107 @@ core (r < `r_in`) are left; a neighbour bright enough to have its own wide halo 
 inside bright nebula gets a reach well past its rays (Pleiades: Maia and Merope 229 px, against 130-140 px set by
 eye); with the noise cut on that only costs time, as nothing above the noise is found out there. Stars whose clipped
 core is under `min_clip_px` are skipped (Pleiades: Celaeno, Asterope, two G 5.4-5.6 stars; no visible rays left).
+
+Usage
+-----
+>>> from rawsky.stars import psf, rays
+>>> noise = psf.sky(stack, np.c_[stars["x"], stars["y"]])[1].mean()
+>>> todo = rays.find_ray_stars(stack, stars, sat=sat, noise=noise)  # the stars with rays, and their reach
+>>> clean = rays.derays_stars(stack, todo, stars)  # each one de-rayed, the other catalogue stars protected
+>>> gentle = rays.derays_stars(stack, todo, stars, settings=rays.DeraySettings(ray_sigma=5.0))  # a stricter noise cut
 """
+
+from dataclasses import dataclass
+from typing import NamedTuple
 
 import cv2
 import numpy as np
 from astropy.table import Table
 from scipy import ndimage as ndi
 from scipy.ndimage import median_filter
+from scipy.stats import iqr
 
-ARC_PX = 6.0
-"""Half-width of the median over angle, px of arc at each radius. A ray is ~2 px wide; a fixed +-3 deg window was
-too narrow in px inside r ~80 and missed the rays there."""
-RADIAL_PX = 41
-"""Length of the median over radius, px (odd). Longer than a field star's core and than the stretch of a slanted
-trail inside one angle bin, shorter than a ray (on the Pleiades rays ran 100-170 px)."""
-TAPER_PX = 20.0
-"""The rays fade out over this many px before `r_out` (on the Pleiades: Atlas's rays end at 140 px, with Pleione 159 px away)."""
-RAMP_PX = 4.0
-"""The rays are ramped in over this many px from `r_in`. Starting 2 px further out left visible inner spikes
-on the Pleiades."""
-RAY_SIGMA = 3.0
-"""A ray is kept where it is above this many times its own noise (the sky noise in the residual, reduced by the radial
-median). The hand-tuned version kept every positive median (``ray_sigma=0``), which takes ~0.04 sky sigma of noise off a star
-without rays (tests)."""
-MIN_CLIP_PX = 6.0
-"""A star gets its rays removed when its clipped core reaches at least this far, px: on the Pleiades, bursts were still
-seen round Pleione, Taygeta and Electra until every star whose clipped core reached 6 px was treated. The rays scale with how far the star is overexposed, so the clip radius is the measure, not the magnitude."""
-CLIP_FRACTION = 0.95
-"""Pixels at or above this fraction of the saturation level count as clipped (as in `rawsky.stars.colour`)."""
-EXTENT_SIGMA = 1.0
-"""The rays end where the star's ring-median light falls below this many sky sigmas (per pixel): where its halo, and
-so its rays, are lost in the noise (the visible extent `rawsky.stars.colour` paints, HALO_SIGMA)."""
-MAX_R = 250
-"""Largest ray radius searched, px (the longest on the Pleiades: Alcyone, 170 px)."""
-PROTECT_RADII = ((6.0, 32.0), (8.0, 20.0), (np.inf, 9.0))
-"""(G below, radius px): other catalogue stars inside a ray zone are protected out to these radii (set on the Pleiades:
-32 px for G < 6, 20 for G < 8, 9 for the rest). Scale them with the plate scale and the seeing."""
-PROTECT_EXCLUDE_PX = 5.0
-"""Catalogue entries closer than this to the ray star are the star itself (or its unresolved companion): not
-protected."""
-_MEDIAN_EFF = 1.2533
+from rawsky.stars.psf import CLIP_FRACTION
+
+_MEDIAN_EFF = float(np.sqrt(np.pi / 2))
 """Noise of a median of n Gaussian samples is sqrt(pi/2) / sqrt(n) of one sample's."""
+_PROTECT_POLAR_MIN = 0.01
+"""A polar pixel is protected when any protected pixel feeds its interpolation (warped mask above ~0)."""
 
 
-def derays(img, x, y, r_in, r_out, *, protect=None, arc_px=ARC_PX, radial_px=RADIAL_PX, taper_px=TAPER_PX, ramp_px=RAMP_PX, ray_sigma=RAY_SIGMA):
+class ProtectRadius(NamedTuple):
+    """Catalogue stars brighter than `g_below` are protected out to `radius_px`."""
+
+    g_below: float
+    radius_px: float
+
+
+@dataclass(frozen=True)
+class DeraySettings:
+    """How `derays` finds and takes off the rays, and how `protect_mask` guards the other stars. The defaults were
+    set on a Pleiades stack (Lumix G9 + Evolux 62ED, 1.9"/px)."""
+
+    arc_px: float = 6.0
+    """Half-width of the median over angle, px of arc at each radius. A ray is ~2 px wide; a fixed +-3 deg window was
+    too narrow in px inside r ~80 and missed the rays there."""
+    radial_px: int = 41
+    """Length of the median over radius, px (odd). Longer than a field star's core and than the stretch of a slanted
+    trail inside one angle bin, shorter than a ray (on the Pleiades rays ran 100-170 px)."""
+    taper_px: float = 20.0
+    """The rays fade out over this many px before `r_out` (on the Pleiades: Atlas's rays end at 140 px, with Pleione
+    159 px away)."""
+    ramp_px: float = 4.0
+    """The rays are ramped in over this many px from `r_in`. Starting 2 px further out left visible inner spikes on the
+    Pleiades."""
+    ray_sigma: float = 3.0
+    """A ray is kept where it is above this many times its own noise (the sky noise in the residual, reduced by the
+    radial median). The hand-tuned version kept every positive median (0), which takes ~0.04 sky sigma of noise off a
+    star without rays."""
+    protect_radii: tuple[ProtectRadius, ...] = (ProtectRadius(6.0, 32.0), ProtectRadius(8.0, 20.0), ProtectRadius(np.inf, 9.0))
+    """Other catalogue stars inside a ray zone are protected out to these radii, by G (set on the Pleiades: 32 px for
+    G < 6, 20 for G < 8, 9 for the rest). Scale them with the plate scale and the seeing. The last must cover every G
+    (``g_below = inf``)."""
+    protect_exclude_px: float = 5.0
+    """Catalogue entries closer than this to the ray star are the star itself (or its unresolved companion): not
+    protected."""
+
+    def __post_init__(self):
+        if self.arc_px <= 0 or self.radial_px < 1 or self.radial_px % 2 == 0 or self.taper_px < 0 or self.ramp_px < 0 or self.ray_sigma < 0:
+            raise ValueError(
+                f"need arc_px > 0, odd radial_px >= 1, taper_px, ramp_px, ray_sigma >= 0"
+                f" (got {self.arc_px}, {self.radial_px}, {self.taper_px}, {self.ramp_px}, {self.ray_sigma})"
+            )
+        g = [r.g_below for r in self.protect_radii]
+        if not g or g != sorted(g) or g[-1] != np.inf or any(r.radius_px < 0 for r in self.protect_radii):
+            raise ValueError(f"protect_radii {self.protect_radii}: by rising g_below, the last inf, radii >= 0")
+
+
+@dataclass(frozen=True)
+class RayFindSettings:
+    """Which stars `find_ray_stars` treats, and how far their rays reach. The defaults were set on the same Pleiades
+    stack."""
+
+    min_clip_px: float = 6.0
+    """A star gets its rays removed when its clipped core reaches at least this far, px: on the Pleiades, bursts were
+    still seen round Pleione, Taygeta and Electra until every star whose clipped core reached 6 px was treated. The rays
+    scale with how far the star is overexposed, so the clip radius is the measure, not the magnitude."""
+    extent_sigma: float = 1.0
+    """The rays end where the star's ring-median light falls below this many sky sigmas (per pixel): where its halo,
+    and so its rays, are lost in the noise (the visible extent `rawsky.stars.colour` paints)."""
+    max_r: int = 250
+    """Largest ray radius searched, px (the longest on the Pleiades: Alcyone, 170 px)."""
+    sky_ring_px: int = 10
+    """The sky under a ray star is the median of the outer this many px of the `max_r` circle."""
+
+    def __post_init__(self):
+        if self.min_clip_px <= 0 or self.extent_sigma <= 0 or self.max_r < 1 or not 0 < self.sky_ring_px <= self.max_r:
+            raise ValueError(
+                f"need min_clip_px, extent_sigma > 0, max_r >= 1 and 0 < sky_ring_px <= max_r"
+                f" (got {self.min_clip_px}, {self.extent_sigma}, {self.max_r}, {self.sky_ring_px})"
+            )
+
+
+def derays(img, x, y, r_in, r_out, *, protect=None, settings: DeraySettings | None = None) -> np.ndarray:
     """Remove the rays round one star at (x, y) between `r_in` and `r_out`. Returns a float32 copy.
 
     Parameters
@@ -91,8 +151,8 @@ def derays(img, x, y, r_in, r_out, *, protect=None, arc_px=ARC_PX, radial_px=RAD
         Where they end, px: where the star's light is lost in the sky.
     protect : (H, W) bool array, optional
         Pixels never taken for rays: other stars and anything real inside the zone.
-    arc_px, radial_px, taper_px, ramp_px, ray_sigma
-        See the module constants.
+    settings : DeraySettings, optional
+        The medians, ramp, taper and noise cut; the defaults when omitted.
 
     Near the frame edge the missing side is filled by reflecting the image, so the medians stay sane; only pixels in
     the image are written.
@@ -101,12 +161,10 @@ def derays(img, x, y, r_in, r_out, *, protect=None, arc_px=ARC_PX, radial_px=RAD
     -------
     >>> clean = derays(stack, 2836, 2141, r_in=14, r_out=170, protect=other_stars)
     """
+    ds = settings or DeraySettings()
     R = int(r_out)
-    if not 0 <= r_in < R or arc_px <= 0 or radial_px < 1 or radial_px % 2 == 0 or taper_px < 0 or ramp_px < 0 or ray_sigma < 0:
-        raise ValueError(
-            f"need 0 <= r_in < r_out, arc_px > 0, odd radial_px >= 1, taper_px, ramp_px, ray_sigma >= 0"
-            f" (got {r_in}, {r_out}, {arc_px}, {radial_px}, {taper_px}, {ramp_px}, {ray_sigma})"
-        )
+    if not 0 <= r_in < R:
+        raise ValueError(f"need 0 <= r_in < r_out (got {r_in}, {r_out})")
     a = np.asarray(img, np.float32)
     out = a.copy()
     H, W = a.shape[:2]
@@ -125,7 +183,7 @@ def derays(img, x, y, r_in, r_out, *, protect=None, arc_px=ARC_PX, radial_px=RAD
     c = (float(x) - x0, float(y) - y0)
     yy, xx = np.mgrid[:n, :n]
     rr = np.hypot(xx - c[0], yy - c[1])
-    wgt = (np.clip((rr - r_in) / ramp_px, 0, 1) if ramp_px else (rr > r_in)) * (np.clip((R - 2 - rr) / taper_px, 0, 1) if taper_px else (rr < R - 2))
+    wgt = (np.clip((rr - r_in) / ds.ramp_px, 0, 1) if ds.ramp_px else (rr > r_in)) * (np.clip((R - 2 - rr) / ds.taper_px, 0, 1) if ds.taper_px else (rr < R - 2))
     inside = np.zeros((n, n), bool)
     inside[cy0 - y0 : cy1 - y0, cx0 - x0 : cx1 - x0] = True
     chans = [None] if a.ndim == 2 else range(a.shape[2])
@@ -137,7 +195,7 @@ def derays(img, x, y, r_in, r_out, *, protect=None, arc_px=ARC_PX, radial_px=RAD
         w = np.where(bad, np.nanmedian(w), w)  # NaN left out: filled, protected, and restored below
         win = np.pad(w, pad, mode="reflect").astype(np.float32)
         pr = prot | np.pad(bad, pad, mode="reflect")
-        ray = _ray_image(win, c, R, pr, arc_px, radial_px, ray_sigma)
+        ray = _ray_image(win, c, R, pr, ds.arc_px, ds.radial_px, ds.ray_sigma)
         new = win - ray * wgt
         new = np.where(np.pad(bad, pad, mode="reflect"), np.nan, new)
         sl = (slice(cy0, cy1), slice(cx0, cx1)) if ch is None else (slice(cy0, cy1), slice(cx0, cx1), ch)
@@ -154,11 +212,10 @@ def _ray_image(win, c, R, protect, arc_px, radial_px, ray_sigma):
         med[:, j] = median_filter(P[:, j], size=2 * int(np.ceil(arc_px * R / max(j, arc_px))) + 1, mode="wrap")
     res = P - med
     if protect.any():
-        res[cv2.warpPolar(protect.astype(np.float32), (R, n_th), c, R, cv2.WARP_POLAR_LINEAR) > 0.01] = 0
+        res[cv2.warpPolar(protect.astype(np.float32), (R, n_th), c, R, cv2.WARP_POLAR_LINEAR) > _PROTECT_POLAR_MIN] = 0
     ray = median_filter(res, size=(1, radial_px), mode="nearest")
     if ray_sigma > 0:
-        q = np.percentile(res, [25, 75], axis=0)
-        s = median_filter((q[1] - q[0]) / 1.349, size=radial_px, mode="nearest")  # residual noise per radius (robust)
+        s = median_filter(iqr(res, axis=0, scale="normal"), size=radial_px, mode="nearest")  # residual noise per radius (robust)
         ray = np.where(ray > ray_sigma * _MEDIAN_EFF * s / np.sqrt(radial_px), ray, 0)
     # never more than the pixel's own light above the angular median: stars lined up on a radius read as a ray to the
     # radial median, and the sky between them would lose light it never had (a dark hole)
@@ -171,15 +228,16 @@ def _xyg(stars):
     return np.asarray(stars["x"], float), np.asarray(stars["y"], float), np.asarray(stars["g"], float)
 
 
-def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_sigma=EXTENT_SIGMA, max_r=MAX_R) -> Table:
+def find_ray_stars(img, stars, *, sat, noise, settings: RayFindSettings | None = None) -> Table:
     """The stars bright enough to throw rays, with where their rays start and end.
 
-    A star qualifies when its clipped core reaches `min_clip_px`; `r_in` is that clip radius, measured from the clipped
+    A star qualifies when its clipped core reaches `RayFindSettings.min_clip_px`; `r_in` is that clip radius, measured from the clipped
     core's own centre, which is also the returned ``x``, ``y`` (Gaia lacks some of the brightest stars, and then a faint
     entry inside the core is the only one that finds it; ``g`` is the brightest entry in the core). A fainter catalogue
     star whose position falls in a brighter star's clipped core is that star's companion, not a ray star. `r_out` is where
     the star's ring-median light (other light in the ring is mostly not the star's, so the median) above the sky falls
-    below `extent_sigma` x `noise`, capped at `max_r`; the sky is the median of the outer 10 px of the `max_r` circle.
+    below `RayFindSettings.extent_sigma` x `noise`, capped at `RayFindSettings.max_r`; the sky is the median of the outer
+    `RayFindSettings.sky_ring_px` of that circle.
 
     Parameters
     ----------
@@ -191,6 +249,8 @@ def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_si
         Saturation level.
     noise : float
         Sky noise per pixel (of the channel mean), e.g. ``rawsky.stars.psf.sky(img, xy)[1].mean()``.
+    settings : RayFindSettings, optional
+        Which stars, and how far their rays reach; the defaults when omitted.
 
     Returns
     -------
@@ -200,8 +260,10 @@ def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_si
     -------
     >>> todo = find_ray_stars(stack, stars, sat=model.sat, noise=model.noise.mean())
     """
-    if min_clip_px <= 0 or extent_sigma <= 0 or max_r < 1 or not noise > 0:
-        raise ValueError(f"need min_clip_px, extent_sigma, noise > 0 and max_r >= 1 (got {min_clip_px}, {extent_sigma}, {noise}, {max_r})")
+    fs = settings or RayFindSettings()
+    if not noise > 0:
+        raise ValueError(f"need noise > 0 (got {noise})")
+    max_r = fs.max_r
     a = np.asarray(img, np.float32)
     a3 = a if a.ndim == 3 else a[..., None]
     H, W = a3.shape[:2]
@@ -218,23 +280,25 @@ def find_ray_stars(img, stars, *, sat, noise, min_clip_px=MIN_CLIP_PX, extent_si
         py, px = np.nonzero(lab == lab[Y, X])
         cx, cy = px.mean(), py.mean()  # the clipped core's own centre: the catalogue may lack the star that owns it
         r_in = float(np.hypot(px - cx, py - cy).max())
-        if r_in < min_clip_px:
+        if r_in < fs.min_clip_px:
             continue
         X, Y = int(np.rint(cx)), int(np.rint(cy))
         y0, y1, x0, x1 = max(Y - max_r, 0), min(Y + max_r + 1, H), max(X - max_r, 0), min(X + max_r + 1, W)
         gy, gx = np.mgrid[y0:y1, x0:x1]
         rr = np.hypot(gx - cx, gy - cy).astype(int)
         q = L[y0:y1, x0:x1]
-        sky = np.median(q[(rr >= max_r - 10) & (rr <= max_r)])
+        sky = np.median(q[(rr >= max_r - fs.sky_ring_px) & (rr <= max_r)])
         prof = ndi.median(q, rr, index=np.arange(max_r + 1))
-        below = np.nonzero((np.arange(max_r + 1) > r_in) & (np.asarray(prof) - sky < extent_sigma * noise))[0]
+        below = np.nonzero((np.arange(max_r + 1) > r_in) & (np.asarray(prof) - sky < fs.extent_sigma * noise))[0]
         r_out = int(below[0]) if len(below) else int(max_r)
         out.append((cx, cy, g[i], r_in, r_out))
     return Table(rows=out, names=("x", "y", "g", "r_in", "r_out"), dtype=(float, float, float, float, int))
 
 
-def protect_mask(shape, stars, x, y, r_out, *, radii=PROTECT_RADII, exclude_px=PROTECT_EXCLUDE_PX) -> np.ndarray:
-    """The pixels round the other catalogue stars inside one ray zone, never taken for rays (radii by G magnitude).
+def protect_mask(shape, stars, x, y, r_out, *, settings: DeraySettings | None = None) -> np.ndarray:
+    """The pixels round the other catalogue stars inside one ray zone, never taken for rays: a disc of
+    `DeraySettings.protect_radii` (by G) round every star whose disc reaches the zone, except the ray star itself
+    (within `DeraySettings.protect_exclude_px`).
 
     Example
     -------
@@ -243,14 +307,16 @@ def protect_mask(shape, stars, x, y, r_out, *, radii=PROTECT_RADII, exclude_px=P
     H, W = shape[:2]
     m = np.zeros((H, W), np.uint8)
     sx, sy, sg = _xyg(stars)
+    ds = settings or DeraySettings()
     d = np.hypot(sx - x, sy - y)
-    for xi, yi, gi in zip(sx[(d > exclude_px) & (d < r_out + 40)], sy[(d > exclude_px) & (d < r_out + 40)], sg[(d > exclude_px) & (d < r_out + 40)]):
-        rad = next(r for g_lim, r in radii if gi < g_lim)
-        cv2.circle(m, (round(xi), round(yi)), int(rad), 1, -1)
+    for xi, yi, gi, di in zip(sx, sy, sg, d):
+        rad = next(p.radius_px for p in ds.protect_radii if gi < p.g_below)
+        if ds.protect_exclude_px < di < r_out + rad:
+            cv2.circle(m, (round(xi), round(yi)), int(rad), 1, -1)
     return m > 0
 
 
-def derays_stars(img, ray_stars, stars, **kw) -> np.ndarray:
+def derays_stars(img, ray_stars, stars, *, settings: DeraySettings | None = None) -> np.ndarray:
     """`derays` for every star of `find_ray_stars`, brightest first, each with `protect_mask` round the others.
 
     Example
@@ -259,5 +325,5 @@ def derays_stars(img, ray_stars, stars, **kw) -> np.ndarray:
     """
     out = np.array(img, np.float32)  # a copy, as `derays` returns, even with nothing to do
     for s in ray_stars:
-        out = derays(out, s["x"], s["y"], s["r_in"], s["r_out"], protect=protect_mask(out.shape, stars, s["x"], s["y"], s["r_out"]), **kw)
+        out = derays(out, s["x"], s["y"], s["r_in"], s["r_out"], protect=protect_mask(out.shape, stars, s["x"], s["y"], s["r_out"], settings=settings), settings=settings)
     return out

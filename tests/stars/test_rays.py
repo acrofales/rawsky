@@ -54,7 +54,7 @@ def test_derays_with_ray_sigma_0_is_the_hand_tuned_version(ray_field):
     f = ray_field()
     img = (f["base"] + np.random.default_rng(1).normal(0, 2.0, (H, W))).astype(np.float32)
     ring = (f["rr"] > 30) & (f["rr"] < 140)
-    assert (img - rays.derays(img, CX, CY, 16, 170, ray_sigma=0))[ring].mean() > 0.02 * 2.0  # 0.04 sigma: the default stays under 0.01
+    assert (img - rays.derays(img, CX, CY, 16, 170, settings=rays.DeraySettings(ray_sigma=0)))[ring].mean() > 0.02 * 2.0  # 0.04 sigma: the default stays under 0.01
 
 
 def test_derays_keeps_a_protected_neighbour_on_a_ray(ray_field):
@@ -95,14 +95,26 @@ def test_derays_colour_image_is_each_channel_on_its_own(ray_field):
     assert np.allclose(out[..., 1], rays.derays(rgb[..., 1], CX, CY, 16, 170))
 
 
+@pytest.mark.parametrize("r_in, r_out", [(20, 20), (-1, 100)])
+def test_derays_refuses_an_empty_zone(r_in, r_out):
+    with pytest.raises(ValueError):
+        rays.derays(np.zeros((H, W), np.float32), CX, CY, r_in, r_out)
+
+
 @pytest.mark.parametrize(
     "kw",
-    [{"r_in": 20, "r_out": 20}, {"r_in": -1, "r_out": 100}, {"arc_px": 0}, {"radial_px": 40}, {"taper_px": -1}, {"ray_sigma": -1}],
+    [
+        {"arc_px": 0},
+        {"radial_px": 40},
+        {"taper_px": -1},
+        {"ray_sigma": -1},
+        {"protect_radii": (rays.ProtectRadius(8.0, 20.0), rays.ProtectRadius(6.0, 32.0), rays.ProtectRadius(np.inf, 9.0))},
+        {"protect_radii": (rays.ProtectRadius(6.0, 32.0),)},  # no radius for G >= 6
+    ],
 )
-def test_derays_refuses_impossible_settings(kw):
-    a = {"r_in": 16, "r_out": 170} | kw
+def test_deray_settings_refuse_impossible_values(kw):
     with pytest.raises(ValueError):
-        rays.derays(np.zeros((H, W), np.float32), CX, CY, a.pop("r_in"), a.pop("r_out"), **a)
+        rays.DeraySettings(**kw)
 
 
 @pytest.fixture
@@ -124,7 +136,7 @@ def clipped_field():
 
 def test_find_ray_stars_picks_the_clipped_stars_with_their_clip_and_halo_radii(clipped_field):
     img, stars, sat = clipped_field
-    t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
+    t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0)
     assert list(t["g"]) == [3.0, 4.5]  # the companion shares the bright star's clipped core; the unclipped star has no rays
     a = t[0]
     d = np.hypot(*(np.argwhere(img[..., 0] >= 0.95 * sat) - [200, 200]).T)
@@ -135,7 +147,7 @@ def test_find_ray_stars_picks_the_clipped_stars_with_their_clip_and_halo_radii(c
 
 def test_find_ray_stars_needs_min_clip_px(clipped_field):
     img, stars, sat = clipped_field
-    assert len(rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250, min_clip_px=60)) == 0
+    assert len(rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, settings=rays.RayFindSettings(min_clip_px=60))) == 0
 
 
 def test_protect_mask_covers_the_other_catalogue_stars_by_magnitude_not_the_star_itself():
@@ -152,7 +164,7 @@ def test_find_ray_stars_centres_on_the_clipped_core_when_the_catalogue_lacks_the
     the ray centre there (Hyades, 23 Dec: a G 11.9 entry took a bright star's core)."""
     img, stars, sat = clipped_field
     stars = {"x": np.array([204.0, 420.0]), "y": np.array([197.0, 380.0]), "g": np.array([11.9, 4.5])}  # no entry for (200, 200)
-    t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0, max_r=250)
+    t = rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=1.0)
     a = t[t["g"] == 11.9][0]
     assert abs(a["x"] - 200) < 1.0 and abs(a["y"] - 200) < 1.0
 
@@ -215,6 +227,17 @@ def test_derays_leaves_an_all_nan_channel_alone_and_derays_the_others(ray_field)
 
 def test_find_ray_stars_rejects_bad_parameters(clipped_field):
     img, stars, sat = clipped_field
-    for bad in ({"noise": 0.0}, {"noise": 1.0, "max_r": 0}, {"noise": 1.0, "min_clip_px": 0}):
+    with pytest.raises(ValueError, match="noise"):
+        rays.find_ray_stars(img, stars, sat=[sat] * 3, noise=0.0)
+    for bad in ({"max_r": 0}, {"min_clip_px": 0}, {"extent_sigma": 0}, {"sky_ring_px": 0}, {"max_r": 5, "sky_ring_px": 10}):
         with pytest.raises(ValueError):
-            rays.find_ray_stars(img, stars, sat=[sat] * 3, **bad)
+            rays.RayFindSettings(**bad)
+
+
+def test_protect_mask_guards_the_stars_whose_disc_reaches_the_zone_and_not_the_ray_star():
+    """A G 5 star 30 px outside the zone still reaches into it with its 32 px disc; a G 9 star there (9 px disc) does
+    not; the ray star's own catalogue entry is never protected."""
+    stars = {"x": np.array([200.0, 200.0 + 100 + 30, 200.0 - 100 - 30, 202.0]), "y": np.full(4, 200.0), "g": np.array([1.0, 5.0, 9.0, 1.0])}
+    m = rays.protect_mask((401, 401), stars, 200.0, 200.0, 100)
+    assert m[200, 330 - 25] and not m[200, 70 + 5]
+    assert not m[200, 200] and not m[200, 202]
