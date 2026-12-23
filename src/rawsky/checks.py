@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from astropy.stats import mad_std
+from numpy.polynomial.polynomial import polyval
 from scipy.spatial import cKDTree
 from scipy.stats import spearmanr
 
@@ -55,6 +56,16 @@ GLOW_SECTORS = 8
 GLOW_MIN_PIXELS = 10
 """Fewer free pixels in a sector than this: that sector is not measured."""
 
+C_STAR_PIECES = (
+    (0.5, (1.154360, 0.033772, 0.032277)),
+    (4.0, (1.162004, 0.011464, 0.049255, -0.005879)),
+    (np.inf, (1.057572, 0.140537)),
+)
+"""Expected ``phot_bp_rp_excess_factor`` of a clean, isolated star as a function of x = BP-RP (Riello et al. 2021,
+A&A 649, A3, eq. 6 and Table 2): one polynomial per piece, (upper bound of x, coefficients a0, a1, ... of x^0, x^1, ...).
+The measured excess minus this is the corrected excess C*, about 0 for clean photometry."""
+C_STAR_SIGMA = (0.0059898, 8.817481e-12, 7.618399)
+"""1 sigma scatter of C* for clean stars at magnitude G: a + b * G**c (Riello et al. 2021, eq. 18), as (a, b, c)."""
 BLEND_SIGMA = 3.0
 """|C*| beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated (Riello et al. 2021, A&A 649, A3)."""
 BLEND_WINDOW_ARCSEC = 3.5
@@ -171,17 +182,12 @@ def gaia_blended(stars, *, pixel_scale) -> np.ndarray:
     >>> keep = ~gaia_blended(stars, pixel_scale=1.9)
     """
     x, g = np.asarray(stars["bp_rp"], float), np.asarray(stars["g"], float)
-    expected = np.where(
-        x < 0.5,
-        1.154360 + 0.033772 * x + 0.032277 * x**2,
-        np.where(
-            x < 4.0,
-            1.162004 + 0.011464 * x + 0.049255 * x**2 - 0.005879 * x**3,
-            1.057572 + 0.140537 * x,
-        ),
+    expected = np.select(
+        [x < hi for hi, _ in C_STAR_PIECES], [polyval(x, c) for _, c in C_STAR_PIECES], np.nan
     )
     c_star = np.asarray(stars["excess"], float) - expected
-    sigma = 0.0059898 + 8.817481e-12 * g**7.618399
+    a, b, c = C_STAR_SIGMA
+    sigma = a + b * g**c
     out = np.abs(c_star) > BLEND_SIGMA * sigma
     xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
     for i, js in enumerate(

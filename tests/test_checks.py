@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from astropy.table import Table
+from numpy.polynomial.polynomial import polyval
 
 from rawsky import checks as K
 
@@ -75,9 +76,7 @@ def test_card_rejects_mismatched_lengths():
 
 def test_gaia_blended_flags_excess_and_close_bright_neighbours():
     bp = np.array([1.0, 1.0, 1.0, 1.0])
-    f_ok = (
-        1.162004 + 0.011464 + 0.049255 - 0.005879
-    )  # Riello et al. 2021 expected excess at BP-RP 1.0
+    f_ok = polyval(1.0, K.C_STAR_PIECES[1][1])  # expected excess of a clean star at BP-RP 1.0
     stars = Table(
         {
             "x": [100.0, 300.0, 500.0, 501.0],
