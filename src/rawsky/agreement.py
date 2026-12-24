@@ -134,7 +134,12 @@ class AgreementSettings:
     """Every `stride`-th selected pixel goes into a correlation: blurred neighbours are not independent anyway."""
     min_patches: float = MIN_PATCHES
     """Cells with fewer independent patches at the band's finer scale get no correlation (NaN). `weighted_colour`
-    gives them the share of the nearest measured level."""
+    gives them the share of the nearest measured level; a band measured at no level gets share 0 (its colour counts
+    as not shown to be real). The default keeps every measured r within ~0.2 (`MAX_R_SCATTER`). Patches count the
+    target's area at each level, so small or faint targets have few: two nights of M33 (~75 x 30 s each, 0.6 degree
+    galaxy, 1.9"/px) hold 15-23 at 64-160 px, M31 and M42 well over 28. Lower it for such a target and read
+    `Agreement.scatter` for what each cell then carries (19 patches: ~0.25; 10: ~0.38). Below ~10 a single cell can
+    read anything (M31: 5 and 8 patches read -0.79 and +0.29 next to 0.96-0.99)."""
     min_weight: float = 0.4
     """A pixel is used where the blurred mask (at the smallest scale) is above this: enough valid neighbours."""
     sky_quantile: float = 0.25
@@ -216,6 +221,16 @@ class Agreement:
         halves), clipped to 0..1; 0 where r is NaN."""
         r = np.nan_to_num(self.r, nan=0.0)
         return np.clip(2 * r / (1 + np.maximum(r, 0)), 0, 1)
+
+    @property
+    def scatter(self) -> np.ndarray:
+        """Expected scatter of each (level, band) cell's r, 1 / sqrt(patches - 3) (Fisher; on two stacks sharing
+        nothing, 0.6-1.3x the measured scatter); inf at 3 patches or fewer.
+
+        >>> ag.scatter[ag.patches < ag.settings.min_patches]  # what a lower min_patches would let in
+        """
+        with np.errstate(divide="ignore"):
+            return np.where(self.patches > 3, 1 / np.sqrt(np.maximum(self.patches - 3, 0)), np.inf)
 
     def table(self) -> list[AgreementRow]:
         """One row per index, level and band."""

@@ -514,3 +514,13 @@ def test_no_cell_measured_on_fewer_patches_than_the_scatter_allows(stacks):
     need = 1 / agreement.MAX_R_SCATTER**2 + 3
     assert ((ag.patches >= 10) & (ag.patches < need)).any()  # the field has cells the old limit of 10 measured
     assert (ag.patches[np.isfinite(ag.r).any(0)] >= need).all()
+
+
+def test_scatter_shows_each_cells_uncertainty(stacks):
+    """scatter = 1 / sqrt(patches - 3): what a user lowering min_patches for a small target accepts per cell."""
+    a, b, _ = stacks(shape=(192, 192), level=400.0, blob=True)
+    ag = agreement.measure(a, b, settings=AgreementSettings(**SMALL, min_patches=4))
+    big = ag.patches > 3
+    assert np.allclose(ag.scatter[big], 1 / np.sqrt(ag.patches[big] - 3))
+    assert np.isinf(ag.scatter[~big]).all()
+    assert (ag.scatter[np.isfinite(ag.r).any(0)] <= 1.0).all()
