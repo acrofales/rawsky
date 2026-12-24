@@ -157,12 +157,33 @@ def test_mask_holes_do_not_leak(stacks):
     assert np.abs(half.r - alone.r).max() < 0.02
 
 
-def test_sparse_cell_is_nan_with_zero_share(stacks):
-    a, b, _ = stacks(level=20.0)
-    ag = agreement.measure(a, b, settings=AgreementSettings(level_edges=(1.0, 1e3, 1e6), **SMALL))
-    assert np.isnan(ag.r[:, 1]).all() and (ag.n[:, 1] < ag.settings.min_pixels).all()
-    assert (ag.real_share()[:, 1] == 0).all()
-    assert np.isfinite(ag.r[:, 0]).all()
+def test_thin_cells_have_no_correlation(stacks):
+    """A cell's independent patches = its area / (pi scale^2) at the band's finer scale; below `min_patches` it has
+    no correlation, however many pixels it holds."""
+    a, b, _ = stacks(level=20.0, blob=True)
+    s = AgreementSettings(level_edges=(1.0, 5.0, 1e3, 1e6), min_patches=400, **SMALL)
+    ag = agreement.measure(a, b, settings=s)
+    sc = np.asarray(s.scales_px)
+    assert np.allclose(ag.patches[0, 1:] / ag.patches[0, :-1], (sc[:-2] / sc[1:-1]) ** 2)
+    thin = ag.patches < s.min_patches
+    assert thin.any() and (~thin).any()
+    assert np.isnan(ag.r[:, thin]).all() and np.isfinite(ag.r[:, ~thin]).all()
+    assert (ag.real_share()[:, thin] == 0).all()
+
+
+def test_default_bins_follow_the_target(stacks):
+    """Without level_edges: bins 2x wide from 4 sky sigmas, up to the target's brightest pixels; a fainter target
+    gets fewer bins."""
+    bins = []
+    for level in (20.0, 400.0):
+        a, b, _ = stacks(level=level, blob=True)
+        ag = agreement.measure(a, b, settings=AgreementSettings(**SMALL))
+        e = ag.level_edges_flux / ag.sky_noise
+        assert e[0] == pytest.approx(agreement.LEVEL_FLOOR_SIGMA)
+        assert np.allclose(e[1:] / e[:-1], agreement.LEVEL_STEP)
+        assert ag.n[0, -1].max() > 0  # the top bin holds the brightest pixels
+        bins.append(len(e) - 1)
+    assert bins[0] < bins[1]
 
 
 def test_dark_and_negative_channels_stay_finite(stacks):
@@ -184,7 +205,8 @@ def test_odd_shape_and_nan_pixels(stacks):
 def test_share_is_spearman_brown_clipped():
     s = AgreementSettings(level_edges=(1.0, 2.0), scales_px=(8.0, 16.0))
     r = np.array([[[0.5]], [[-0.2]]])
-    ag = Agreement(r=r, amplitude=np.ones_like(r), n=np.full(r.shape, 500), level_edges_flux=np.array([1.0, 2.0]),
+    ag = Agreement(r=r, amplitude=np.ones_like(r), n=np.full(r.shape, 500), patches=np.full((1, 1), 1e3),
+                   level_edges_flux=np.array([1.0, 2.0]),
                    sky=np.zeros(3), sky_noise=1.0, settings=s)
     assert ag.real_share()[0, 0, 0] == pytest.approx(2 * 0.5 / 1.5)
     assert ag.real_share()[1, 0, 0] == 0
@@ -214,7 +236,7 @@ def test_table_has_one_row_per_cell(stacks):
         {"level_edges": (0.0, 5.0)},
         {"floor_sigma": -1.0},
         {"stride": 0},
-        {"min_pixels": 0},
+        {"min_patches": 0.0},
         {"min_weight": 1.5},
         {"sky_quantile": 0.0},
         {"reference_px": 0.0},
@@ -248,7 +270,8 @@ def _agreement(share, settings, edges_flux, sky_noise=1.0):
     """An Agreement with the given real shares (index, level, band): r from share = 2r / (1 + r)."""
     share = np.asarray(share, float)
     r = share / (2 - share)
-    return Agreement(r=r, amplitude=np.ones_like(r), n=np.full(r.shape, 10**6), level_edges_flux=np.asarray(edges_flux),
+    return Agreement(r=r, amplitude=np.ones_like(r), n=np.full(r.shape, 10**6), patches=np.full(r.shape[1:], 1e6),
+                     level_edges_flux=np.asarray(edges_flux),
                      sky=np.zeros(3), sky_noise=sky_noise, settings=settings)
 
 
@@ -391,3 +414,22 @@ def test_mask_must_match_the_image(stacks):
     ag = agreement.measure(a, b, settings=ONE_LEVEL)
     with pytest.raises(ValueError, match="mask"):
         agreement.weighted_colour(a, ag, np.ones(a.shape[1], bool))
+
+
+def test_unmeasured_cells_take_the_nearest_measured_share(stacks):
+    """A cell without a correlation (too thin, or empty) borrows the share of the nearest measured level: it does
+    not throw that band's colour away (share 0) at brightnesses no cell measured."""
+    a, _, _ = stacks(level=20.0, t_amp=0.05, blob=True)
+    s = AgreementSettings(level_edges=(1.0, 5.0, 1e6), **SMALL)
+    edges = np.array([1.0, 5.0, 1e6]) * 0.3
+    gap = _agreement([[[0.5, 0.5], [np.nan, np.nan]], [[0.5, 0.5], [np.nan, np.nan]]], s, edges, sky_noise=0.3)
+    filled = _agreement(np.full((2, 2, 2), 0.5), s, edges, sky_noise=0.3)
+    assert np.array_equal(agreement.weighted_colour(a, gap), agreement.weighted_colour(a, filled))
+
+
+def test_band_measured_nowhere_counts_as_not_real(stacks):
+    a, _, _ = stacks(level=20.0, t_amp=0.05)
+    s = AgreementSettings(level_edges=(1.0, 1e6), **SMALL)
+    none = _agreement(np.full((2, 1, 2), np.nan), s, [1.0, 1e6])
+    zero = _agreement(np.zeros((2, 1, 2)), s, [1.0, 1e6])
+    assert np.array_equal(agreement.weighted_colour(a, none), agreement.weighted_colour(a, zero))
