@@ -503,3 +503,14 @@ def test_floored_channels_keep_the_input(stacks):
     img[300:400, 400:500, 2] = -5.0  # no blue left in this patch
     out = agreement.weighted_colour(img, ag)
     assert np.array_equal(out[320:380, 420:480], img[320:380, 420:480])
+
+
+
+def test_no_cell_measured_on_fewer_patches_than_the_scatter_allows(stacks):
+    """A correlation over n independent patches scatters by ~1/sqrt(n - 3) (checked: on two stacks sharing nothing the
+    scatter is 0.6-1.3x that, patches taken as n). A cell whose scatter would exceed MAX_R_SCATTER is not measured."""
+    a, b, _ = stacks(shape=(192, 192), level=400.0, blob=True)
+    ag = agreement.measure(a, b, settings=AgreementSettings(**SMALL))
+    need = 1 / agreement.MAX_R_SCATTER**2 + 3
+    assert ((ag.patches >= 10) & (ag.patches < need)).any()  # the field has cells the old limit of 10 measured
+    assert (ag.patches[np.isfinite(ag.r).any(0)] >= need).all()

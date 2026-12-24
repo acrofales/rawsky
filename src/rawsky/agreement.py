@@ -94,11 +94,15 @@ LEVEL_STEP = 2.0
 (narrow enough that a cell's pixels have similar noise); 2x bins from 4 sigma reproduce its shares within 0.04 and
 fill on M33, whose light ends at ~45 sigma where M31's reaches ~700."""
 
-MIN_PATCHES = 10.0
-"""A cell needs this many independent patches (its area over pi x the band's finer scale squared) for a correlation.
-On M31 (10 vs 12 Dec) cells with 5 and 8 patches read r -0.79 and +0.29 where their neighbours read 0.96-0.99. A
-correlation over n independent patches still scatters by about 1 / sqrt(n - 3) (Fisher): at 12-19 patches, M31's
-unsaturated core still read r -0.22 to -0.47 in four cells."""
+MAX_R_SCATTER = 0.2
+"""Largest scatter allowed in a measured correlation: a true r of 0.33 (share 0.5) then reads 0.13-0.53 (share
+0.24-0.69), not anything at all."""
+
+MIN_PATCHES = 3 + 1 / MAX_R_SCATTER**2
+"""A cell needs this many independent patches (its area over pi x the band's finer scale squared) for a correlation:
+r over n independent samples scatters by about 1 / sqrt(n - 3) (Fisher), and on two stacks sharing nothing the
+scatter is 0.6-1.3x that with patches taken as n. With 10 patches (scatter 0.38), M31 (10 vs 12 Dec, nucleus not
+saturated) read r -0.22 to -0.47 in four cells of 12-19 patches next to cells of 0.8-0.99; with 28, none."""
 
 BLACK_PILEUP = 0.001
 """A stack with this share of its valid pixels at one channel's minimum value was clipped at black: float stacks have
