@@ -49,9 +49,8 @@ Where it fails:
   patches give a meaningless r (on M31's core, -0.79 next to 0.99). `weighted_colour` gives such brightnesses the
   share of the nearest measured level, which is a guess, not a measurement; `Agreement.patches` shows where.
 - Brightness below the faintest bin (4 sigma) also takes the faintest measured share.
-- Clipped (saturated) pixels have no colour to measure and correlate at random: give `saturation`. M31's core,
-  saturated in 30 s subs, read r -0.22 and -0.36 in cells of 12-17 patches next to 0.8-0.9; M42 with its clipped
-  core left out had no such cell.
+- Clipped (saturated) pixels have no colour to measure and correlate at random: give `saturation`. M42's clipped
+  core (12-bit raws at the white level) left out, no cell read r below -0.2.
 - A stack clipped at black (its sky piled up at one value) is refused: the sky noise, the unit of every level,
   would be wrong. Subs clipped at black one by one and then stacked cannot be seen in the stack: faint parts
   come out brighter and their colour pulled, the same way in both stacks, so it counts as real. Signs: sky noise
@@ -97,8 +96,9 @@ fill on M33, whose light ends at ~45 sigma where M31's reaches ~700."""
 
 MIN_PATCHES = 10.0
 """A cell needs this many independent patches (its area over pi x the band's finer scale squared) for a correlation.
-On M31 (10 vs 12 Dec) cells with 5 and 8 patches read r -0.79 and +0.29 where their neighbours read 0.96-0.99; from
-19 patches up, cells followed their neighbours."""
+On M31 (10 vs 12 Dec) cells with 5 and 8 patches read r -0.79 and +0.29 where their neighbours read 0.96-0.99. A
+correlation over n independent patches still scatters by about 1 / sqrt(n - 3) (Fisher): at 12-19 patches, M31's
+unsaturated core still read r -0.22 to -0.47 in four cells."""
 
 BLACK_PILEUP = 0.001
 """A stack with this share of its valid pixels at one channel's minimum value was clipped at black: float stacks have
