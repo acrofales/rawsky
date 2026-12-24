@@ -95,8 +95,12 @@ LEVEL_STEP = 2.0
 fill on M33, whose light ends at ~45 sigma where M31's reaches ~700."""
 
 MAX_R_SCATTER = 0.2
-"""Largest scatter allowed in a measured correlation: a true r of 0.33 (share 0.5) then reads 0.13-0.53 (share
-0.24-0.69), not anything at all."""
+"""Largest scatter allowed in a measured correlation: a convention, not a perceptual limit (like 3 sigma). A true r
+of 0.33 (share 0.5) then reads 0.13-0.53 (share 0.24-0.69). Patches needed go as 1 / scatter^2: 0.05 needs 403, 0.1
+needs 103, 0.2 needs 28, 0.29 needs 15. What it does to the picture is the share's error x the band's `amplitude` x
+the stretch applied later, so it matters only where colour is strong and patches few. On M31 (10 vs 12 Dec, t
+stretched 1.75x) each cell's own scatter moves the colour by at most 0.004 in t (0.061 if every cell sat at 0.2),
+against an arm-bulge difference of 0.15; on M33 the arms at 64-160 px (15 patches) are left out at 28."""
 
 MIN_PATCHES = 3 + 1 / MAX_R_SCATTER**2
 """A cell needs this many independent patches (its area over pi x the band's finer scale squared) for a correlation:
