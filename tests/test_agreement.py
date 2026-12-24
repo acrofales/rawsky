@@ -180,7 +180,8 @@ def test_default_bins_follow_the_target(stacks):
         ag = agreement.measure(a, b, settings=AgreementSettings(**SMALL))
         e = ag.level_edges_flux / ag.sky_noise
         assert e[0] == pytest.approx(agreement.LEVEL_FLOOR_SIGMA)
-        assert np.allclose(e[1:] / e[:-1], agreement.LEVEL_STEP)
+        assert np.allclose(e[1:-1] / e[:-2], agreement.LEVEL_STEP)  # the top bin may be merged wider
+        assert np.log(e[-1] / e[-2]) / np.log(agreement.LEVEL_STEP) == pytest.approx(round(np.log(e[-1] / e[-2]) / np.log(agreement.LEVEL_STEP)))
         assert ag.n[0, -1].max() > 0  # the top bin holds the brightest pixels
         bins.append(len(e) - 1)
     assert bins[0] < bins[1]
@@ -433,3 +434,15 @@ def test_band_measured_nowhere_counts_as_not_real(stacks):
     none = _agreement(np.full((2, 1, 2), np.nan), s, [1.0, 1e6])
     zero = _agreement(np.zeros((2, 1, 2)), s, [1.0, 1e6])
     assert np.array_equal(agreement.weighted_colour(a, none), agreement.weighted_colour(a, zero))
+
+
+def test_default_top_bin_is_measurable(stacks):
+    """A few pixels far brighter than the rest do not get bins of their own that nothing can measure: the bright end
+    is merged until the finest band of the top bin has enough patches, and the top bin still holds them."""
+    a, b, clean = stacks(level=400.0, blob=True)
+    for x in (a, b, clean):
+        x[380:384, 380:384] += 20000.0
+    ag = agreement.measure(a, b, reference=clean.mean(2), settings=AgreementSettings(**SMALL))  # levels known exactly
+    assert ag.patches[-1, 0] >= ag.settings.min_patches
+    assert np.isfinite(ag.r[:, -1, 0]).all()
+    assert ag.level_edges_flux[-1] > clean.mean(2).max()

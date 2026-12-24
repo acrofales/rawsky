@@ -273,11 +273,19 @@ def _plane(planes, h, w, b=1):
                       for p in planes])
 
 
-def _auto_edges(levels):
-    """Level edges `LEVEL_STEP` x apart from `LEVEL_FLOOR_SIGMA` up to the brightest of `levels` (sky sigmas)."""
+def _auto_edges(levels, s):
+    """Level edges `LEVEL_STEP` x apart from `LEVEL_FLOOR_SIGMA` up to the brightest of `levels` (sky sigmas, one
+    per binned pixel). Bins at the bright end are merged until the top one has `s.min_patches` at the finest band:
+    a few pixels far brighter than the rest would otherwise get bins nothing can measure."""
     top = float(np.max(levels, initial=LEVEL_FLOOR_SIGMA))
     bins = int(np.floor(np.log(top / LEVEL_FLOOR_SIGMA) / np.log(LEVEL_STEP))) + 1  # the last bin holds `top`
-    return LEVEL_FLOOR_SIGMA * LEVEL_STEP ** np.arange(max(bins, 1) + 1)
+    edges = LEVEL_FLOOR_SIGMA * LEVEL_STEP ** np.arange(max(bins, 1) + 1)
+    area = np.histogram(levels, edges)[0].astype(float) * s.bin**2
+    need = s.min_patches * np.pi * s.scales_px[0] ** 2
+    while len(area) > 1 and area[-1] < need:
+        area[-2] += area[-1]
+        area, edges = area[:-1], np.delete(edges, -2)
+    return edges
 
 
 def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = AgreementSettings()) -> Agreement:
@@ -325,7 +333,7 @@ def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = Ag
         per_scale = [_indices(_blur(x, m, q / s.bin)[0], floor) for q in s.scales_px]
         idx.append(np.stack([per_scale[k] - per_scale[k + 1] for k in range(len(per_scale) - 1)], 1))
     use = (m > 0) & (_blur(m, m, s.scales_px[0] / s.bin)[1] > s.min_weight)
-    edges = np.asarray(s.level_edges if s.level_edges is not None else _auto_edges(ref[use] / noise), float) * noise
+    edges = np.asarray(s.level_edges if s.level_edges is not None else _auto_edges(ref[use] / noise, s), float) * noise
     shape = (len(INDICES), len(edges) - 1, len(s.scales_px) - 1)
     r, amp, n = np.full(shape, np.nan), np.full(shape, np.nan), np.zeros(shape, int)
     patches = np.zeros(shape[1:])
@@ -336,7 +344,7 @@ def measure(a, b, mask=None, *, reference=None, settings: AgreementSettings = Ag
             for k in range(shape[2]):
                 u, v = idx[0][i, k][cell][:: s.stride], idx[1][i, k][cell][:: s.stride]
                 n[i, j, k] = u.size
-                if patches[j, k] >= s.min_patches and u.size > 2:
+                if patches[j, k] >= s.min_patches and u.size > 2 and u.std() > 0 and v.std() > 0:
                     r[i, j, k] = np.corrcoef(u, v)[0, 1]
                     amp[i, j, k] = u.std()
     return Agreement(r, amp, n, patches, edges, sky, noise, s)
