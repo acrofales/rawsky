@@ -190,7 +190,7 @@ def test_default_bins_follow_the_target(stacks):
 def test_dark_and_negative_channels_stay_finite(stacks):
     """Sky-subtracted pixels at or below zero are floored: no inf or NaN anywhere."""
     a, b, _ = stacks(level=3.0, blob=True)
-    a[:100] = -5.0
+    a[:100] -= 8.0  # well below zero, but noisy: negative, not clipped
     ag = agreement.measure(a, b, settings=AgreementSettings(level_edges=(0.5, 1e6), **SMALL))
     assert np.isfinite(ag.amplitude[_cells(ag)]).all()
     assert not np.isinf(ag.r).any()
@@ -252,7 +252,8 @@ def test_impossible_settings_raise(bad):
 def test_noise_free_stacks_are_refused():
     """Levels are in sky-noise units: a stack without sky noise has no unit, and is refused, not measured as NaN."""
     flat = np.full((256, 256, 3), 5.0, np.float32)
-    with pytest.raises(ValueError, match="sky noise"):
+    flat[:2, :2] = 4.0  # a few darker pixels: the minimum is not piled up, so this is not black clipping
+    with pytest.raises(ValueError, match="no sky noise"):
         agreement.measure(flat, flat)
 
 
@@ -446,3 +447,59 @@ def test_default_top_bin_is_measurable(stacks):
     assert ag.patches[-1, 0] >= ag.settings.min_patches
     assert np.isfinite(ag.r[:, -1, 0]).all()
     assert ag.level_edges_flux[-1] > clean.mean(2).max()
+
+
+def _core(level=400.0):
+    """A bright coloured blob whose core is clipped in both stacks at `clip` (flat, as a saturated stack is)."""
+    rng = np.random.default_rng(3)
+    h = w = 768
+    yy, xx = np.mgrid[:h, :w]
+    lum = level * np.exp(-((xx - w / 2) ** 2 + (yy - h / 2) ** 2) / (2 * 120.0**2))
+    white = rng.standard_normal((h, w)).astype(np.float32)
+    t = 0.2 * (cv2.GaussianBlur(white, (0, 0), 4) - cv2.GaussianBlur(white, (0, 0), 8)) / 0.02
+    clean = _rgb(lum, np.clip(t, -1, 1))
+    a, b = (clean + rng.normal(0, 1, clean.shape).astype(np.float32) for _ in range(2))
+    return a, b, 0.5 * level
+
+
+def test_saturation_level_masks_the_clipped_core():
+    """Pixels at or above the saturation level are left out: clipped or not, the result is the same."""
+    a, b, clip = _core()
+    s = AgreementSettings(**SMALL)
+    raw = agreement.measure(a, b, saturation=clip, settings=s)
+    clipped = agreement.measure(np.minimum(a, clip), np.minimum(b, clip), saturation=clip, settings=s)
+    assert raw.saturated > 0.01
+    assert np.allclose(clipped.r, raw.r, equal_nan=True, atol=1e-6)
+
+
+def test_without_a_saturation_level_nothing_is_left_out():
+    """A stack alone does not show where it clipped (flat-field division spreads the clip level), so nothing is
+    guessed: without a level, no pixel is left out as saturated."""
+    a, b, clip = _core()
+    ag = agreement.measure(np.minimum(a, clip), np.minimum(b, clip), settings=AgreementSettings(**SMALL))
+    assert ag.saturated == 0.0
+
+
+def test_sky_clipped_at_black_is_refused(stacks):
+    """A stack clipped at zero after its sky was taken off has no sky noise to measure levels in: refused."""
+    a, b, _ = stacks(level=30.0)
+    with pytest.raises(ValueError, match="black"):
+        agreement.measure(np.maximum(a, 0), np.maximum(b, 0), settings=ONE_LEVEL)
+
+
+def test_all_zero_pixels_are_missing(stacks):
+    """(0, 0, 0) means no data (Siril, and stackers' uncovered canvas): a zero border changes nothing."""
+    a, b, _ = stacks(level=30.0, t_amp=0.1)
+    pad = lambda x: np.pad(x + 10.0, ((0, 0), (0, 96), (0, 0)))  # a pedestal, so no real pixel is (0, 0, 0)
+    ag = agreement.measure(pad(a), pad(b), settings=ONE_LEVEL)
+    assert np.allclose(ag.r, agreement.measure(a + 10.0, b + 10.0, settings=ONE_LEVEL).r, atol=0.02)
+
+
+def test_floored_channels_keep_the_input(stacks):
+    """Where a channel is at the log floor its colour was not measured: weighted_colour leaves the pixel alone."""
+    a, b, _ = stacks(level=30.0, t_amp=0.1)
+    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    img = ((a + b) / 2).copy()
+    img[300:400, 400:500, 2] = -5.0  # no blue left in this patch
+    out = agreement.weighted_colour(img, ag)
+    assert np.array_equal(out[320:380, 420:480], img[320:380, 420:480])
