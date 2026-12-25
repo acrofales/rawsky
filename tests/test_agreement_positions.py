@@ -115,7 +115,7 @@ def test_a_fully_crowded_catalogue_gives_no_null_rather_than_a_false_one():
 def test_crowded_regions_are_flagged():
     """A region with a catalogued neighbour reaching into its ring is measured against other features, not against
     the disk: it is flagged, and its neighbours' apertures are left out of its ring."""
-    x, y, n_dense = _crowd_and_isolated(14)
+    x, y, n_dense = _crowd_and_isolated(16)
     a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
     p = agreement.at_positions(a, b, x, y, RADIUS, mask)
     dense = np.arange(len(x)) < n_dense
@@ -124,7 +124,19 @@ def test_crowded_regions_are_flagged():
     e = p.region_excess[:, 1]
     d = dense[p.used]
     ratio = np.nanmedian(e[:, d], 1) / np.nanmedian(e[:, ~d], 1)
-    assert np.all(ratio > 0.65)  # 0.8 with neighbours' apertures out of the rings, under 0.5 with them in
+    assert np.all(ratio > 0.86)  # 0.9 with neighbours' apertures out of the rings, 0.8 with them in
+
+
+def test_regions_whose_rings_are_mostly_neighbours_are_left_out():
+    """On a 14 px grid neighbours' apertures cover over half of every ring: what is left is too little surroundings
+    to measure against, so those regions are left out (`max_masked` counts neighbours' apertures too)."""
+    x, y, n_dense = _crowd_and_isolated(14)
+    a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    inner = np.zeros(len(x), bool)
+    gx, gy = x[:n_dense], y[:n_dense]
+    inner[:n_dense] = (gx > gx.min()) & (gx < gx.max()) & (gy > gy.min()) & (gy < gy.max())
+    assert not p.used[inner].any() and p.used[n_dense:].all()
 
 
 def test_regions_whose_position_is_not_finite_are_left_out():
@@ -157,6 +169,9 @@ def test_a_region_nested_inside_a_larger_one_is_left_out():
     a, b, mask = _field(x[:40], y[:40], knot_e=np.full(40, -1.0))
     p = agreement.at_positions(a, b, x, y, r, mask)
     assert not p.used[40] and p.used[1:40].all()
+    assert not p.crowded[0]  # the small region lies inside region 0's aperture, not in its ring
+    r[0] = 12.6  # now a 0.4 px sliver of the small region's ring is left: still too little
+    assert not agreement.at_positions(a, b, x, y, r, mask).used[40]
 
 
 def test_an_aperture_holding_no_pixel_leaves_its_region_out():
@@ -170,6 +185,22 @@ def test_an_aperture_holding_no_pixel_leaves_its_region_out():
     p = agreement.at_positions(a, b, x, y, r, mask)
     assert not p.used[3] and p.n == 39
     assert np.isfinite(p.excess).all()
+
+
+def test_null_rings_do_not_overlap_each_other(monkeypatch):
+    """A free strip of disk 300 px long: nulls kept a full ring diameter (34 px) apart fit 9 times, too few for a
+    null; nulls whose rings overlap would fit 13 times and share their rings' pixels."""
+    monkeypatch.setattr(agreement, "NULL_TRIES", 500)
+    x, y = _positions(60)
+    a, b, _ = _field(x, y, knot_e=np.full(60, -1.0))
+    yy, xx = np.mgrid[:SHAPE[0], :SHAPE[1]]
+    mask = xx < SHAPE[1] // 3
+    for xi, yi in zip(x, y):
+        mask |= (np.abs(xx - xi) <= 18) & (np.abs(yy - yi) <= 18)
+    mask |= (xx >= 360) & (xx < 660) & (yy >= 560) & (yy < 596)
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert p.n == 60
+    assert p.n_null < agreement.MIN_REGIONS and np.isnan(p.null_excess).all()
 
 
 def test_null_positions_do_not_overlap_each_other(monkeypatch):
@@ -186,6 +217,15 @@ def test_null_positions_do_not_overlap_each_other(monkeypatch):
     p = agreement.at_positions(a, b, x, y, RADIUS, mask)
     assert p.n == 60
     assert p.n_null < agreement.MIN_REGIONS and np.isnan(p.null_excess).all()
+
+
+def test_a_bad_radius_on_a_row_left_out_anyway_is_not_refused():
+    """A catalogue row with no position is left out; its radius (often missing too, read as 0) does not matter."""
+    x, y = _positions(40)
+    x, y, r = np.r_[x, np.nan], np.r_[y, np.nan], np.r_[np.full(40, RADIUS), 0.0]
+    a, b, mask = _field()
+    p = agreement.at_positions(a, b, x, y, r, mask)
+    assert p.used[:40].all() and not p.used[40]
 
 
 @pytest.mark.parametrize("bad", [0.0, -2.0, np.nan, np.inf])
@@ -220,6 +260,9 @@ def test_saturated_areas_are_grown_before_regions_are_judged():
     q = agreement.at_positions(a, b, x, y, RADIUS, mask, saturation=500.0,
                                settings=PositionSettings(saturation_grow_px=0.0))
     assert q.used[5]
+    mask[int(y[5]) - 1:int(y[5]) + 2, int(x[5]) + 10:int(x[5]) + 13] = False  # the core masked out, as stars are
+    m = agreement.at_positions(a, b, x, y, RADIUS, mask, saturation=500.0)
+    assert not m.used[5]  # still grown from: masking a clipped core does not unclip its edge
 
 
 def test_the_sky_settings_reach_the_sky_fit():
