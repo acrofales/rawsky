@@ -55,8 +55,14 @@ Where it fails:
   would be wrong. Subs clipped at black one by one and then stacked cannot be seen in the stack: faint parts
   come out brighter and their colour pulled, the same way in both stacks, so it counts as real. Signs: sky noise
   lower than the depth suggests, faint colour too smooth. The cure is in the stacking (keep negative values).
-- Where a channel sits at the log floor (`floor_sigma`) at any scale, `weighted_colour` leaves the pixel as it is:
-  its colour was not measurable.
+- Where a channel sits at the log floor (`floor_sigma`) at any scale, or the pixel's blurred brightness does
+  (empty sky), `weighted_colour` leaves the pixel as it is: its colour was not measurable. A pixel that is faint
+  only by its own noise (common at full resolution below ~4 sigma) is rebuilt like the rest, its colour scaled to
+  its own brightness, and grey where that is at or below zero; judged pixel by pixel instead, half the pixels at
+  1-4 sigma were left with their input colour, a patchwork next to the rebuilt ones.
+- `weighted_colour` looks up each pixel's level from its own image's luminance blurred at `reference_px`, not from
+  a `reference` given to `measure`. With a reference much smoother or sharper than that blur, shares near steep
+  brightness gradients (a galaxy core) are applied at somewhat shifted levels.
 
 Usage
 -----
@@ -159,15 +165,15 @@ class AgreementSettings:
         s = self.scales_px
         if len(s) < 2 or min(s) <= 0 or any(b <= a for a, b in itertools.pairwise(s)):
             raise ValueError(f"scales_px must be at least two increasing positive sigmas, got {s}")
-        if int(self.bin) != self.bin or self.bin < 1:
-            raise ValueError(f"bin must be a positive integer, got {self.bin}")
+        if not isinstance(self.bin, (int, np.integer)) or self.bin < 1:
+            raise ValueError(f"bin must be a positive integer, got {self.bin!r}")
         e = (1.0, 2.0) if self.level_edges is None else self.level_edges
         if len(e) < 2 or e[0] <= 0 or any(b <= a for a, b in itertools.pairwise(e)):
             raise ValueError(f"level_edges must be at least two increasing values above 0, got {e}")
         if self.floor_sigma < 0 or self.reference_px <= 0:
             raise ValueError("reference_px must be > 0, floor_sigma >= 0")
-        if self.stride < 1 or not self.min_patches > 0:
-            raise ValueError("stride must be >= 1, min_patches > 0")
+        if not isinstance(self.stride, (int, np.integer)) or self.stride < 1 or not self.min_patches > 0:
+            raise ValueError(f"stride must be an integer >= 1, min_patches > 0, got {self.stride!r}, {self.min_patches}")
         if not 0 <= self.min_weight < 1 or not 0 < self.sky_quantile < 1 or not 0 <= self.fine_share <= 1:
             raise ValueError("min_weight must be in [0, 1), sky_quantile in (0, 1), fine_share in [0, 1]")
 
@@ -187,7 +193,8 @@ class AgreementRow:
     scale_hi: float
     """Coarser scale of the band, px."""
     r: float
-    """Correlation of the band between the two stacks (NaN: too few pixels)."""
+    """Correlation of the band between the two stacks (NaN: fewer than `min_patches` independent patches, however
+    many pixels `n`)."""
     share: float
     """Share of the band that is real in the average of the two stacks."""
     amplitude: float
@@ -203,7 +210,7 @@ class Agreement:
     r: np.ndarray
     """Correlation between the two stacks; NaN where a cell has fewer than `settings.min_patches` patches."""
     amplitude: np.ndarray
-    """Standard deviation of the band in the first stack."""
+    """Standard deviation of the band in the first stack; NaN where `r` is NaN (the cell was not measured)."""
     n: np.ndarray
     """Pixels used per cell (every `stride`-th)."""
     patches: np.ndarray
@@ -435,7 +442,12 @@ def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
     `agreement` was measured on, e.g. their average or a deeper stack put in the same units, and at the same pixel
     scale. Its own sky plane is measured and kept. Raises ValueError if its sky noise is not within
     `NOISE_RATIO_RANGE` of the stacks' (a different flux scale). mask: (H, W) bool, True = use; masked and NaN
-    pixels are left out of the blurs and keep their input values. Returns a new float32 array.
+    pixels are left out of the blurs and keep their input values. Pixels whose colour was not measurable (a channel
+    at the floor at some scale, or the brightness blurred at the smallest scale at the floor: empty sky) keep their
+    input. Every other pixel gets the rebuilt colour scaled to its own brightness; one at or below zero brightness
+    (noise) has no colour to carry and comes out grey at that brightness. Levels are looked up from this image's
+    luminance blurred at `settings.reference_px`, also when `measure` was given a `reference`. Returns a new
+    float32 array.
 
     >>> clean = weighted_colour((night1_starless + night2_starless) / 2, measure(night1, night2, mask))
     """
@@ -483,7 +495,10 @@ def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
     lum = x.mean(2)
     floored_full = np.pad(cv2.resize(floored.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST),
                           ((0, img.shape[0] - h), (0, img.shape[1] - w)), mode="edge") > 0
-    change = ok & (lum > floor) & ~floored_full
+    smooth = np.pad(up(blurred[0].mean(2)), ((0, img.shape[0] - h), (0, img.shape[1] - w)), mode="edge")
+    change = ok & (smooth > floor) & ~floored_full  # colour measured at the pixel's blurred brightness
     out = img.copy()
-    out[change] = _rgb_from(lum[change], full[change][:, 0], full[change][:, 1]) + sky[change]
+    lc = lum[change]  # the colour scales with the pixel's own brightness; at or below zero it has none: grey
+    out[change] = (_rgb_from(np.maximum(lc, 0), full[change][:, 0], full[change][:, 1]) + np.minimum(lc, 0)[:, None]
+                   + sky[change])
     return out

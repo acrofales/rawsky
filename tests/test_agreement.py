@@ -232,6 +232,8 @@ def test_table_has_one_row_per_cell(stacks):
         {"scales_px": (16.0, 8.0)},
         {"scales_px": (0.0, 8.0)},
         {"bin": 0},
+        {"bin": 4.0},
+        {"stride": 1.5},
         {"level_edges": (5.0,)},
         {"level_edges": (5.0, 2.0)},
         {"level_edges": (0.0, 5.0)},
@@ -504,6 +506,45 @@ def test_floored_channels_keep_the_input(stacks):
     out = agreement.weighted_colour(img, ag)
     assert np.array_equal(out[320:380, 420:480], img[320:380, 420:480])
 
+
+
+def test_faint_outskirts_are_rebuilt_not_left_noisy():
+    """Faint pixels are noisy one by one (many at or below the floor at full resolution) but their colour is measured
+    at their blurred brightness: they are rebuilt like the rest, not left as a patchwork of input colour."""
+    rng = np.random.default_rng(1)
+    yy, xx = np.mgrid[:768, :768]
+    lum = 20 * np.exp(-((xx - 384) ** 2 + (yy - 384) ** 2) / (2 * 100**2))  # corners empty: the sky is measured there
+    clean = np.dstack([lum * 0.8, lum, lum * 1.2]).astype(np.float32) + 5
+    a = clean + rng.normal(0, 1, clean.shape).astype(np.float32)
+    b = clean + rng.normal(0, 1, clean.shape).astype(np.float32)
+    ag = agreement.measure(a, b, settings=AgreementSettings(**{**SMALL, "scales_px": (4.0, 8.0, 16.0)}))
+    img = (a + b) / 2
+    out = agreement.weighted_colour(img, ag)
+    level = lum / ag.sky_noise
+    for lo, hi in ((1, 4), (4, 8)):
+        sel = (level >= lo) & (level < hi)
+        assert (out[sel] == img[sel]).all(1).mean() < 0.05, (lo, hi)
+        noise = lambda x, sel=sel: ((x[..., 2] - x[..., 0]) - (clean[..., 2] - clean[..., 0]))[sel].std()
+        assert noise(out) < 0.7 * noise(img), (lo, hi)  # colour noise taken out
+
+
+def test_dark_pixels_carry_no_more_colour_than_their_brightness(stacks):
+    """A dark hole in a bright coloured field (a star removed, a noise dip): the rebuilt colour is scaled to each
+    pixel's own brightness, so no channel swings further than that brightness, and pixels at or below zero are grey.
+    Colour taken at the surroundings' brightness instead turned such pixels strongly blue in an M31 render."""
+    a, b, _ = stacks(level=30.0, t_amp=0.3)
+    ag = agreement.measure(a, b, settings=ONE_LEVEL)
+    img = ((a + b) / 2).copy()
+    rng = np.random.default_rng(3)
+    img[300:310, 400:410] = rng.uniform(-1.0, 0.5, (10, 10, 1))  # grey dips, some below the sky
+    out = agreement.weighted_colour(img, ag)
+    sky = img[:, :200].mean((0, 1))  # the test field's sky (left third); weighted_colour's own plane is ~0.015 off
+    hole = out[300:310, 400:410] - sky
+    lum = hole.mean(2)
+    spread = hole.max(2) - hole.min(2)
+    assert np.allclose(lum, (img[300:310, 400:410] - sky).mean(2), atol=0.05)  # brightness kept
+    assert np.all(spread[lum <= 0] < 0.05)  # the field's colour swings by ~9 here
+    assert np.all(spread <= 3 * np.maximum(lum, 0) + 0.05)
 
 
 def test_no_cell_measured_on_fewer_patches_than_the_scatter_allows(stacks):
