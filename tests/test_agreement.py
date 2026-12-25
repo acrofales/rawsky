@@ -474,6 +474,15 @@ def test_saturation_level_masks_the_clipped_core():
     assert np.allclose(clipped.r, raw.r, equal_nan=True, atol=1e-6)
 
 
+def test_a_masked_clipped_core_is_still_grown():
+    """Masking a clipped core (as star masks do) does not unclip its edge: the grown edge outside the mask is left
+    out too."""
+    a, b, clip = _core()
+    mask = ~((a >= clip) | (b >= clip)).any(2)
+    ag = agreement.measure(a, b, mask, saturation=clip, settings=AgreementSettings(**SMALL))
+    assert ag.saturated > 0.001
+
+
 def test_without_a_saturation_level_nothing_is_left_out():
     """A stack alone does not show where it clipped (flat-field division spreads the clip level), so nothing is
     guessed: without a level, no pixel is left out as saturated."""
