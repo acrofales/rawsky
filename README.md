@@ -16,7 +16,8 @@ what is in the frames and prepares what Siril consumes. Nothing is painted in.
   white-balancing before them still pulls coloured stars 4-19 % towards white.
 - `rawsky.agreement`: which colour is real? Compare two independent stacks
   (two nights, or odd and even subs) per scale and brightness, and rebuild the
-  colour keeping only the share both agree on.
+  colour keeping only the share both agree on; test small features (H II
+  regions) at catalogue positions.
 - `rawsky.siril`: write and read FITS the way Siril expects, read its
   registration, run scripts and fail loudly when a flag is ignored.
 
