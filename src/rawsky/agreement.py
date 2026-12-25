@@ -26,8 +26,8 @@ Small features (H II regions, knots, clusters) hold too few patches for a cell o
 them where a catalogue says they are: each feature's colour against the ring around it, in both stacks, pooled over
 the features, with random positions as the null. The catalogue gives positions only, never colour. On M33 (Relano
 et al. 2013, 68 bright H II regions, two whole-night groups of 202 and 169 x 30 s): pinker than the disk by
-e -0.012 +- 0.008 and -0.021 +- 0.007, null within 1 sigma; region by region the 37 uncrowded regions' e
-excess repeats only weakly (r 0.36, scatter 0.18).
+e -0.014 +- 0.009 and -0.023 +- 0.007, null within 1 sigma; region by region the 35 uncrowded regions' e
+excess repeats only weakly (r 0.32, scatter 0.18).
 
 The blurs are OpenCV's: astropy's ``convolve_fft`` with the same missing-pixel rule gives the same result (median
 relative difference 2.5e-7 on an M31 stack) at 13x the time for the largest scale (checked 23 Dec 2026).
@@ -74,7 +74,7 @@ Where it fails:
   aperture 4 px, 2 % above the disk) measures continuum and noise, not the regions. Choose catalogues of features
   that show in broadband. It reports, it does not recolour: there is no weighting from it.
 - Catalogued features close together are measured against each other's light, not the disk (`crowded`); a fully
-  crowded catalogue gets no null. On M33, 31 of the 68 bright regions and 691 of the 840 faint ones are crowded.
+  crowded catalogue gets no null. On M33, 31 of the 66 bright regions and 611 of the 753 faint ones are crowded.
 - Positions need the stacks' own plate solution; a catalogue shifted by a few px reads less contrast (M33: down to
   half at 3 px, gone at 6 px). Check the solution on Gaia stars first.
 
@@ -290,12 +290,11 @@ def _saturated(img, ok, level, grow_px):
     return cv2.dilate(hit.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
 
 
-def _refuse_black_clipping(img, ok, name):
+def _refuse_black_clipping(img, ok, name, why="its sky noise, the unit of the levels, cannot be measured"):
     v = img[ok]
     share = (v == v.min(0)).mean(0).max() if v.size else 0.0
     if share >= BLACK_PILEUP:
-        raise ValueError(f"{name} looks clipped at black ({share:.1%} of its pixels at one channel's minimum): its sky "
-                         "noise, the unit of the levels, cannot be measured")
+        raise ValueError(f"{name} looks clipped at black ({share:.1%} of its pixels at one channel's minimum): {why}")
 
 
 def _binned(img, ok, b):
@@ -526,24 +525,20 @@ MIN_REGIONS = 10
 correlation over fewer say little (a correlation over 10 regions scatters by ~0.38, `MIN_PATCHES`' reasoning), and
 a null from one position has a bootstrap error of exactly 0."""
 
-MIN_RING_PX = 20
-"""A region's ring needs this many unmasked pixels: the median of n noisy pixels scatters by ~1.25 / sqrt(n) of one
-pixel's noise (efficiency of the median for Gaussian noise), 0.28 at 20, below what the aperture's own median carries
-for any aperture over ~20 px."""
-
 NULL_LEVELS = (10.0, 90.0)
 """Null positions are kept where their ring level (luminance of both stacks' mean, per pixel) is within these
-percentiles of the uncrowded regions' rings (all regions' when fewer than `MIN_REGIONS` are uncrowded; a fully
-crowded catalogue's rings are brighter than any free disk, and then no null is found): random positions elsewhere would sample fainter or brighter disk, with other
+percentiles of the regions' rings: random positions elsewhere would sample fainter or brighter disk, with other
 noise and colour. Only this band is matched, not the regions' distribution of levels nor their levels and radii
 together. A convention: on M33 (Relano et al. 2013, two whole-night stacks) 0-100 %, 10-90 % and 25-75 % read
-the null within 1.2 sigma of zero alike. Luminance of both, not one channel of one stack: selecting on stack a's green picked positions whose green
-noise was high and read stack a's null 10 sigma off (a crowded field whose rings sit above the plain disk). """
+the null within 1.4 sigma of zero alike. Luminance of both, not one channel of one stack: selecting on stack a's green picked positions whose green
+noise was high and read stack a's null 10 sigma off (a crowded field whose rings sit above the plain disk). Fixed,
+not a setting, as `NULL_TRIES` is: neither changes the M33 result beyond its noise."""
 
 NULL_TRIES = 100
-"""Random candidates drawn per region when looking for null positions. On M33 (119 Relano regions, 68 measurable)
-the 68 null positions took 2523 measured candidates, 37 per null: 100 leaves room for a more crowded or masked
-frame."""
+"""Random candidates drawn per region when looking for null positions. On M33 (119 Relano regions, 66 measurable)
+the 66 null positions took 3490 measured candidates, 53 per null: 100 leaves room for a more crowded or masked
+frame. A catalogue covering most of the free disk runs out first (M33's 1272 Hodge regions: 503 null positions for
+753 regions), which costs only some precision of the null."""
 
 MIN_BOOT = 100
 """Fewest bootstrap resamplings allowed: the standard deviation of n resamplings is itself uncertain by about
@@ -554,7 +549,7 @@ MIN_BOOT = 100
 class PositionSettings:
     """Apertures, rings, errors and sky of `at_positions`. Ring defaults from M33's H II regions (Relano et al. 2013
     catalogue, apertures 12-36 px at 1.9"/px, two whole-night stacks). The result hardly depends on them there: ring gap 1-6 px, width 4-16 px and scale
-0.25-1 moved the pooled e excess between -0.011 and -0.025 (errors 0.006-0.009), the null staying within 1.5
+0.25-1 moved the pooled e excess between -0.013 and -0.026 (errors 0.006-0.009), the null staying within 1.5
 sigma."""
 
     ring_gap_px: float = 3.0
@@ -565,8 +560,10 @@ sigma."""
     """The ring is at least this times the aperture radius wide: large regions need a ring that samples their
     surroundings, not their own edge."""
     max_masked: float = 0.5
-    """A region with more than this share of its aperture masked (stars, off the stacks' cover) is left out. Masked
-    pixels never count; in M33's disk a 25 px aperture nearly always holds over 10 % star-mask pixels (stars grown
+    """A region with more than this share of its aperture, or of its ring, masked (stars, saturation, off the stacks'
+    cover) is left out: the ring's median enters the net flux once per aperture pixel, so a ring measured on a
+    sliver is as bad as a masked aperture. Masked pixels never count; neighbours' apertures, left out of rings,
+    are not counted as masked (`crowded` flags those regions); in M33's disk a 25 px aperture nearly always holds over 10 % star-mask pixels (stars grown
     7 px), so a strict limit drops most bright regions (119 to 18 at 10 %)."""
     saturation_grow_px: float = 8.0
     """Saturated areas are grown by this many px before any aperture or ring is judged: the edge of a clipped area is
@@ -580,12 +577,14 @@ sigma."""
     fills most of the frame needs a smaller `sky_quantile`."""
 
     def __post_init__(self):
-        if self.ring_gap_px < 0 or self.ring_width_px <= 0 or self.ring_scale < 0 or self.saturation_grow_px < 0:
-            raise ValueError("ring_gap_px, ring_scale and saturation_grow_px must be >= 0, ring_width_px > 0")
+        sizes = (self.ring_gap_px, self.ring_width_px, self.ring_scale, self.saturation_grow_px)
+        if not np.isfinite(sizes).all() or min(sizes) < 0 or self.ring_width_px == 0:
+            raise ValueError(f"ring_gap_px, ring_scale and saturation_grow_px must be finite and >= 0, ring_width_px "
+                             f"finite and > 0; got {sizes}")
         if not 0 <= self.max_masked < 1:
             raise ValueError(f"max_masked must be in [0, 1), got {self.max_masked}")
-        if self.n_boot < MIN_BOOT:
-            raise ValueError(f"n_boot must be at least {MIN_BOOT}, got {self.n_boot}")
+        if not isinstance(self.n_boot, (int, np.integer)) or self.n_boot < MIN_BOOT:
+            raise ValueError(f"n_boot must be an integer of at least {MIN_BOOT}, got {self.n_boot!r}")
 
     def ring_outer(self, radius):
         """Outer radius of the ring around an aperture of `radius` px."""
@@ -610,8 +609,8 @@ class PositionAgreement:
 
     used: np.ndarray
     """(N,) bool, per input position: measured. Not measured: position not finite, off the frame or too close to its
-    edge for a ring, aperture over `max_masked` masked, any aperture pixel saturated (grown), or under
-    `MIN_RING_PX` ring pixels."""
+    edge for a ring, aperture holding no pixel (a radius under a pixel), aperture or ring over `max_masked` masked, or
+    any aperture pixel saturated (grown)."""
     crowded: np.ndarray
     """(N,) bool, per input position: another catalogued aperture reaches into this one's ring. Its neighbours'
     apertures are left out of the ring, but their outer light is not: such a region is measured against other
@@ -625,7 +624,8 @@ class PositionAgreement:
     sigma: np.ndarray
     """(2, 2) bootstrap standard deviation of `excess` over the regions."""
     null_excess: np.ndarray
-    """(2, 2) the same at random positions whose ring is clear of every catalogued aperture (radii drawn from the
+    """(2, 2) the same at random positions whose ring is clear of every catalogued aperture and that share no pixel
+    with each other (radii drawn from the
     regions', ring level within `NULL_LEVELS` of the regions'): what the method reads where nothing is. Near zero
     within `null_sigma`, or the excess is not to be trusted. NaN with fewer than `MIN_REGIONS` null positions."""
     null_sigma: np.ndarray
@@ -672,8 +672,8 @@ class PositionAgreement:
 
 
 def _region(shape, px, xi, yi, ri, s):
-    """Aperture and ring of one region on its ring's bounding box (ring pixels already restricted to `px.ring`), or
-    None when the ring is partly off the frame. `_measurable` then judges the aperture."""
+    """Aperture and ring footprints of one region on its ring's bounding box, or None when the ring is partly off the
+    frame. `_measurable` then judges them."""
     from photutils.aperture import CircularAnnulus, CircularAperture
 
     ring = CircularAnnulus((xi, yi), ri + s.ring_gap_px, s.ring_outer(ri))
@@ -685,7 +685,7 @@ def _region(shape, px, xi, yi, ri, s):
     ap = np.zeros(rm.data.shape, bool)
     oy, ox = am.bbox.iymin - rm.bbox.iymin, am.bbox.ixmin - rm.bbox.ixmin
     ap[oy:oy + am.data.shape[0], ox:ox + am.data.shape[1]] = am.data > 0
-    return big, ap, (rm.data > 0) & px.ring[big]
+    return big, ap, rm.data > 0
 
 
 class _Pixels:
@@ -696,10 +696,15 @@ class _Pixels:
 
 
 def _measurable(cut, px, s):
-    big, ap, rg = cut
-    if (~px.ap[big][ap]).mean() > s.max_masked or rg.sum() < MIN_RING_PX or px.sat[big][ap].any():
+    """The region's usable aperture and ring pixels and its aperture area, or None (see `PositionAgreement.used`)."""
+    big, ap, ring = cut
+    ok = px.ap[big]
+    if not ap.any() or (~ok[ap]).mean() > s.max_masked or (~ok[ring]).mean() > s.max_masked or px.sat[big][ap].any():
         return None
-    return big, ap & px.ap[big], rg, int(ap.sum())
+    rg = ring & px.ring[big]
+    if not rg.any():
+        return None  # the whole ring is neighbours' apertures
+    return big, ap & ok, rg, int(ap.sum())
 
 
 def _fluxes(imgs, cut):
@@ -759,15 +764,18 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     greener than their rings (faint star halos beyond the star mask), e +0.029 at 3 sigma. The colour of the net
     flux alone is not used: broadband knots add only a few percent to the disk (M33's bright H II regions 2-6 %),
     and the log of a near-zero net flux in noisy red and blue channels has no useful error. The medians are taken on
-    photutils' aperture masks with numpy: photutils' ApertureStats gives the same medians (within 5e-7 on M33's 68
-    regions) at 7.7x the time (6.3 s against 0.8 s), one call per channel and region.
+    photutils' aperture masks with numpy: photutils' ApertureStats gives the same medians (within 5e-7 on M33's 66
+    regions) at 6.5x the time (7.9 s against 1.2 s), one call per channel and region.
 
-    Reading it: trust `excess` when `null_excess` is within ~2 `null_sigma` of zero; the feature's colour is in
+    Reading it: trust `excess` when `null_excess` is within ~2 `null_sigma` of zero in all four numbers (stack and
+    index), and look closer between 2 and 3 (one of four past 2 sigma happens by chance about one time in six; the
+    tests allow 3); the feature's colour is in
     both stacks when both `excess` agree within their errors and are clear of zero. `r` says whether region-to-region
     differences repeat; `correlate` a subset of bright, uncrowded regions for it, faint ones only add noise.
 
     Cost: one aperture and ring per region, plus up to `NULL_TRIES` random candidates per region for the null. On a
-    3640 x 3987 M33 stack: 7 s for 119 regions, 17 s for 1272.
+    3640 x 3987 M33 stack: 11 s for 119 regions, 52 s for 1272 (most of it the
+    null search).
 
     Raises ValueError for stacks of different shapes, x, y or radius of different lengths, a radius not finite and
     above 0, a stack clipped at black, or fewer than `MIN_REGIONS` measurable regions.
@@ -796,8 +804,9 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     s = settings
     h, w = a.shape[:2]
     ok = _valid(a, mask) & _valid(b, None)
-    _refuse_black_clipping(a, ok, "a")
-    _refuse_black_clipping(b, ok, "b")
+    why = "its faint channels' medians, in apertures and rings alike, would be biased upwards"
+    _refuse_black_clipping(a, ok, "a", why)
+    _refuse_black_clipping(b, ok, "b", why)
     sat = _saturated(a, ok, saturation, s.saturation_grow_px) | _saturated(b, ok, saturation, s.saturation_grow_px)
     ok &= ~sat
     imgs = []
@@ -815,12 +824,12 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
         if big is not None:
             taken[big] |= m.data[small] > 0
     px = _Pixels(ok, sat, taken)
-    tree = cKDTree(np.c_[x[fin], y[fin]])
-    pos, r_fin = np.flatnonzero(fin), rad[fin]
+    xf, yf, r_fin, pos = x[fin], y[fin], rad[fin], np.flatnonzero(fin)
+    tree = cKDTree(np.c_[xf, yf])
     crowded = np.zeros(len(x), bool)
-    for k, (xi, yi, ri) in enumerate(zip(x[fin], y[fin], r_fin)):
+    for k, (xi, yi, ri) in enumerate(zip(xf, yf, r_fin)):
         near = [j for j in tree.query_ball_point((xi, yi), s.ring_outer(ri) + r_fin.max()) if j != k]
-        crowded[pos[k]] = any(np.hypot(x[fin][j] - xi, y[fin][j] - yi) < s.ring_outer(ri) + r_fin[j] for j in near)
+        crowded[pos[k]] = any(np.hypot(xf[j] - xi, yf[j] - yi) < s.ring_outer(ri) + r_fin[j] for j in near)
 
     cuts = [None] * len(x)
     for k in pos:
@@ -838,23 +847,27 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     r_used = rad[used]
     level = lambda rg, n: rg.mean(-1).mean(0) / n  # ring luminance per pixel, both stacks' mean
     levels = level(ring, np.array([c[3] for c in cuts if c is not None]))
-    alone = ~crowded[used]  # rings that sample the disk, not neighbours' light
-    lo, hi = np.percentile(levels[alone] if alone.sum() >= MIN_REGIONS else levels, NULL_LEVELS)
+    lo, hi = np.percentile(levels, NULL_LEVELS)
     null = []
+    placed = np.empty((len(r_used), 3))  # x, y, radius of the null positions kept
     for _ in range(int(NULL_TRIES * len(r_used))):
         if len(null) == len(r_used):
             break
         xc, yc, rc = rng.uniform(0, w), rng.uniform(0, h), rng.choice(r_used)
         reach = s.ring_outer(rc)
-        if any(np.hypot(x[fin][j] - xc, y[fin][j] - yc) < reach + r_fin[j]
+        if any(np.hypot(xf[j] - xc, yf[j] - yc) < reach + r_fin[j]
                for j in tree.query_ball_point((xc, yc), reach + r_fin.max())):
             continue  # its ring would hold a catalogued feature
+        q = placed[:len(null)]
+        if np.any(np.hypot(q[:, 0] - xc, q[:, 1] - yc) < np.maximum(reach + q[:, 2], s.ring_outer(q[:, 2]) + rc)):
+            continue  # it would share pixels with a null position already kept, which the bootstrap takes as independent
         c = _region((h, w), px, xc, yc, rc, s)
         c = None if c is None else _measurable(c, px, s)
         if c is None:
             continue
         g = _fluxes(imgs, c)
         if lo <= level(np.array([g[0][1], g[1][1]]), c[3]) <= hi:
+            placed[len(null)] = xc, yc, rc
             null.append(g)
 
     excess, sigma = _pooled(net, ring, rng, s.n_boot)

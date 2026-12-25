@@ -94,8 +94,7 @@ def _crowd_and_isolated(step):
 
 
 def test_crowded_catalogues_keep_the_null_clean():
-    """Null positions keep their whole ring clear of every catalogued feature: rings holding pink knots read the
-    null greener than its ring (7-8 sigma on a 20 px grid of knots)."""
+    """Beside a crowded grid of pink knots, null positions are still found on the free disk and read near zero."""
     x, y, _ = _crowd_and_isolated(20)
     a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
     p = agreement.at_positions(a, b, x, y, RADIUS, mask)
@@ -104,12 +103,13 @@ def test_crowded_catalogues_keep_the_null_clean():
 
 
 def test_a_fully_crowded_catalogue_gives_no_null_rather_than_a_false_one():
-    """Every ring brighter than any free disk: no null at matched brightness exists, so none is reported."""
+    """Every free position's ring would hold catalogued knots: no clean null exists, so none is reported. (Without
+    the clear-ring rule, null rings over the pink knots report a null well off zero.)"""
     x, y = _grid(20)
     a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
     p = agreement.at_positions(a, b, x, y, RADIUS, mask)
     assert p.crowded[p.used].all()
-    assert np.isnan(p.null_excess).all() or _within(p.null_excess, p.null_sigma)
+    assert p.n_null < agreement.MIN_REGIONS and np.isnan(p.null_excess).all()
 
 
 def test_crowded_regions_are_flagged():
@@ -121,6 +121,10 @@ def test_crowded_regions_are_flagged():
     dense = np.arange(len(x)) < n_dense
     assert p.crowded.shape == (len(x),)
     assert p.crowded[dense & p.used].mean() > 0.9 and not p.crowded[~dense].any()
+    e = p.region_excess[:, 1]
+    d = dense[p.used]
+    ratio = np.nanmedian(e[:, d], 1) / np.nanmedian(e[:, ~d], 1)
+    assert np.all(ratio > 0.65)  # 0.8 with neighbours' apertures out of the rings, under 0.5 with them in
 
 
 def test_regions_whose_position_is_not_finite_are_left_out():
@@ -129,6 +133,59 @@ def test_regions_whose_position_is_not_finite_are_left_out():
     a, b, mask = _field()
     p = agreement.at_positions(a, b, x, y, RADIUS, mask)
     assert p.used[:40].all() and not p.used[40:].any()
+
+
+def test_rings_mostly_masked_leave_their_region_out():
+    """A ring with most of its pixels masked measures the surroundings on a sliver: the region is left out, as an
+    aperture over `max_masked` is."""
+    x, y = _positions(40)
+    a, b, mask = _field(x, y, knot_e=np.full(40, -1.0))
+    yy, xx = np.mgrid[:SHAPE[0], :SHAPE[1]]
+    d = np.hypot(xx - x[5], yy - y[5])
+    mask &= ~((d > RADIUS + 1) & (d < RADIUS + 20) & (xx < x[5] + 10))  # all but a ~60 px arc of its ring
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert not p.used[5] and p.used[np.arange(40) != 5].all()
+
+
+def test_a_region_nested_inside_a_larger_one_is_left_out():
+    """Catalogues list small regions inside large ones: a ring lying wholly inside a neighbour's aperture has no
+    surroundings to measure against, so that region is left out."""
+    x, y = _positions(40)
+    x, y = np.r_[x, x[0]], np.r_[y, y[0]]
+    r = np.r_[np.full(40, RADIUS), 2.0]
+    r[0] = 16.0  # region 0's aperture holds all of the small region's ring (5-13 px)
+    a, b, mask = _field(x[:40], y[:40], knot_e=np.full(40, -1.0))
+    p = agreement.at_positions(a, b, x, y, r, mask)
+    assert not p.used[40] and p.used[1:40].all()
+
+
+def test_an_aperture_holding_no_pixel_leaves_its_region_out():
+    """A radius under half a pixel, centred between pixels, holds no pixel: that region is left out, not the whole
+    result made NaN."""
+    x, y = _positions(40)
+    x[3], y[3] = x[3] + 0.5, y[3] + 0.5
+    r = np.full(40, RADIUS)
+    r[3] = 0.3
+    a, b, mask = _field(x, y, knot_e=np.full(40, -1.0))
+    p = agreement.at_positions(a, b, x, y, r, mask)
+    assert not p.used[3] and p.n == 39
+    assert np.isfinite(p.excess).all()
+
+
+def test_null_positions_do_not_overlap_each_other(monkeypatch):
+    """Room on the free disk for only a couple of null positions: overlapping ones would count the same pixels as
+    independent, so too few are found and no null is reported."""
+    monkeypatch.setattr(agreement, "NULL_TRIES", 500)  # enough candidates to land in the small free patch
+    x, y = _positions(60)
+    a, b, _ = _field(x, y, knot_e=np.full(60, -1.0))
+    yy, xx = np.mgrid[:SHAPE[0], :SHAPE[1]]
+    mask = xx < SHAPE[1] // 3  # the empty sky, for the sky fit
+    for xi, yi in zip(x, y):
+        mask |= (np.abs(xx - xi) <= 18) & (np.abs(yy - yi) <= 18)
+    mask |= (np.abs(xx - 500) <= 20) & (np.abs(yy - 600) <= 20)  # one free patch of disk
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert p.n == 60
+    assert p.n_null < agreement.MIN_REGIONS and np.isnan(p.null_excess).all()
 
 
 @pytest.mark.parametrize("bad", [0.0, -2.0, np.nan, np.inf])
@@ -287,7 +344,7 @@ def test_stacks_clipped_at_black_are_refused():
     x, y = _positions(60)
     a, b, _ = _field()
     a = np.maximum(a, 0.5)
-    with pytest.raises(ValueError, match="clipped at black"):
+    with pytest.raises(ValueError, match="clipped at black.*median"):
         agreement.at_positions(a, b, x, y, RADIUS)
 
 
@@ -309,7 +366,9 @@ def test_bad_inputs_are_refused(bad):
 
 
 @pytest.mark.parametrize("kw", [{"ring_gap_px": -1}, {"ring_width_px": 0}, {"ring_scale": -0.1},
-                                {"max_masked": 1.0}, {"n_boot": 10}, {"saturation_grow_px": -1.0}])
+                                {"max_masked": 1.0}, {"n_boot": 10}, {"saturation_grow_px": -1.0},
+                                {"n_boot": 150.5}, {"ring_gap_px": np.nan}, {"ring_width_px": np.nan},
+                                {"ring_scale": np.nan}, {"saturation_grow_px": np.nan}, {"max_masked": np.nan}])
 def test_position_settings_are_validated(kw):
     with pytest.raises(ValueError):
         PositionSettings(**kw)
