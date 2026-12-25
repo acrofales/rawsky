@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from rawsky import agreement
-from rawsky.agreement import PositionSettings
+from rawsky.agreement import AgreementSettings, PositionSettings
 
 SHAPE = (768, 768)
 DISK = 50.0
@@ -31,17 +31,18 @@ STAR_PEAK, STAR_SIGMA, STAR_MASK = 40.0, 4.0, 8.0
 """Green stars, masked out to where their halo has faded to ~10 % of the disk (M33: StarNet stars grown 7 px)."""
 
 
-def _field(x=(), y=(), knot_e=(), seed=0, sky=(0.0, 0.0, 0.0), stars=0):
-    """Two independent noisy stacks: grey disk, Gaussian knots at (x, y) with colour e = `knot_e` (one value each),
-    `stars` green stars whose halos reach beyond their mask. Returns a, b, mask."""
+def _field(x=(), y=(), knot_e=(), seed=0, sky=(0.0, 0.0, 0.0), stars=0, peak=KNOT_PEAK, disk_from=1 / 3):
+    """Two independent noisy stacks: grey disk from `disk_from` of the width on (empty sky left of it), Gaussian knots
+    at (x, y) with colour e = `knot_e` and height `peak` (one value or one each), `stars` green stars whose halos
+    reach beyond their mask. Returns a, b, mask."""
     rng = np.random.default_rng(seed)
     h, w = SHAPE
     yy, xx = np.mgrid[:h, :w]
     clean = np.zeros((h, w, 3))
-    clean[:, w // 3:] = DISK
-    for xi, yi, ei in zip(x, y, knot_e):
+    clean[:, int(w * disk_from):] = DISK
+    for xi, yi, ei, pk in zip(x, y, knot_e, np.broadcast_to(peak, np.shape(knot_e))):
         g = np.exp(-((xx - xi) ** 2 + (yy - yi) ** 2) / (2 * KNOT_SIGMA**2))
-        clean += KNOT_PEAK * g[..., None] * _colour(e=ei)
+        clean += pk * g[..., None] * _colour(e=ei)
     mask = np.ones(SHAPE, bool)
     for _ in range(stars):
         sx, sy = rng.uniform(w // 3 + 20, w - 20), rng.uniform(20, h - 20)
@@ -67,6 +68,130 @@ def test_pink_knots_are_pinker_than_their_surroundings_in_both_stacks():
     assert np.all(e < -3 * se)  # pink in both stacks
     assert _within(p.excess[:, 0], p.sigma[:, 0])  # no warm-blue was put in
     assert np.all(p.contrast > 0.02)
+    assert p.sigma.dtype == p.excess.dtype == np.float64
+
+
+def test_knots_as_faint_as_m33s_are_found():
+    """M33's bright H II regions stand 2-6 % above the disk in broadband: knots that faint are still found."""
+    x, y = _positions(150)
+    a, b, mask = _field(x, y, knot_e=np.full(150, -1.0), peak=3.0)
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert np.all((p.contrast > 0.01) & (p.contrast < 0.06))
+    assert np.all(p.excess[:, 1] < -3 * p.sigma[:, 1])
+
+
+def _grid(step, x0=300, x1=700, y0=40, y1=440):
+    yy, xx = np.mgrid[y0:y1:step, x0:x1:step]
+    return xx.ravel().astype(float), yy.ravel().astype(float)
+
+
+def _crowd_and_isolated(step):
+    """A grid of knots `step` px apart in the upper disk, and isolated knots (60 px clear of it) below."""
+    x, y = _grid(step, y1=300)
+    xs, ys = _positions(150)
+    far = np.hypot(xs[:, None] - x, ys[:, None] - y).min(1) > 60
+    return np.r_[x, xs[far]], np.r_[y, ys[far]], len(x)
+
+
+def test_crowded_catalogues_keep_the_null_clean():
+    """Null positions keep their whole ring clear of every catalogued feature: rings holding pink knots read the
+    null greener than its ring (7-8 sigma on a 20 px grid of knots)."""
+    x, y, _ = _crowd_and_isolated(20)
+    a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert p.n_null >= agreement.MIN_REGIONS
+    assert _within(p.null_excess, p.null_sigma)
+
+
+def test_a_fully_crowded_catalogue_gives_no_null_rather_than_a_false_one():
+    """Every ring brighter than any free disk: no null at matched brightness exists, so none is reported."""
+    x, y = _grid(20)
+    a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert p.crowded[p.used].all()
+    assert np.isnan(p.null_excess).all() or _within(p.null_excess, p.null_sigma)
+
+
+def test_crowded_regions_are_flagged():
+    """A region with a catalogued neighbour reaching into its ring is measured against other features, not against
+    the disk: it is flagged, and its neighbours' apertures are left out of its ring."""
+    x, y, n_dense = _crowd_and_isolated(14)
+    a, b, mask = _field(x, y, knot_e=np.full(len(x), -1.0))
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    dense = np.arange(len(x)) < n_dense
+    assert p.crowded.shape == (len(x),)
+    assert p.crowded[dense & p.used].mean() > 0.9 and not p.crowded[~dense].any()
+
+
+def test_regions_whose_position_is_not_finite_are_left_out():
+    x, y = _positions(40)
+    x, y = np.r_[x, np.nan, 500.0], np.r_[y, 100.0, np.inf]
+    a, b, mask = _field()
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert p.used[:40].all() and not p.used[40:].any()
+
+
+@pytest.mark.parametrize("bad", [0.0, -2.0, np.nan, np.inf])
+def test_a_radius_that_is_not_positive_and_finite_is_refused(bad):
+    x, y = _positions(40)
+    a, b, _ = _field()
+    r = np.full(40, RADIUS)
+    r[7] = bad
+    with pytest.raises(ValueError, match="radius"):
+        agreement.at_positions(a, b, x, y, r)
+
+
+def test_too_few_null_positions_give_no_null(monkeypatch):
+    """A null from a handful of positions has a meaningless error (one position: sigma 0): fewer than MIN_REGIONS
+    give none, as no room at all does."""
+    monkeypatch.setattr(agreement, "NULL_TRIES", 0.05)  # 3 candidates for 60 regions
+    x, y = _positions(60)
+    a, b, mask = _field()
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    assert p.n_null < agreement.MIN_REGIONS
+    assert np.isnan(p.null_excess).all() and np.isnan(p.null_sigma).all()
+
+
+def test_saturated_areas_are_grown_before_regions_are_judged():
+    """The edge of a clipped area is clipped in some subs: a clipped core just outside an aperture still leaves the
+    region out (grown by saturation_grow_px), as measure grows it."""
+    x, y = _positions(40)
+    a, b, mask = _field(x, y, knot_e=np.full(40, -1.0))
+    a[int(y[5]) - 1:int(y[5]) + 2, int(x[5]) + 10:int(x[5]) + 13] = 900.0  # 4 px outside region 5's aperture
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask, saturation=500.0)
+    assert not p.used[5] and p.used[np.arange(40) != 5].all()
+    q = agreement.at_positions(a, b, x, y, RADIUS, mask, saturation=500.0,
+                               settings=PositionSettings(saturation_grow_px=0.0))
+    assert q.used[5]
+
+
+def test_the_sky_settings_reach_the_sky_fit():
+    """A target filling most of the frame needs a smaller sky_quantile: given through `sky`, it is used."""
+    x, y = _positions(60)
+    knots = np.full(60, -1.0)
+    small = PositionSettings(sky=AgreementSettings(sky_quantile=0.1))
+    a, b, _ = _field(x, y, knot_e=knots, sky=(20.0, 5.0, 12.0), disk_from=0.15)
+    ref = agreement.at_positions(*_field(x, y, knot_e=knots, disk_from=0.15)[:2], x, y, RADIUS, settings=small)
+    fit = agreement.at_positions(a, b, x, y, RADIUS, settings=small)
+    off = agreement.at_positions(a, b, x, y, RADIUS)
+    tol = 0.25 * ref.sigma.max()
+    assert np.allclose(fit.excess, ref.excess, atol=tol)
+    assert not np.allclose(off.excess, ref.excess, atol=tol)
+
+
+def test_a_subset_of_regions_can_be_correlated_without_measuring_again():
+    x, y = _positions(80)
+    first = np.arange(80) < 40
+    e = np.where(first, np.random.default_rng(5).normal(0, 1, 80), 0.0)
+    a, b, mask = _field(x, y, knot_e=e, peak=np.where(first, 10.0, 1.0))
+    p = agreement.at_positions(a, b, x, y, RADIUS, mask)
+    r, n = p.correlate(np.ones(p.n, bool))
+    assert np.array_equal(r, p.r, equal_nan=True) and np.array_equal(n, p.n_pairs)
+    bright = (p.region_contrast > 0.05).all(0)
+    rb, nb = p.correlate(bright)
+    assert nb[1] == bright.sum() and rb[1] > p.r[1]
+    with pytest.raises(ValueError, match="select"):
+        p.correlate(np.ones(p.n + 1, bool))
 
 
 def test_random_positions_away_from_the_knots_read_no_excess():
@@ -139,13 +264,13 @@ def test_a_sky_level_does_not_change_the_excess():
 
 def test_regions_off_the_frame_masked_or_saturated_are_left_out():
     x, y = _positions(40)
-    x = np.r_[x, -3.0, 765.0, 500.0, 420.0]
-    y = np.r_[y, 100.0, 100.0, 60.0, 380.0]
-    a, b, mask = _field(x, y, knot_e=np.full(44, -1.0))
+    x = np.r_[x, -3.0, 765.0, 500.0, 420.0, -400.0]
+    y = np.r_[y, 100.0, 100.0, 60.0, 380.0, 100.0]  # the last one far off the frame
+    a, b, mask = _field(x, y, knot_e=np.full(45, -1.0))
     mask[50:70, 490:510] = False  # all of the third extra position
     a[378:383, 418:423] = 900.0  # a clipped core in the fourth
     p = agreement.at_positions(a, b, x, y, RADIUS, mask, saturation=500.0)
-    assert p.used.shape == (44,)
+    assert p.used.shape == (45,)
     assert p.used[:40].all() and not p.used[40:].any()
     assert p.n == 40 and p.region_excess.shape == (2, 2, 40)
 
@@ -184,7 +309,7 @@ def test_bad_inputs_are_refused(bad):
 
 
 @pytest.mark.parametrize("kw", [{"ring_gap_px": -1}, {"ring_width_px": 0}, {"ring_scale": -0.1},
-                                {"max_masked": 1.0}, {"n_boot": 10}])
+                                {"max_masked": 1.0}, {"n_boot": 10}, {"saturation_grow_px": -1.0}])
 def test_position_settings_are_validated(kw):
     with pytest.raises(ValueError):
         PositionSettings(**kw)
