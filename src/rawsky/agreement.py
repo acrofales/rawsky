@@ -1,0 +1,504 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""Which colour in a stack is real? Measure it from two independent stacks, and keep only that much.
+
+Colour noise and real colour look alike in one stack. Two stacks of the same target with independent noise tell
+them apart: real colour structure is in both, noise is not. The stacks can be two nights, or the odd and even subs of
+one night. Two nights test more, because they also differ in sky, flats and colour balance; odd/even halves share
+those, so they only separate real colour from random noise.
+
+Method (first done by hand on M31, two and three nights, Lumix G9 + Evolux 62ED):
+
+1. Both stacks are averaged in `bin` x `bin` blocks, their sky level is taken off per channel, and each channel is
+   blurred at the scales `scales_px` (Gaussian sigmas; masked pixels count as missing, not as zeros).
+2. At each scale, two colour indices: t = ln(B/R), warm to blue, and e = 2 ln G - ln(RB), pink to green. A band is
+   the colour that changes between two neighbouring scales: index(scale_i) - index(scale_i+1).
+3. Pixels are grouped by brightness (by default 2x-wide bins from 4 sky-noise sigmas up to the target's brightest
+   pixel): faint parts are noisier, so the same band can be real in a core and noise in the outskirts. For each index, level and band, the correlation r between the
+   two stacks is the share of the band's variance that both share. In their average, the real share is
+   2r / (1 + r) (Spearman-Brown).
+4. `weighted_colour` rebuilds an image's colour from the base scale plus each band times its real share at that
+   pixel's brightness. Brightness is kept, and colour is only ever removed, never added.
+
+The blurs are OpenCV's: astropy's ``convolve_fft`` with the same missing-pixel rule gives the same result (median
+relative difference 2.5e-7 on an M31 stack) at 13x the time for the largest scale (checked 23 Dec 2026).
+
+Checked against the hand-made M31 measurement (10 vs 12 Dec): every one of its 20 region and scale cells agrees
+within 0.022, and the default bands reproduce the weights its final image was made with within 0.03.
+
+What it assumes: the two stacks are registered on one grid, independent (no shared subs), and colour-balanced the
+same way; a sky plane per channel is taken off, but a curved gradient must go first. The faintest `sky_quantile`
+of the frame must be empty sky: a crop inside the target has none. `weighted_colour` wants
+a starless image: stars' colour was never measured (mask them in `measure`).
+
+Where it fails:
+- Anything both stacks share counts as real: a flat-field error, a gradient left in both, or a satellite trail
+  present in both. Two nights catch more of this than odd/even halves, which also share the noise of their
+  calibration masters (on M31 odd/even halves, faint sky pixels still correlated by r ~ 0.1).
+- Star halos outside the star mask are the same in both stacks, so their colour counts as real: mask stars
+  generously (on M31, a 7 px mask left r 0.28 in the faint sky; 20 px more cut it to 0.11).
+- Pearson's r weights pixels by their scatter: in a wide level bin, a few very faint pixels (a sky edge, a masked
+  border) can outweigh the rest and leave r uncertain. The default bins are 2-2.5x wide for that reason.
+- The colour at the largest scale (the base) is kept in full and never tested: an overall tint from the colour
+  balance passes through untouched. On M31 the two nights' green zero points differed by about 0.02 in e.
+- Colour finer than the smallest scale is never measured; `fine_share` decides how much of it to keep (none by
+  default).
+- A cell with fewer than `min_patches` independent patches at its band's scale has no correlation (NaN): a few
+  patches give a meaningless r (on M31's core, -0.79 next to 0.99). `weighted_colour` gives such brightnesses the
+  share of the nearest measured level, which is a guess, not a measurement; `Agreement.patches` shows where.
+- Brightness below the faintest bin (4 sigma) also takes the faintest measured share.
+- Clipped (saturated) pixels have no colour to measure and correlate at random: give `saturation`. M42's clipped
+  core (12-bit raws at the white level) left out, no cell read r below -0.2.
+- A stack clipped at black (its sky piled up at one value) is refused: the sky noise, the unit of every level,
+  would be wrong. Subs clipped at black one by one and then stacked cannot be seen in the stack: faint parts
+  come out brighter and their colour pulled, the same way in both stacks, so it counts as real. Signs: sky noise
+  lower than the depth suggests, faint colour too smooth. The cure is in the stacking (keep negative values).
+- Where a channel sits at the log floor (`floor_sigma`) at any scale, or the pixel's blurred brightness does
+  (empty sky), `weighted_colour` leaves the pixel as it is: its colour was not measurable. A pixel that is faint
+  only by its own noise (common at full resolution below ~4 sigma) is rebuilt like the rest, its colour scaled to
+  its own brightness, and grey where that is at or below zero; judged pixel by pixel instead, half the pixels at
+  1-4 sigma were left with their input colour, a patchwork next to the rebuilt ones.
+- `weighted_colour` looks up each pixel's level from its own image's luminance blurred at `reference_px`, not from
+  a `reference` given to `measure`. With a reference much smoother or sharper than that blur, shares near steep
+  brightness gradients (a galaxy core) are applied at somewhat shifted levels.
+
+Usage
+-----
+>>> from rawsky import agreement
+>>> ag = agreement.measure(night1, night2, mask)  # (H, W, 3) each, registered; mask: stars off, both covered
+>>> for row in ag.table():
+...     print(f"{row.index} {row.level_lo:g}-{row.level_hi:g} sigma, {row.scale_lo:g}-{row.scale_hi:g} px: "
+...           f"real {row.share:.2f}")
+>>> clean = agreement.weighted_colour(starless, ag)  # starless: on the nights' flux scale, e.g. their average
+
+Odd and even halves of one night (e.g. two Siril stacks of the odd and even subs) are used the same way.
+"""
+
+import itertools
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+from astropy.modeling import fitting, models
+from astropy.stats import mad_std, sigma_clip
+
+INDICES = ("t", "e")
+"""The two colour indices: t = ln(B/R), warm (negative) to blue (positive); e = 2 ln G - ln(RB), pink (negative)
+to green (positive). Together with brightness they fix the colour; neither depends on the image's flux scale."""
+_ROUNDING = 1024 * float(np.finfo(np.float32).eps)
+"""Sky noise below this share of the sky level is float32 rounding in the blurs, not noise: a noise-free flat sky
+measured ~66 eps of its level. Real sky noise is percent of the sky level, far above."""
+
+LEVEL_FLOOR_SIGMA = 4.0
+"""Faintest default level edge, sky-noise sigmas above the sky. On M33 (two nights, Lumix G9 + Evolux 62ED) colour
+started to repeat between nights from ~8 sigma; the 4-8 sigma bin measures the faint disc, where it mostly does not."""
+
+LEVEL_STEP = 2.0
+"""Width of each default level bin (upper edge / lower edge). The M31 measurement's hand-made bins were 2-2.5x wide
+(narrow enough that a cell's pixels have similar noise); 2x bins from 4 sigma reproduce its shares within 0.04 and
+fill on M33, whose light ends at ~45 sigma where M31's reaches ~700."""
+
+MAX_R_SCATTER = 0.2
+"""Largest scatter allowed in a measured correlation: a convention, not a perceptual limit (like 3 sigma). A true r
+of 0.33 (share 0.5) then reads 0.13-0.53 (share 0.24-0.69). Patches needed go as 1 / scatter^2: 0.05 needs 403, 0.1
+needs 103, 0.2 needs 28, 0.29 needs 15. What it does to the picture is the share's error x the band's `amplitude` x
+the stretch applied later, so it matters only where colour is strong and patches few. On M31 (10 vs 12 Dec, t
+stretched 1.75x) each cell's own scatter moves the colour by at most 0.004 in t (0.061 if every cell sat at 0.2),
+against an arm-bulge difference of 0.15; on M33 the arms at 64-160 px (15 patches) are left out at 28."""
+
+MIN_PATCHES = 3 + 1 / MAX_R_SCATTER**2
+"""A cell needs this many independent patches (its area over pi x the band's finer scale squared) for a correlation:
+r over n independent samples scatters by about 1 / sqrt(n - 3) (Fisher), and on two stacks sharing nothing the
+scatter is 0.6-1.3x that with patches taken as n. With 10 patches (scatter 0.38), M31 (10 vs 12 Dec, nucleus not
+saturated) read r -0.22 to -0.47 in four cells of 12-19 patches next to cells of 0.8-0.99; with 28, none."""
+
+BLACK_PILEUP = 0.001
+"""A stack with this share of its valid pixels at one channel's minimum value was clipped at black: float stacks have
+essentially no repeated values, and unclipped noise puts only its far tail at the minimum."""
+
+NOISE_RATIO_RANGE = (0.1, 10.0)
+"""Accepted sky noise of `weighted_colour`'s image over the stacks' sky noise. Images of one target on one flux scale
+differ by depth: the average of the two stacks is 1/sqrt(2), a stack 100x deeper 0.1. A flux-scale mistake is orders
+of magnitude off (16-bit ADU vs 0-1: 65535x; 8-bit: 256x), and would otherwise put every pixel in the wrong level."""
+
+
+@dataclass(frozen=True)
+class AgreementSettings:
+    """How `measure` splits colour into scale bands and brightness levels, and how `weighted_colour` rebuilds it."""
+
+    scales_px: tuple[float, ...] = (8.0, 16.0, 32.0, 64.0, 160.0)
+    """Gaussian sigmas, px of the full image. Each consecutive pair is one band (colour that changes between those
+    scales); the last scale is the base, kept whole by `weighted_colour`. The M31 three-night final used these."""
+    bin: int = 4
+    """Pixels are averaged in `bin` x `bin` blocks before blurring: faster, and fine for scales of 8 px and more."""
+    level_edges: tuple[float, ...] | None = None
+    """Brightness level edges, in sky-noise sigmas above the sky. Agreement is measured per level because faint
+    parts are noisier: the same band can be real in a galaxy core and noise in its outskirts. None (default): bins
+    `LEVEL_STEP` x wide from `LEVEL_FLOOR_SIGMA` up to the brightest pixel of the target; how bright a target gets
+    in sky sigmas depends on the target and on the stack's depth, so no fixed set fits all."""
+    floor_sigma: float = 0.3
+    """Channels are floored at this many sky-noise sigmas before taking logs (the M31 measurement's floor)."""
+    stride: int = 3
+    """Every `stride`-th selected pixel goes into a correlation: blurred neighbours are not independent anyway."""
+    min_patches: float = MIN_PATCHES
+    """Cells with fewer independent patches at the band's finer scale get no correlation (NaN). `weighted_colour`
+    gives them the share of the nearest measured level; a band measured at no level gets share 0 (its colour counts
+    as not shown to be real). The default keeps every measured r within ~0.2 (`MAX_R_SCATTER`). Patches count the
+    target's area at each level, so small or faint targets have few: two nights of M33 (~75 x 30 s each, 0.6 degree
+    galaxy, 1.9"/px) hold 15-23 at 64-160 px, M31 and M42 well over 28. Lower it for such a target and read
+    `Agreement.scatter` for what each cell then carries (19 patches: ~0.25; 10: ~0.38). Below ~10 a single cell can
+    read anything (M31: 5 and 8 patches read -0.79 and +0.29 next to 0.96-0.99)."""
+    min_weight: float = 0.4
+    """A pixel is used where the blurred mask (at the smallest scale) is above this: enough valid neighbours."""
+    sky_quantile: float = 0.25
+    """The sky is measured on the faintest `sky_quantile` of the valid pixels."""
+    reference_px: float = 32.0
+    """Without a `reference` map, a pixel's level is set by the mean luminance of the two stacks blurred at this
+    sigma, px."""
+    fine_share: float = 0.0
+    """`weighted_colour`: how much colour finer than the smallest scale to keep. 0 (default) replaces it with the
+    colour at the smallest scale; 1 keeps it untouched. Nothing measures it, so the default leaves it out."""
+
+    def __post_init__(self):
+        s = self.scales_px
+        if len(s) < 2 or min(s) <= 0 or any(b <= a for a, b in itertools.pairwise(s)):
+            raise ValueError(f"scales_px must be at least two increasing positive sigmas, got {s}")
+        if not isinstance(self.bin, (int, np.integer)) or self.bin < 1:
+            raise ValueError(f"bin must be a positive integer, got {self.bin!r}")
+        e = (1.0, 2.0) if self.level_edges is None else self.level_edges
+        if len(e) < 2 or e[0] <= 0 or any(b <= a for a, b in itertools.pairwise(e)):
+            raise ValueError(f"level_edges must be at least two increasing values above 0, got {e}")
+        if self.floor_sigma < 0 or self.reference_px <= 0:
+            raise ValueError("reference_px must be > 0, floor_sigma >= 0")
+        if not isinstance(self.stride, (int, np.integer)) or self.stride < 1 or not self.min_patches > 0:
+            raise ValueError(f"stride must be an integer >= 1, min_patches > 0, got {self.stride!r}, {self.min_patches}")
+        if not 0 <= self.min_weight < 1 or not 0 < self.sky_quantile < 1 or not 0 <= self.fine_share <= 1:
+            raise ValueError("min_weight must be in [0, 1), sky_quantile in (0, 1), fine_share in [0, 1]")
+
+
+@dataclass(frozen=True)
+class AgreementRow:
+    """One cell of `Agreement.table`."""
+
+    index: str
+    """"t" (warm-blue) or "e" (green-pink)."""
+    level_lo: float
+    """Lower brightness edge, sky sigmas."""
+    level_hi: float
+    """Upper brightness edge, sky sigmas."""
+    scale_lo: float
+    """Finer scale of the band, px."""
+    scale_hi: float
+    """Coarser scale of the band, px."""
+    r: float
+    """Correlation of the band between the two stacks (NaN: fewer than `min_patches` independent patches, however
+    many pixels `n`)."""
+    share: float
+    """Share of the band that is real in the average of the two stacks."""
+    amplitude: float
+    """Standard deviation of the band in the first stack (index units)."""
+    n: int
+    """Pixels in the correlation."""
+
+
+@dataclass(frozen=True)
+class Agreement:
+    """What `measure` found: per colour index, brightness level and band. Arrays are (index, level, band)."""
+
+    r: np.ndarray
+    """Correlation between the two stacks; NaN where a cell has fewer than `settings.min_patches` patches."""
+    amplitude: np.ndarray
+    """Standard deviation of the band in the first stack; NaN where `r` is NaN (the cell was not measured)."""
+    n: np.ndarray
+    """Pixels used per cell (every `stride`-th)."""
+    patches: np.ndarray
+    """Independent patches per (level, band): the level's area in full-image pixels over pi x the band's finer
+    scale squared."""
+    level_edges_flux: np.ndarray
+    """The level edges used, in the stacks' own flux units above the sky (sky sigmas x `sky_noise`)."""
+    sky: np.ndarray
+    """Sky level per channel: the mean of each stack's sky plane, averaged over the two stacks, flux units."""
+    sky_noise: float
+    """Noise of the binned luminance in the sky, mean of the two stacks, flux units: the unit of the level edges."""
+    settings: AgreementSettings = field(default_factory=AgreementSettings)
+    """The settings it was measured with."""
+    saturated: float = 0.0
+    """Share of the frame left out as saturated."""
+
+    def real_share(self) -> np.ndarray:
+        """Share of each band that is real in the average of the two stacks: 2r / (1 + r) (Spearman-Brown for two
+        halves), clipped to 0..1; 0 where r is NaN."""
+        r = np.nan_to_num(self.r, nan=0.0)
+        return np.clip(2 * r / (1 + np.maximum(r, 0)), 0, 1)
+
+    @property
+    def scatter(self) -> np.ndarray:
+        """Expected scatter of each (level, band) cell's r, 1 / sqrt(patches - 3) (Fisher; on two stacks sharing
+        nothing, 0.6-1.3x the measured scatter); inf at 3 patches or fewer.
+
+        >>> ag.scatter[ag.patches < ag.settings.min_patches]  # what a lower min_patches would let in
+        """
+        with np.errstate(divide="ignore"):
+            return np.where(self.patches > 3, 1 / np.sqrt(np.maximum(self.patches - 3, 0)), np.inf)
+
+    def table(self) -> list[AgreementRow]:
+        """One row per index, level and band."""
+        share, e, sc = self.real_share(), self.level_edges_flux / self.sky_noise, self.settings.scales_px
+        return [
+            AgreementRow(INDICES[i], float(e[j]), float(e[j + 1]), sc[k], sc[k + 1], float(self.r[i, j, k]), float(share[i, j, k]),
+                         float(self.amplitude[i, j, k]), int(self.n[i, j, k]))
+            for i in range(len(INDICES)) for j in range(len(e) - 1) for k in range(len(sc) - 1)
+        ]
+
+
+def _valid(img, mask):
+    ok = np.isfinite(img).all(2) & (img != 0).any(2)  # (0, 0, 0): no data (Siril's convention, uncovered canvas)
+    if mask is None:
+        return ok
+    mask = np.asarray(mask, bool)
+    if mask.shape != ok.shape:
+        raise ValueError(f"mask must be (H, W) = {ok.shape}, got {mask.shape}")
+    return ok & mask
+
+
+def _saturated(img, ok, level, grow_px):
+    """Saturated pixels: any channel at or above `level`, grown by `grow_px` (the edge of a clipped area is clipped
+    in some subs). None: none."""
+    if level is None:
+        return np.zeros(ok.shape, bool)
+    hit = (np.where(ok[..., None], img, -np.inf) >= np.asarray(level, np.float32)).any(2)
+    r = int(np.ceil(grow_px))
+    return cv2.dilate(hit.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
+
+
+def _refuse_black_clipping(img, ok, name):
+    v = img[ok]
+    share = (v == v.min(0)).mean(0).max() if v.size else 0.0
+    if share >= BLACK_PILEUP:
+        raise ValueError(f"{name} looks clipped at black ({share:.1%} of its pixels at one channel's minimum): its sky "
+                         "noise, the unit of the levels, cannot be measured")
+
+
+def _binned(img, ok, b):
+    """Mask-weighted `b` x `b` block means (trailing rows and columns dropped), and the share of valid pixels."""
+    h, w = (img.shape[0] // b) * b, (img.shape[1] // b) * b
+    m = ok[:h, :w].astype(np.float32)
+    x = np.where(ok[..., None], img, 0)[:h, :w].astype(np.float32)
+    mb = m.reshape(h // b, b, w // b, b).mean((1, 3))
+    xb = (x * m[..., None]).reshape(h // b, b, w // b, b, -1).mean((1, 3)) / np.maximum(mb, 1e-6)[..., None]
+    return xb, mb
+
+
+def _blur(x, m, sigma):
+    """Mask-normalised Gaussian blur: off-frame and masked pixels count as missing, not as zeros."""
+    g = lambda v: cv2.GaussianBlur(v, (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
+    wm = g(m)
+    if x.ndim == 3:
+        return np.dstack([g(x[..., c] * m) for c in range(x.shape[2])]) / np.maximum(wm, 1e-6)[..., None], wm
+    return g(x * m) / np.maximum(wm, 1e-6), wm
+
+
+def _indices(c, floor):
+    lc = np.log(np.maximum(c, floor))
+    return np.stack([lc[..., 2] - lc[..., 0], 2 * lc[..., 1] - lc[..., 0] - lc[..., 2]])
+
+
+def _sky(xb, mb, s):
+    """Per-channel sky plane and the sky noise of the luminance, from the faintest valid binned pixels.
+
+    A plane, not a constant: a colour gradient left in both stacks would otherwise correlate between them and read
+    as real colour (a 5 ADU red-to-blue ramp under noise of 1 made pure noise 96-100 % "real"). The slope is a
+    least-squares fit with 3-sigma outliers clipped (faint stars); the level is the median of what is left, so the
+    faint end of the target and recoloured noise move it less than they move a mean."""
+    lum = xb.mean(2)
+    use = mb > 0.5
+    ref, _ = _blur(lum, use.astype(np.float32), s.reference_px / s.bin)
+    faint = use & (ref <= np.quantile(ref[use], s.sky_quantile))
+    yy, xx = np.nonzero(faint)
+    fit = fitting.FittingWithOutlierRemoval(fitting.LinearLSQFitter(), sigma_clip, niter=3, sigma=3.0)
+    planes = []
+    for c in range(xb.shape[2]):
+        v = xb[..., c][faint]
+        p = fit(models.Polynomial2D(1), xx, yy, v)[0]
+        p.c0_0 = p.c0_0.value + float(np.median(v - p(xx, yy)))
+        planes.append(p)
+    flat, _ = _blur(lum, use.astype(np.float32), s.scales_px[-1] / s.bin)
+    return planes, float(mad_std((lum - flat)[faint]))
+
+
+def _plane(planes, h, w, b=1):
+    """The sky planes on an (h, w) grid whose pixels are 1/`b` of the binned grid they were fitted on."""
+    y = ((np.arange(h, dtype=np.float32) - (b - 1) / 2) / b)[:, None]
+    x = ((np.arange(w, dtype=np.float32) - (b - 1) / 2) / b)[None, :]
+    return np.dstack([np.float32(p.c0_0.value) + np.float32(p.c1_0.value) * x + np.float32(p.c0_1.value) * y
+                      for p in planes])
+
+
+def _auto_edges(levels, s):
+    """Level edges `LEVEL_STEP` x apart from `LEVEL_FLOOR_SIGMA` up to the brightest of `levels` (sky sigmas, one
+    per binned pixel). Bins at the bright end are merged until the top one has `s.min_patches` at the finest band:
+    a few pixels far brighter than the rest would otherwise get bins nothing can measure."""
+    top = float(np.max(levels, initial=LEVEL_FLOOR_SIGMA))
+    bins = int(np.floor(np.log(top / LEVEL_FLOOR_SIGMA) / np.log(LEVEL_STEP))) + 1  # the last bin holds `top`
+    edges = LEVEL_FLOOR_SIGMA * LEVEL_STEP ** np.arange(max(bins, 1) + 1)
+    area = np.histogram(levels, edges)[0].astype(float) * s.bin**2
+    need = s.min_patches * np.pi * s.scales_px[0] ** 2
+    while len(area) > 1 and area[-1] < need:
+        area[-2] += area[-1]
+        area, edges = area[:-1], np.delete(edges, -2)
+    return edges
+
+
+def measure(a, b, mask=None, *, reference=None, saturation=None,
+            settings: AgreementSettings = AgreementSettings()) -> Agreement:
+    """Agreement of two independent stacks of one target, per colour index, brightness level and scale band.
+
+    a, b: (H, W, 3) linear RGB on the same grid (registered), colour-balanced the same way. Each stack's sky (a
+    plane per channel, from its faintest pixels) is measured and taken off; NaN pixels are treated as masked.
+    mask: (H, W) bool, True = use (stars off, both stacks covered). None: every finite pixel.
+    reference: (H, W) brightness above the sky, in the stacks' flux units, that sets each pixel's level, used as
+    given (binned to the measuring grid). A starless stack, smoothed, is the best choice: no star holes, less
+    noise. None: the two stacks' mean luminance blurred at `settings.reference_px`.
+    saturation: the clip level in the stacks' units (one value or one per channel); pixels with a channel at or above
+    it in either stack are left out, grown by the smallest scale. Clipped colour is flat and correlates at random.
+    Take about 90 % of the sensor's white level in the stacks' units: flat-field division spreads a clipped area
+    over several percent below it (M42, 12-bit Lumix G9: the clipped core spans 90-100 % of the maximum, and no
+    two pixels share the maximum, so a stack alone does not show where it clipped). None: nothing is left out.
+    Pixels that are (0, 0, 0) count as missing. Raises ValueError if a stack looks clipped at black.
+
+    Every pixel counts, however strongly coloured: rare strong colour (star clouds, a dust lane) is signal, and a
+    robust cut on the colour itself would throw it away (measured on M31: the bulge's 24 px band fell from 0.93 to
+    0.80). Mask stars and bad pixels instead.
+
+    >>> ag = measure(night1, night2, mask)
+    >>> ag.real_share()[0]  # warm-blue: (level, band) shares
+    """
+    a, b = np.asarray(a, np.float32), np.asarray(b, np.float32)
+    if a.shape != b.shape or a.ndim != 3 or a.shape[2] != 3:
+        raise ValueError(f"a and b must both be (H, W, 3) on one grid, got {a.shape} and {b.shape}")
+    s = settings
+    ok = _valid(a, mask) & _valid(b, None)
+    _refuse_black_clipping(a, ok, "a")
+    _refuse_black_clipping(b, ok, "b")
+    sat = _saturated(a, ok, saturation, s.scales_px[0]) | _saturated(b, ok, saturation, s.scales_px[0])
+    saturated = float((sat & ok).mean())
+    ok &= ~sat
+    ab, mb = _binned(a, ok, s.bin)
+    bb, _ = _binned(b, ok, s.bin)
+    planes_a, noise = _sky(ab, mb, s)
+    planes_b, noise_b = _sky(bb, mb, s)
+    sky_a, sky_b = _plane(planes_a, *mb.shape), _plane(planes_b, *mb.shape)
+    noise, sky = (noise + noise_b) / 2, (sky_a.mean((0, 1)) + sky_b.mean((0, 1))) / 2
+    if not noise > _ROUNDING * max(float(np.abs(sky).max()), 1e-30):
+        raise ValueError("no sky noise in the faintest pixels: levels are in sky-noise units, so the stacks need sky")
+    ab, bb = ab - sky_a, bb - sky_b
+    m = (mb > 0.5).astype(np.float32)
+    if reference is None:
+        ref, _ = _blur((ab + bb).mean(2) / 2, m, s.reference_px / s.bin)
+    else:
+        reference = np.asarray(reference, np.float32)
+        if reference.shape != a.shape[:2]:
+            raise ValueError(f"reference must be {a.shape[:2]}, got {reference.shape}")
+        ref = _binned(reference[..., None], np.isfinite(reference), s.bin)[0][..., 0]
+    floor = s.floor_sigma * noise
+    idx = []
+    for x in (ab, bb):
+        per_scale = [_indices(_blur(x, m, q / s.bin)[0], floor) for q in s.scales_px]
+        idx.append(np.stack([per_scale[k] - per_scale[k + 1] for k in range(len(per_scale) - 1)], 1))
+    use = (m > 0) & (_blur(m, m, s.scales_px[0] / s.bin)[1] > s.min_weight)
+    edges = np.asarray(s.level_edges if s.level_edges is not None else _auto_edges(ref[use] / noise, s), float) * noise
+    shape = (len(INDICES), len(edges) - 1, len(s.scales_px) - 1)
+    r, amp, n = np.full(shape, np.nan), np.full(shape, np.nan), np.zeros(shape, int)
+    patches = np.zeros(shape[1:])
+    for j in range(len(edges) - 1):
+        cell = use & (ref >= edges[j]) & (ref < edges[j + 1])
+        patches[j] = cell.sum() * s.bin**2 / (np.pi * np.asarray(s.scales_px[:-1]) ** 2)
+        for i in range(len(INDICES)):
+            for k in range(shape[2]):
+                u, v = idx[0][i, k][cell][:: s.stride], idx[1][i, k][cell][:: s.stride]
+                n[i, j, k] = u.size
+                if patches[j, k] >= s.min_patches and u.size > 2 and u.std() > 0 and v.std() > 0:
+                    r[i, j, k] = np.corrcoef(u, v)[0, 1]
+                    amp[i, j, k] = u.std()
+    return Agreement(r, amp, n, patches, edges, sky, noise, s, saturated)
+
+
+def _rgb_from(lum, t, e):
+    """Channels with mean `lum` and colour indices t, e (ln R = -t/2 - e/6, ln G = e/3, ln B = t/2 - e/6)."""
+    c = np.stack([np.exp(-t / 2 - e / 6), np.exp(e / 3), np.exp(t / 2 - e / 6)], -1)
+    return lum[..., None] * c / c.mean(-1, keepdims=True)
+
+
+def weighted_colour(image, agreement: Agreement, mask=None) -> np.ndarray:
+    """`image` with its colour rebuilt from the share of each band that `agreement` found real.
+
+    For each index (t and e) the colour at the base scale is kept whole; each band is added back times its real
+    share at that pixel's brightness (interpolated in log brightness between the level bins' centres); colour finer
+    than the smallest scale is added times `settings.fine_share`. Brightness (the channel mean) is unchanged.
+
+    image: (H, W, 3) linear, starless (stars' colour was never measured), on the same flux scale as the two stacks
+    `agreement` was measured on, e.g. their average or a deeper stack put in the same units, and at the same pixel
+    scale. Its own sky plane is measured and kept. Raises ValueError if its sky noise is not within
+    `NOISE_RATIO_RANGE` of the stacks' (a different flux scale). mask: (H, W) bool, True = use; masked and NaN
+    pixels are left out of the blurs and keep their input values. Pixels whose colour was not measurable (a channel
+    at the floor at some scale, or the brightness blurred at the smallest scale at the floor: empty sky) keep their
+    input. Every other pixel gets the rebuilt colour scaled to its own brightness; one at or below zero brightness
+    (noise) has no colour to carry and comes out grey at that brightness. Levels are looked up from this image's
+    luminance blurred at `settings.reference_px`, also when `measure` was given a `reference`. Returns a new
+    float32 array.
+
+    >>> clean = weighted_colour((night1_starless + night2_starless) / 2, measure(night1, night2, mask))
+    """
+    img = np.asarray(image, np.float32)
+    if img.ndim != 3 or img.shape[2] != 3:
+        raise ValueError(f"image must be (H, W, 3), got {img.shape}")
+    s = agreement.settings
+    ok = _valid(img, mask)
+    xb, mb = _binned(img, ok, s.bin)
+    planes, own_noise = _sky(xb, mb, s)
+    ratio = own_noise / agreement.sky_noise
+    if not NOISE_RATIO_RANGE[0] <= ratio <= NOISE_RATIO_RANGE[1]:
+        raise ValueError(f"image sky noise is {ratio:.3g}x the stacks': not on their flux scale (accepted "
+                         f"{NOISE_RATIO_RANGE[0]:g}-{NOISE_RATIO_RANGE[1]:g}x)")
+    xb = xb - _plane(planes, *mb.shape)
+    m = (mb > 0.5).astype(np.float32)
+    floor = s.floor_sigma * agreement.sky_noise
+    blurred = [_blur(xb, m, q / s.bin)[0] for q in s.scales_px]
+    per_scale = [_indices(c, floor) for c in blurred]
+    floored = np.any([(c <= floor).any(2) for c in blurred], 0)  # colour not measurable: leave the pixel alone
+    ref, _ = _blur(xb.mean(2), m, s.reference_px / s.bin)
+    e = agreement.level_edges_flux
+    centres = np.log(np.sqrt(e[:-1] * e[1:]))
+    lr = np.log(np.maximum(ref, e[0] * 1e-6))
+    share = agreement.real_share()
+    rebuilt = per_scale[-1].copy()
+    measured = np.isfinite(agreement.r)
+    for k in range(len(per_scale) - 1):
+        for i in range(len(INDICES)):
+            got = measured[i, :, k]
+            if not got.any():
+                continue  # nothing measured this band at any level: share 0
+            w = np.interp(lr, centres[got], share[i, got, k]).astype(np.float32)
+            rebuilt[i] += w * (per_scale[k][i] - per_scale[k + 1][i])
+    h, w = xb.shape[0] * s.bin, xb.shape[1] * s.bin
+    up = lambda x: cv2.resize(x.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+    full = np.pad(np.stack([up(rebuilt[i]) for i in range(2)], -1), ((0, img.shape[0] - h), (0, img.shape[1] - w), (0, 0)),
+                  mode="edge")
+    sky = _plane(planes, *img.shape[:2], s.bin)
+    x = np.where(ok[..., None], img, 0) - sky
+    if s.fine_share:
+        finest = np.pad(np.stack([up(per_scale[0][i]) for i in range(2)], -1),
+                        ((0, img.shape[0] - h), (0, img.shape[1] - w), (0, 0)), mode="edge")
+        full += s.fine_share * (np.moveaxis(_indices(x, floor), 0, -1) - finest)
+    lum = x.mean(2)
+    floored_full = np.pad(cv2.resize(floored.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST),
+                          ((0, img.shape[0] - h), (0, img.shape[1] - w)), mode="edge") > 0
+    smooth = np.pad(up(blurred[0].mean(2)), ((0, img.shape[0] - h), (0, img.shape[1] - w)), mode="edge")
+    change = ok & (smooth > floor) & ~floored_full  # colour measured at the pixel's blurred brightness
+    out = img.copy()
+    lc = lum[change]  # the colour scales with the pixel's own brightness; at or below zero it has none: grey
+    out[change] = (_rgb_from(np.maximum(lc, 0), full[change][:, 0], full[change][:, 1]) + np.minimum(lc, 0)[:, None]
+                   + sky[change])
+    return out
