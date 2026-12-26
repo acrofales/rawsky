@@ -21,7 +21,8 @@ classifiers = [
 ]
 # opencv-python-headless: with opencv-python also installed the two clash (same cv2 module); keep one. CI pins one
 # build because some test literals depend on it.
-dependencies = ["numpy>=2", "astropy>=6", "opencv-python-headless", "scipy", "photutils>=2.2"]
+# Lower bounds: the oldest versions the test suite passes on (CI, Python 3.11). photutils 2.2 fails the PSF tests.
+dependencies = ["numpy>=2", "astropy>=6.1", "opencv-python-headless", "scipy>=1.13", "photutils>=2.3"]
 
 [project.urls]
 Repository = "https://github.com/acrofales/rawsky"

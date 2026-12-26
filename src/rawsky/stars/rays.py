@@ -293,7 +293,8 @@ def find_ray_stars(img, stars, *, sat, noise, settings: RayFindSettings | None =
         below = np.nonzero((np.arange(max_r + 1) > r_in) & (np.asarray(prof) - sky < fs.extent_sigma * noise))[0]
         r_out = int(below[0]) if len(below) else int(max_r)
         out.append((cx, cy, g[i], r_in, r_out))
-    return Table(rows=out, names=("x", "y", "g", "r_in", "r_out"), dtype=(float, float, float, float, int))
+    cols = list(zip(*out)) or [()] * 5  # columns, not rows: astropy 6 refuses an empty rows list
+    return Table([np.array(c, t) for c, t in zip(cols, (float, float, float, float, int))], names=("x", "y", "g", "r_in", "r_out"))
 
 
 def protect_mask(shape, stars, x, y, r_out, *, settings: DeraySettings | None = None) -> np.ndarray:

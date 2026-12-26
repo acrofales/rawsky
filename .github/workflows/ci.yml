@@ -6,13 +6,17 @@ jobs:
     strategy:
       matrix:
         python: ["3.11", "3.13"]
+        floors: [""]
+        include:  # the oldest versions pyproject allows
+          - python: "3.11"
+            floors: "numpy==2.0.* astropy==6.1.* photutils==2.3.* scipy==1.13.*"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       # pinned: golden literals depend on this OpenCV build
-      - run: pip install -e ".[dev]" opencv-python-headless==5.0.0.93
+      - run: pip install -e ".[dev]" opencv-python-headless==5.0.0.93 ${{ matrix.floors }}
       - run: ruff check .
       - run: coverage run -m pytest -m "not siril"
       - run: coverage report  # fails below fail_under in .coveragerc
