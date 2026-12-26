@@ -35,10 +35,17 @@ SOFTEN_PX = 1.5
 FIT_PERCENTILE = 90
 CLIP_ROUNDS, CLIP_SIGMA = 5, 3
 _FULL_WEIGHT = 0.99
-"""`fit_scale` uses only pixels where both layers' valid ramps (wx, wr) exceed this: off their feathered edges, where a layer is
-partly missing."""
+"""`fit_scale` uses only pixels where both layers' valid ramps (wx, wr) exceed this: off their feathered edges, where
+a layer is partly missing. Taken from the original code; not measured."""
 _FIT_STRIDE = 7
-"""`fit_scale` fits every 7th selected pixel, for speed."""
+"""`fit_scale` fits every 7th selected pixel, for speed (as in the original code): its statistical error is sqrt(7)
+times that of a fit to every pixel; the brackets' fits are still within 2 % of the truth."""
+_WINDOW_ROWS = (0.25, 0.75)
+"""`window` picks its columns on this band of rows (the middle half): a turned layer's uncovered wedges sit in the
+corners. A judgment; `window` raises when the band finds no covered column."""
+MIN_FIT_PIXELS = 100
+"""`fit_scale` raises with fewer pixels to fit: three once gave a scale of 4.0 for 2.0. A judgment, below the 364
+pixels or more of the test brackets' fits, which are all within 2 % of the truth."""
 
 
 def valid_ramp(img, sat, lo=RAMP_LO, hi=RAMP_HI, *, margin_px=MARGIN_PX, soften_px=SOFTEN_PX):
@@ -86,6 +93,7 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
         seeing differences, hot pixels. 0 rounds = a plain least-squares fit. One sigma for all levels although
         noise grows with signal (M42: 0.47 ADU on sky, 2.4 at 800-3000 ADU): a clip per level moved the scale
         < 0.5 % on four scenes, so it is kept simple.
+    Raises ValueError with fewer than `MIN_FIT_PIXELS` pixels to fit.
     Limit: `ref` must be the cleaner layer, its noise small next to its signal range over the fitted pixels
     (a deeper stack). A long layer as noisy as its own signal biases the scale high (Hyades test: 23 for 12).
     """
@@ -94,6 +102,8 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
         raise ValueError(f"need 0 <= percentile < 100, clip_rounds >= 0 and clip_sigma > 0; got {percentile}, {clip_rounds}, {clip_sigma}")
     g, r = x[..., 1], ref[..., 1]
     ok = (wx > _FULL_WEIGHT) & (wr > _FULL_WEIGHT)
+    if ok.sum() < MIN_FIT_PIXELS:
+        raise ValueError(f"too few pixels unclipped in both layers to fit the scale ({ok.sum()}, need {MIN_FIT_PIXELS})")
     sel = ok & (r > np.percentile(r[ok], percentile))
     gs, rs = g[sel][::_FIT_STRIDE], r[sel][::_FIT_STRIDE]
     for _ in range(int(clip_rounds)):
@@ -101,6 +111,9 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
         res = gs - (c * rs + d)
         k = np.abs(res) < clip_sigma * mad0(res)
         gs, rs = gs[k], rs[k]
+    if len(gs) < MIN_FIT_PIXELS:
+        raise ValueError(f"too few pixels left to fit the scale ({len(gs)} after the percentile cut and clipping, need "
+                         f"{MIN_FIT_PIXELS}): lower `percentile`, or the short layer has too little unclipped signal")
     c, d = np.polyfit(rs, gs, 1)
     return 1 / c, -d / c, len(gs)
 
@@ -108,7 +121,8 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
 def window(cover):
     """Rectangle fully inside `cover` (a rotated layer leaves uncovered wedges): (rows, columns) slices."""
     h = cover.shape[0]
-    xs = np.nonzero(cover[h // 4 : 3 * h // 4].all(0))[0]
+    lo, hi = (int(h * f) for f in _WINDOW_ROWS)
+    xs = np.nonzero(cover[lo:hi].all(0))[0]
     ys = np.nonzero(cover[:, xs].all(1))[0] if len(xs) else xs
     if not len(ys):
         raise ValueError("no column is covered through the middle half of the rows: the layers do not overlap enough "

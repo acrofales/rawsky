@@ -120,3 +120,14 @@ def test_siril_reads_bayerpat_for_the_top_down_image(tmp_path, height, roworder)
     rgb, _ = read_fits(next((tmp_path / "out").glob("db_*.fit*")))
     r, g, b = (rgb[4:-4, 4:-4, c].mean() for c in range(3))
     assert r == pytest.approx(0.8, abs=0.01) and g == pytest.approx(0.1, abs=0.01) and b == pytest.approx(0.1, abs=0.01)
+
+
+@pytest.mark.parametrize("norm", ["add", "addscale", "mul", "mulscale"])
+def test_siril_stacks_with_each_normalisation(tmp_path, norm):
+    from rawsky import siril
+
+    rng = np.random.default_rng(0)
+    for i in range(5):
+        write_fits(tmp_path / f"s{i + 1:05d}.fit", (0.2 + 0.01 * rng.standard_normal((64, 64, 3))).astype(np.float32))
+    siril.run("link s -out=.\n" + siril.stack_command("s_", "o", normalisation=norm) + "\n", tmp_path, retries=0)
+    assert (tmp_path / "o.fit").is_file()

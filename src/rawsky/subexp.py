@@ -23,6 +23,9 @@ time).
 Our rule of thumb: the sky swamps read noise once sky variance is about 5x read variance (SkyRead.ratio >= 5). From
 there, halving the sub costs only ~14 % of exposure time, and `SkyRead.table` shows the cost at other lengths. The
 module reports the numbers and leaves the choice of sub length to you.
+
+Where it fails: a patch on nebula or galaxy counts their light as sky; darks at another ISO or exposure than the
+lights misstate the read noise; lights no noisier than the darks, or the same dark passed twice, raise.
 """
 
 from dataclasses import dataclass
@@ -84,6 +87,7 @@ class SkyRead:
 
 def green_sites(cfa, pattern: BayerPattern | str, patch=PATCH) -> np.ndarray:
     """The patch's pixels on one green site of the Bayer grid (sites counted from the frame's top left)."""
+    _check.plane("cfa", cfa)
     try:
         pattern = BayerPattern(pattern)
     except ValueError:
@@ -92,14 +96,9 @@ def green_sites(cfa, pattern: BayerPattern | str, patch=PATCH) -> np.ndarray:
         ) from None
     ys, xs = patch
     y0, x0 = ys.start or 0, xs.start or 0
-    if (
-        ys.stop > cfa.shape[0]
-        or xs.stop > cfa.shape[1]
-        or y0 < 0
-        or x0 < 0
-        or ys.stop - y0 < 4
-        or xs.stop - x0 < 4
-    ):
+    y1 = cfa.shape[0] if ys.stop is None else ys.stop  # an open end runs to the frame's edge
+    x1 = cfa.shape[1] if xs.stop is None else xs.stop
+    if y1 > cfa.shape[0] or x1 > cfa.shape[1] or y0 < 0 or x0 < 0 or y1 - y0 < 4 or x1 - x0 < 4:
         raise ValueError(f"patch {patch} does not fit in a {cfa.shape} frame: pass patch=(slice(...), slice(...)) on "
                          "empty sky inside it (the default suits frames of at least 700 x 700 px)")
     i = pattern.index("G")  # first green site, row by row
@@ -145,6 +144,8 @@ def sky_read(
         green_sites(f, pattern, patch) for f in (light1, light2, dark1, dark2)
     )
     read, total = pair_noise(D1, D2), pair_noise(L1, L2)
+    if read == 0:
+        raise ValueError("the two darks do not differ (the same frame twice?): pass two separate darks")
     ratio = (total**2 - read**2) / read**2
     if ratio <= 0:
         raise ValueError(f"the lights are no noisier than the darks ({total:.3g} against {read:.3g}): the sky noise is "

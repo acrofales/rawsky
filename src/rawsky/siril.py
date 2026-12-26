@@ -2,7 +2,25 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Siril bridge: FITS in/out, registration, stack command, script runner."""
+"""Siril bridge: FITS in and out, registration matrices, the stack command, and a script runner.
+
+`read_fits` and `write_fits` give and take arrays top-down (row 0 at the top) whatever row order the file stores
+(Siril writes bottom-up, with ROWORDER), and keep the Bayer keywords right for those arrays. `read_registration`
+reads a sequence's 3x3 matrices for the same arrays, `wrong_matches` flags matrices no real registration gives,
+`stack_command` builds a stack line, and `run` runs a script with siril-cli and raises when Siril fails or logs that
+it ignored a flag.
+
+Where it fails: row order, BAYERPAT and the registration matrices were measured on Siril 1.4.5 only (run the tests
+marked ``siril``, with RAWSKY_SIRIL set, on another version). The matrices need ``setref`` before ``register``, or
+``register -2pass`` (otherwise `read_registration` raises); frames stored top-down need ``top_down_files=True``.
+`run` retries only Siril's access-violation crash on Windows.
+
+Usage
+-----
+>>> img, header = read_fits("pp_light_00001.fit")  # top-down, 0-1 for float files
+>>> log = run("cd lights\nconvert light\n" + stack_command("light", "stack"), "C:/night")
+>>> h = read_registration("db_pp_light_.seq", rebase=True)[i]  # after register -2pass, setref: sub i -> reference
+"""
 
 import os
 import re
@@ -17,6 +35,8 @@ import numpy as np
 from astropy.io import fits
 
 from rawsky.debayer import BayerPattern
+
+from . import _check
 
 _ACCESS_VIOLATION = 0xC0000005
 _LOG_TAIL = 2000  # characters of Siril's log a SirilError quotes: the last lines, where Siril says what failed
@@ -166,24 +186,41 @@ class Rejection(StrEnum):
     GESD = "g"  # generalized extreme Studentized deviate
 
 
+class Normalisation(StrEnum):
+    """`stack_command`'s ``-norm=`` choices, the four Siril 1.4.5 accepts. Siril reads any other value as no
+    normalisation, and then ignores ``-weight=noise`` (checked on Siril 1.4.5)."""
+
+    ADD = "add"
+    ADDSCALE = "addscale"
+    MUL = "mul"
+    MULSCALE = "mulscale"
+
+
 REJ_DEFAULTS = {Rejection.PERCENTILE: (0.2, 0.1), Rejection.GESD: (0.3, 0.05)}
 """`stack_command`'s rej_params where Siril's range is 0-1: Siril 1.4.5's own defaults, as its error message gives
 them. Every other method: 3 3."""
 
 
 def stack_command(
-    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: Rejection | str = Rejection.WINSORIZED, rej_params: tuple | None = None
+    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: Rejection | str = Rejection.WINSORIZED, rej_params: tuple | None = None,
+    normalisation: Normalisation | str = Normalisation.ADD,
 ) -> str:
-    """Siril stack line for masked, scaled frames (zeros ignored, add-normalised, 32-bit out).
+    """Siril stack line for masked, scaled frames (zeros ignored, normalised, 32-bit out).
 
     `rejection`: a `Rejection` (or its letter). `rej_params` (low, high): its two numbers, as Siril reads them: sigmas
     for sigma, MAD, median, winsorized and linear fit; fractions for percentile; significance and outlier fraction
     for generalized ESD, both of these strictly between 0 and 1 (Siril refuses others). Ignored for none. Default
     `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated. `weight`: see
-    `rawsky.transparency.scales`.
+    `rawsky.transparency.scales`. `normalisation`: a `Normalisation` (or its name); default additive, with which the
+    same stacks were validated: the frames are already scaled to one transparency (`rawsky.transparency.scales`),
+    so only their sky levels differ.
 
     >>> run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)
     """
+    try:
+        normalisation = Normalisation(normalisation)
+    except ValueError:
+        raise ValueError(f"normalisation must be one of {[n.value for n in Normalisation]}, got {normalisation!r}") from None
     if weight not in ("noise", "nbstack"):
         raise ValueError(f"weight must be 'noise' or 'nbstack', got {weight!r}")
     try:
@@ -199,7 +236,7 @@ def stack_command(
         if rejection in (Rejection.PERCENTILE, Rejection.GESD) and not all(v < 1 for v in rej_params):
             raise ValueError(f"rej_params for {rejection.name.lower()} must be between 0 and 1, got {rej_params!r}")
         rej = f"rej {rejection.value} {rej_params[0]:g} {rej_params[1]:g}"
-    return f"stack {seq} {rej} -norm=add -weight={weight} -32b -out={out}"
+    return f"stack {seq} {rej} -norm={normalisation.value} -weight={weight} -32b -out={out}"
 
 
 class SirilError(RuntimeError):
@@ -319,6 +356,9 @@ def wrong_matches(mats, shape, tol: float = MATCH_TOL) -> list[int]:
     In the centre and the corners the scale must be within `tol` of 1 in every direction, and the image
     must not be mirrored. A count of matched stars does not show this: a fit that shrinks the frame to
     one point matches every star. Raise `tol` for subs from different focal lengths."""
+    for m in mats:
+        if m is not None:
+            _check.matrix3("mats[i]", m)
     h, w = shape
     bad = []
     for i, m in enumerate(mats):

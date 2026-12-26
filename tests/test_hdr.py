@@ -261,3 +261,21 @@ def test_mono_layers_are_refused_with_a_clear_message():
     img = np.ones((50, 50), np.float32)
     with pytest.raises(ValueError, match="RGB"):
         hdr.merge([(img, 1.0, 1.0), (img, 10.0, 1.0)], sat=0.9)
+
+
+def test_fit_scale_refuses_too_few_pixels_to_fit():
+    """Three usable pixels once gave a scale of 4.0 for a true 2.0 with only numpy's warnings: too few to fit raises."""
+    x = np.random.default_rng(0).normal(0.1, 0.01, (200, 200, 3)).astype(np.float32)
+    full = np.ones((200, 200), np.float32)
+    for n in (0, 3):
+        wx = np.zeros((200, 200), np.float32)
+        wx[0, :n] = 1
+        with pytest.raises(ValueError, match="too few"):
+            hdr.fit_scale(x, 2 * x, wx, full)
+
+
+def test_fit_scale_refuses_a_percentile_cut_that_leaves_too_few():
+    x = np.random.default_rng(0).normal(0.1, 0.01, (200, 200, 3)).astype(np.float32)
+    full = np.ones((200, 200), np.float32)
+    with pytest.raises(ValueError, match="after the percentile cut"):
+        hdr.fit_scale(x, 2 * x, full, full, percentile=99.9)  # 40 pixels above it, 6 after the stride

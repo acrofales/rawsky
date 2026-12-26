@@ -21,6 +21,12 @@ Where it fails: the card assumes the image's colour scale is already balanced to
 used); it says nothing about how saturated the colours are, only about their order and side. The glow check
 needs a halo brighter than the sky noise in more than half of its sectors (five of the default eight).
 
+Usage
+-----
+>>> result = colour.colour_stars(img, stars, score_g_max=14)
+>>> card = report_card(result.t, stars["bp_rp"][result.fluxes.index], white=0.0, nn=result.fluxes.nn)
+>>> print(f"{100 * card.wrong:.1f} % on the wrong side, Spearman {card.spearman:.2f}")
+
 Measured on synthetic twins of real fields (each rebuilt from its Gaia positions and magnitudes with its own
 measured PSF, colour, noise and saturation), where every star's true colour is known.
 """
@@ -207,6 +213,8 @@ def report_card(
     >>> card = report_card(t, gaia["bp_rp"], white=w, nn=nn)
     >>> print(f"{100 * card.wrong:.1f} % on the wrong side, Spearman {card.spearman:.2f}")
     """
+    if nn is not None:
+        _check.one_length(t=t, nn=nn)
     cs = settings or CardSettings()
     t, bp = np.asarray(t, float), np.asarray(bp_rp, float)
     if t.shape != bp.shape:
@@ -293,6 +301,7 @@ def glow(
     >>> flags = glow(rgb, bright_xy, sky=sky, floor=GLOW_FLOOR_SIGMA * noise.max(), others=all_xy) > GLOW_FLAG
     """
     _check.rgb("img", img)
+    _check.points("stars_xy", stars_xy)
     gs = settings or GlowSettings()
     R = int(np.ceil(max(r.r_out for r in gs.rings)))
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1]

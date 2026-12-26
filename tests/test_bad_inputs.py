@@ -11,6 +11,7 @@ from astropy.table import Table
 
 from rawsky import hdr as H
 from rawsky import pattern as P
+from rawsky import siril as SI
 from rawsky import streaks as S
 from rawsky import subexp as X
 from rawsky import transparency as T
@@ -53,6 +54,18 @@ CASES = {
     "blended no columns": (lambda: G.blended(Table({"x": [1.0]}), pixel_scale=1.0), "needs columns"),
     "find_ray_stars no g": (lambda: R.find_ray_stars(rgb, no_g, sat=1.0, noise=0.01), "needs columns.*'g'"),
     "find_ray_stars dict no g": (lambda: R.find_ray_stars(rgb, {"x": [50.0], "y": [50.0]}, sat=1.0, noise=0.01), "needs columns.*'g'"),
+    "bad_mask RGB": (lambda: P.bad_mask(rgb, 0.5), r"stack_g must be \(H, W\)"),
+    "ok_mask RGB bad": (lambda: P.ok_mask(rgb, np.eye(3), (200, 200)), r"bad must be \(H, W\)"),
+    "corrected_dark RGB": (lambda: P.corrected_dark(rgb, mono), r"dark must be \(H, W\)"),
+    "corrected_dark pairs": (lambda: P.corrected_dark(mono, mono[:100]), "one shape"),
+    "combine pairs": (lambda: P.combine(mono, mono[:100], mono, mono[:100]), "one shape"),
+    "green_sites RGB": (lambda: X.green_sites(rgb, "RGGB", patch=(slice(0, 100), slice(0, 100))), r"cfa must be \(H, W\)"),
+    "measure flux per star": (lambda: T.measure(mono, np.array([[50.0, 50.0], [100.0, 100.0]]), [1.0], np.eye(3)), "one length"),
+    "report_card nn length": (lambda: K.report_card(np.zeros(10), np.zeros(10), white=0.0, nn=np.zeros(3)), "one length"),
+    "glow positions": (lambda: K.glow(rgb, np.array([[50.0, 60.0, 70.0], [50.0, 60.0, 70.0]])), r"stars_xy must be \(N, 2\)"),
+    "shrink lengths": (lambda: C.shrink(np.zeros(10), np.ones((5, 3)), np.ones(10), np.ones(3)), "one length"),
+    "Painter.apply t_map": (lambda: C.Painter.apply(rgb, np.zeros((100, 100))), "one shape"),
+    "wrong_matches 2x2": (lambda: SI.wrong_matches([np.eye(2)], (100, 100)), "3x3"),
 }
 
 
