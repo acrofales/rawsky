@@ -16,6 +16,9 @@ about 0.16 s per sub for 1000 stars on a 20 Mpx frame (10x the earlier hand-roll
 Assumptions: one transparency per sub (thin uniform haze; see `scales` for patchy cloud); the reference is a clear
 sub, ideally the sharpest; the stars are unsaturated (pass `sat`, or keep stars peaking under half the maximum).
 
+Where it fails: patchy cloud (stars dimmed unevenly: `Transparency.scatter` above ~0.1); a sub Siril did not register
+(`measure` raises); fewer than `MIN_STARS` usable stars (NaN). On a frame clipped at 0 pass ``mask_zeros=False``.
+
 Usage
 -----
 Register the debayered subs with Siril (``register db_pp_light_ -2pass``, then ``setref db_pp_light_ 7``, the
@@ -139,6 +142,7 @@ def measure(
 
     >>> t = measure(sub_g, ref_xy, ref_flux, H[i])
     """
+    _check.one_length(ref_xy=ref_xy, ref_flux=ref_flux)
     if h_sub_to_ref is None:
         raise ValueError("no registration matrix for this sub (siril.read_registration gives None for a sub Siril did "
                          "not register): leave the sub out")

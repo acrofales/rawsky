@@ -7,6 +7,10 @@
 Use it on calibrated CFA subs (Siril's ``preprocess`` without ``-debayer``), before registration, and hand Siril
 the debayered RGB frames to register and stack. See `bilinear` for why Siril's own debayer is not used for stars.
 
+Where it fails: a wrong Bayer pattern puts the colours on the wrong pixels without an error (pass the header's BAYERPAT, read with
+`rawsky.siril.read_fits`). Bilinear interpolation softens detail at the pixel scale; it is chosen to keep each
+star's flux in every channel, not for sharpness.
+
 Usage
 -----
 >>> cfa, hdr = siril.read_fits("pp_light_00001.fit")  # calibrated, still CFA

@@ -543,3 +543,20 @@ def test_world_to_pixel_wants_the_header_not_a_wcs():
 
     with pytest.raises(TypeError, match="header"):
         siril.world_to_pixel(WCS(naxis=2), SkyCoord(0, 0, unit="deg"), 100)
+
+
+def test_stack_command_takes_sirils_normalisation():
+    from rawsky import siril
+
+    assert " -norm=add " in siril.stack_command("r_", "out")
+    for n in siril.Normalisation:
+        assert f" -norm={n.value} " in siril.stack_command("r_", "out", normalisation=n)
+    assert " -norm=mulscale " in siril.stack_command("r_", "out", normalisation="mulscale")
+    with pytest.raises(ValueError, match="normalisation must be one of"):
+        siril.stack_command("r_", "out", normalisation="bogus")  # Siril itself would stack without normalising
+
+
+def test_stack_command_takes_the_normalisations_name_in_any_case():
+    from rawsky import siril
+
+    assert " -norm=mulscale " in siril.stack_command("r_", "out", normalisation="MULSCALE")

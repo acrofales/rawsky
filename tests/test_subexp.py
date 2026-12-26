@@ -116,3 +116,26 @@ def test_lights_no_noisier_than_darks_say_the_sky_is_not_measurable():
     f = [rng.normal(100, sd, (800, 800)).astype(np.float32) for sd in (1.9, 1.9, 2.0, 2.0)]  # lights, darks
     with pytest.raises(ValueError, match="read noise"):
         subexp.sky_read(*f, "RGGB", exposure=30)
+
+
+def test_sky_read_says_so_when_the_two_darks_are_one():
+    d = np.random.default_rng(0).normal(100, 5, (64, 64))
+    light = d + 50
+    with pytest.raises(ValueError, match="same frame twice"):
+        subexp.sky_read(light, light + np.random.default_rng(1).normal(0, 5, d.shape), d, d.copy(), "RGGB",
+                        exposure=30, patch=(slice(0, 64), slice(0, 64)))
+
+
+def test_green_sites_takes_an_open_ended_patch():
+    cfa = np.arange(64 * 64, dtype=float).reshape(64, 64)
+    np.testing.assert_array_equal(subexp.green_sites(cfa, "RGGB", patch=(slice(10, None), slice(None, 20))),
+                                  subexp.green_sites(cfa, "RGGB", patch=(slice(10, 64), slice(0, 20))))
+
+
+def test_sky_read_does_not_blame_the_darks_for_noise_below_one_adu():
+    """Two separate integer darks quieter than 1 ADU are mostly equal pixel for pixel, so their MAD is 0."""
+    rng = np.random.default_rng(0)
+    d1, d2 = (np.round(rng.normal(512, 0.45, (64, 64))) for _ in range(2))
+    l1, l2 = (np.round(rng.normal(600, 5, (64, 64))) for _ in range(2))
+    with pytest.raises(ValueError, match="below 1 ADU"):
+        subexp.sky_read(l1, l2, d1, d2, "RGGB", exposure=30, patch=(slice(0, 64), slice(0, 64)))

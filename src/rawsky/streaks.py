@@ -20,6 +20,9 @@ removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Ra
 are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
 needs a trail of about half the frame width before it sees one.
 
+Where it fails: a wrong `length_px` (pixel scale or exposure) or `ew_deg` (a large registration rotation left out,
+below) makes the filter miss the streaks; trails at other angles are not looked for (above).
+
 Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's sensor pixels (top-down, as
 `rawsky.siril.read_fits` gives the calibrated sub): the frame `apply_zero` masks before Siril registers, and the frame
 `rawsky.pattern.ok_mask` takes. Find them there: `residual` of the sub against the stack warped back onto it
@@ -52,7 +55,8 @@ from ._stats import mad0
 # residual
 _NOISE_BLOCK_PX = 16  # local noise is measured in blocks this size: a nebula's photon noise is above the sky's
 _CLIP_SIGMA = 4  # the residual is clipped here, so a leftover star cannot pass as a streak
-_STRIDE = 7  # residual's median and noise come from every 7th pixel, for speed (as in the original code)
+_STRIDE = 7  # residual's median and noise from every 7th pixel, for speed (as in the original code): ~3 M samples of
+# a 24 Mpx frame, sampling error near 0.05 % (about 1 / sqrt(n))
 _NOISE_SMOOTH_BLOCKS = 5  # the block noise map is median-smoothed over this many blocks (odd, as cv2.medianBlur needs)
 _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown by this square: their edges are unreliable
 # find (half-resolution pixels, where noted)

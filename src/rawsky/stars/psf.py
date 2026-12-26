@@ -15,6 +15,10 @@ is a wide halo round a core that red and green share. `Psf.measure` builds that 
 The result is used to measure each star's light (`rawsky.stars.photometry`) and to paint its colour
 (`rawsky.stars.colour`). It can also be built directly from a known PSF (as the tests' synthetic twins do).
 
+Where it fails: too few faint isolated unclipped stars raises (`PsfSettings.min_stars`); with too few bright ones
+there is no far halo (`Psf.halo` is None) and the core PSF alone is used. On data with no clipped stars, pass the
+real saturation level (`Psf.measure`). On a frame clipped at 0, pass ``mask_zeros=False``: its zeros are data.
+
 Example
 -------
 >>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")

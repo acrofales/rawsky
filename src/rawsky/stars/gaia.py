@@ -9,6 +9,16 @@ date and pixels. `blended` flags stars whose Gaia BP-RP is itself mixed by a nei
 colour yardstick. Every constant here is a property of Gaia DR3 or a published calibration of it.
 
 Gaia only places stars and measures results: rawsky never paints a colour from it.
+
+Where it fails: the positions are only as good as the image's plate solution (without one, `stars` raises; off by a
+pixel or more, `rawsky.stars.photometry.StarFit` warns). Stars with no Gaia proper motion (two-parameter solutions)
+stay where Gaia put them at its epoch. A cache that does not record its depth and sky circle, or holds another
+field, raises: delete it and it is fetched again.
+
+Usage
+-----
+>>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")  # header from read_fits
+>>> mixed = gaia.blended(stars, pixel_scale=1.9)  # Gaia's own colour is not a yardstick for these
 """
 
 import numpy as np

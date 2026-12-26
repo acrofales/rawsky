@@ -18,6 +18,10 @@ them in two steps:
 Measure on the linear stack before star removal (StarNet redraws stars: on M33 its star layer doubled the fit's
 scatter, 0.072 -> 0.135).
 
+Where it fails: catalogue positions off by more than about a pixel (a bad plate solve; `StarFit.measure` warns);
+stars with too little unclipped light (saturated cores, the frame edge) get NaN flux. Siril's no-data zeros are left
+out; on a frame clipped at 0 pass ``mask_zeros=False``.
+
 Example
 -------
 >>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")

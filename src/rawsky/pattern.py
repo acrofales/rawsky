@@ -8,6 +8,10 @@ Per sub: calibrated CFA - (stack warped back onto the sensor) = noise + fixed pa
 Mean over the subs, high-passed, and shrunk by how well the odd and even subs agree. Stars, streaks and
 bright nebula are never used: no data -> no correction there.
 
+Where it fails: too few subs per half (`MIN_SUBS`) leaves a pixel uncorrected; when the odd and even subs share no
+pattern, `combine`'s k is near 0 or negative and the result should not be applied. Under stars, streaks and bright
+nebula nothing is measured, so nothing is corrected there.
+
 Masks: `bad_mask` is float, 1 = left out (stars, nebula), on the stack's grid; `ok_mask` is bool, True = used, on
 the sensor's grid. Streak lines are in sensor px (`rawsky.streaks`).
 
@@ -50,13 +54,14 @@ MIN_SUBS = 15
 MIN_SUBS_STRENGTH = 15  # the original code used 60; see combine
 SHRINK_SUBS = 30
 _NOT_BAD = 0.01
-"""`ok_mask`: a sensor pixel is used where the bad mask, resampled from the stack, is below this, so any share of a
-bad stack pixel leaves it out."""
+"""`ok_mask`: a sensor pixel is used where the bad mask, resampled from the stack, is below this: a pixel with 1 % or
+more of a bad stack pixel in it is left out. Taken from the original code; not measured."""
 _STRIDE = 5
-"""`sub_residual` measures a plane's median and noise on every 5th usable pixel, for speed (as in the original code)."""
+"""`sub_residual` measures a plane's median and noise on every 5th usable pixel, for speed (as in the original code).
+A Bayer plane of a 24 Mpx sensor still gives ~1.2 M samples: sampling error near 0.1 % (about 1 / sqrt(n))."""
 _MIN_BLUR_WEIGHT = 0.05
 """`measure`'s high-pass divides by the blurred weight, floored here so it stays finite at the edge of the counted
-area."""
+area. Taken from the original code; not measured (`agreement` floors its own at 1e-6, see `measure`)."""
 
 
 def stack_to_sensor(img, h_sensor_to_stack, shape, border=0.0) -> np.ndarray:
@@ -88,6 +93,7 @@ def bad_mask(
     nebula_blur_px: Gaussian sigma of the smoothing before comparing with `lev` (noise must not cross it).
     grow_px: side of the square the masked areas are grown by (odd; 15 = 7 px each side): star wings and seeing.
     """
+    _check.plane("stack_g", stack_g)
     lo, hi = star_band_px
     if not (0 < lo < hi and star_sigma > 0 and nebula_blur_px > 0 and int(grow_px) == grow_px and grow_px >= 1 and grow_px % 2):
         raise ValueError(
@@ -105,6 +111,7 @@ def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
 
     h: 3x3, sensor px -> stack px; shape: the sensor's (h, w); lines, offset: see `streaks.mask`."""
     # float: an integer mask would round the interpolated edges
+    _check.plane("bad", bad)
     ok = stack_to_sensor(np.asarray(bad, np.float32), h, shape, border=1.0) < _NOT_BAD
     if lines is not None:
         ok &= ~streaks.mask(shape, lines, offset)
@@ -196,6 +203,7 @@ def combine(A, B, na, nb, *, min_subs_strength=MIN_SUBS_STRENGTH, shrink_subs=SH
     shrink_subs: 0 = no shrink per pixel.
     k near 0 or negative means the halves share no pattern: do not apply the result.
     """
+    _check.one_shape(A=A, B=B, na=na, nb=nb)
     if not (min_subs_strength >= 0 and shrink_subs >= 0):
         raise ValueError(f"need min_subs_strength >= 0 and shrink_subs >= 0, got {min_subs_strength}, {shrink_subs}")
     ok = (na > min_subs_strength) & (nb > min_subs_strength)
@@ -213,4 +221,6 @@ def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
     flat: normalised as Siril applies it: divided by the mean of its centre third, per Bayer site with
     -equalize_cfa (a raw master flat would scale the pattern by its mean). dark and pattern must be in the same units. Without `flat`, the pattern is added as it
     is: for subs that were not flat-fielded."""
+    _check.plane("dark", dark)
+    _check.one_shape(dark=dark, pattern=pattern, **({} if flat is None else {"flat": flat}))
     return (dark + (pattern if flat is None else pattern * flat)).astype(np.float32)

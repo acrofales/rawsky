@@ -219,6 +219,7 @@ def shrink(t: np.ndarray, flux: np.ndarray, r: np.ndarray, noise: np.ndarray, *,
     -------
     >>> t = shrink(colour_t(fluxes.flux) - white, fluxes.flux, fluxes.r, fluxes.noise)
     """
+    _check.one_length(t=t, flux=flux, r=r)
     t, flux = np.asarray(t, float), np.asarray(flux, float)
     area = np.array([len(_disc(ri)[0]) for ri in np.asarray(r, float)])
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -342,6 +343,7 @@ class Painter:
         between the core's blue stars).
         """
         _check.rgb("star_layer", star_layer)
+        _check.one_shape(star_layer=star_layer, t_map=t_map)
         rgb = np.asarray(star_layer, np.float32)
         bg = np.broadcast_to(np.asarray(sky, np.float32), rgb.shape)
         L = np.clip(rgb - bg, 0, None).mean(2)
