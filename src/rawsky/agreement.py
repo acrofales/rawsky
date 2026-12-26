@@ -27,7 +27,10 @@ them where a catalogue says they are: each feature's colour against the ring aro
 the features, with random positions as the null. The catalogue gives positions only, never colour. On M33 (Relano
 et al. 2013, 64 of 119 bright H II regions measurable, two whole-night groups of 202 and 169 x 30 s): pinker than the disk by
 e -0.016 +- 0.009 and -0.023 +- 0.008, null within 1 sigma; region by region the 35 uncrowded regions' e
-excess repeats only weakly (r 0.32, scatter 0.18).
+excess repeats only weakly (r 0.32, scatter 0.18). On M31 (Azimlu et al. 2011, its brightest 10 %: 378 regions,
+nights of 10 and 12 Dec): pinker than the disk by e -0.029 +- 0.007 and -0.042 +- 0.005 and bluer by t +0.042 and
++0.037, the 103 uncrowded regions' colour repeating (r 0.62 in t, 0.31 in e, scatter 0.10); null e within 2.0
+sigma.
 
 The blurs are OpenCV's: astropy's ``convolve_fft`` with the same missing-pixel rule gives the same result (median
 relative difference 2.5e-7 on an M31 stack) at 13x the time for the largest scale (checked 23 Dec 2026).
@@ -75,6 +78,11 @@ Where it fails:
   that show in broadband. It reports, it does not recolour: there is no weighting from it.
 - Catalogued features close together are measured against each other's light, not the disk (`crowded`); a fully
   crowded catalogue gets no null. On M33, 29 of the 64 bright regions and 527 of the 679 faint ones are crowded.
+- At apertures of a few px the null leans green: faint stars the mask misses skew a small aperture's median more
+  than its ring's. On M31 (Azimlu et al. 2011, nearly all apertures 4 px) random positions read e +0.005 to +0.014
+  in every run, 2.0-2.4 sigma off zero over 2009 null positions of 3012 regions. It leans away from pink, so it
+  hides pink rather than inventing it; but with thousands of regions the errors shrink below it, so read `excess`
+  against `null_excess`, not against zero, and mask faint stars deeper where apertures are small.
 - Positions need the stacks' own plate solution; a catalogue shifted by a few px reads less contrast (M33: down to
   half at 3 px, gone at 6 px). Check the solution on Gaia stars first.
 
