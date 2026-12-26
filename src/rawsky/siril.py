@@ -138,6 +138,10 @@ def world_to_pixel(header, coords, height):
     y is turned over too. A file whose ROWORDER says TOP-DOWN (some capture software) is read as it is, and so is
     its y. Use this, not ``WCS.world_to_pixel`` alone, for anything placed on a `read_fits` array.
 
+    Siril's ``platesolve`` followed by ``save`` on a single TOP-DOWN file turns the image upside down ("Flipping
+    image and updating astrometry data"; Siril 1.4.5, measured): the plate solution still fits the saved file, but
+    the file no longer lines up with the unsolved frames, masks or flats. ``seqplatesolve`` does not flip.
+
     header: the file's header (`read_fits`), with its plate solution. height: the array's row count.
 
     >>> img, hdr = read_fits("stack.fit")
