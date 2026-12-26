@@ -38,8 +38,8 @@ from scipy.spatial import cKDTree
 
 from rawsky import _check
 from rawsky._results import array_eq
+from rawsky._stats import ON_CIRCLE
 from rawsky.stars.psf import CLIP_FRACTION, Psf, sky
-from rawsky.transparency import _ON_CIRCLE
 
 _CHECK_STARS = 200
 """The position check centroids at most this many stars: enough for a median good to a few hundredths of a px."""
@@ -96,6 +96,8 @@ class FitSettings:
     the core (on the test fields Gaia matched the stars to 0.4 px)."""
 
     def __post_init__(self):
+        if not self.fit_radius > 0:
+            raise ValueError(f"fit_radius must be positive, got {self.fit_radius}")
         if self.fit_depth < 0 or self.r_min <= 0 or (self.r_cap is not None and self.r_cap < self.r_min):
             raise ValueError(f"need fit_depth >= 0 and 0 < r_min <= r_cap (got {self.fit_depth}, {self.r_min}, {self.r_cap})")
 
@@ -125,9 +127,9 @@ class Fluxes:
 
 def _disc(r):
     """Pixel offsets (dy, dx) within radius r of a pixel centre, pixels on the circle counted: photutils'
-    ``method="center"`` mask, widened as in `rawsky.transparency` (``_ON_CIRCLE``)."""
+    ``method="center"`` mask, widened by `rawsky._stats.ON_CIRCLE` as in `rawsky.transparency`."""
     k = int(np.ceil(r))
-    m = CircularAperture((k, k), r + _ON_CIRCLE).to_mask(method="center").to_image((2 * k + 1, 2 * k + 1))
+    m = CircularAperture((k, k), float(r) + ON_CIRCLE).to_mask(method="center").to_image((2 * k + 1, 2 * k + 1))
     dy, dx = np.nonzero(m)
     return dy - k, dx - k
 
@@ -219,7 +221,7 @@ class StarFit:
             ``x``, ``y``, ``g`` (as `rawsky.stars.gaia.stars` returns them, fetched to ``score_g_max + fit_depth``).
         score_g_max : float
             Faintest G magnitude returned.
-        mask_zeros : bool
+        mask_zeros : bool, default True
             Pixels exactly 0 in every channel are Siril's no data (a registered stack's rotation wedges): left out of
             the sky and the fit. False for a frame clipped at 0, where a dark sky has real zeros: counting those as
             missing would bias the sky high and leave pinholes in it.

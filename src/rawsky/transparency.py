@@ -43,6 +43,7 @@ from astropy.stats import mad_std
 
 from . import _check
 from ._results import array_eq
+from ._stats import ON_CIRCLE
 
 R_AP = 10.0
 """Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux: the radius the M31
@@ -50,9 +51,6 @@ transparency checks passed with at 1.9"/px, half-flux radii 2.7-2.9 px (20 px fo
 ANNULUS = (4.0, 10.0)
 """Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky. As in the
 scripts this was ported from, which the M31 checks compare against."""
-_ON_CIRCLE = 1e-9
-"""Radii are widened by this: photutils leaves out a pixel whose centre lies exactly on a circle, the validated runs
-counted it (12 pixels at r = 10)."""
 MIN_STARS = 20
 """Fewer usable stars than this -> transparency unknown (NaN), the sub is left out. A judgment, not a measurement:
 with 20 stars at the per-star scatter of a clear sub (median 0.032 over 294 M31 subs), the median is good to ~1 %."""
@@ -105,8 +103,8 @@ def star_flux(
     from photutils.aperture import ApertureStats, CircularAnnulus, CircularAperture
 
     pos = np.c_[x[ok], y[ok]].astype(np.float64)
-    ap = CircularAperture(pos, r + _ON_CIRCLE)
-    ring = CircularAnnulus(pos, r + annulus[0] + _ON_CIRCLE, r + annulus[1] + _ON_CIRCLE)
+    ap = CircularAperture(pos, r + ON_CIRCLE)
+    ring = CircularAnnulus(pos, r + annulus[0] + ON_CIRCLE, r + annulus[1] + ON_CIRCLE)
     img = img.astype(np.float64)
     a, b = ApertureStats(img, ap, sum_method="center"), ApertureStats(img, ring, sum_method="center")
     f = a.sum - a.sum_aper_area.value * b.mean

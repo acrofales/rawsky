@@ -702,3 +702,32 @@ def test_white_settings_refuse_impossible_values():
     for bad in ({"sun_range": (0.9, 0.7)}, {"min_stars": 0}, {"isolation_px": -1.0}):
         with pytest.raises(ValueError):
             SC.WhiteSettings(**bad)
+
+
+def test_disc_counts_the_circle_for_any_float_radius():
+    from rawsky.stars.photometry import _disc
+
+    for r in (2.0, 5.0, 12):
+        assert len(_disc(np.float32(r))[0]) == len(_disc(float(r))[0]) == np.sum(np.hypot(*np.mgrid[-13:14, -13:14]) <= r)
+
+
+def test_fit_settings_refuse_a_radius_that_is_not_positive():
+    for bad in (0.0, -1.0):
+        with pytest.raises(ValueError, match="fit_radius"):
+            FitSettings(fit_radius=bad)
+
+
+def test_colour_stars_keeps_real_zeros_in_every_step(lattice_field):
+    """mask_zeros=False reaches the PSF's sky too: an exact 0 then counts as the value it is, as 1e-30 would."""
+    img, stars = lattice_field
+    stars = stars.copy()
+    stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)
+    img = img.copy()
+    img[:, : img.shape[1] // 3] = 0  # a third of the frame clipped to 0 in every channel
+    tiny = np.where(img == 0, np.float32(1e-30), img)
+    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP, "score_g_max": 30}
+    kept = SC.colour_stars(img, stars, mask_zeros=False, **kw)
+    ref = SC.colour_stars(tiny, stars, **kw)
+    np.testing.assert_allclose(kept.psf.noise, ref.psf.noise, rtol=1e-5)
+    np.testing.assert_allclose(kept.fluxes.flux, ref.fluxes.flux, rtol=1e-5)
+    assert not np.allclose(SC.colour_stars(img, stars, **kw).psf.noise, ref.psf.noise, rtol=1e-5)  # the default differs

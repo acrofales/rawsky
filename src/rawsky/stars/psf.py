@@ -258,7 +258,7 @@ class Psf:
             raise ValueError("a Psf with a far halo needs halo_from, the radius where the halo takes over from the PSF")
 
     @classmethod
-    def measure(cls, img: np.ndarray, stars: Table, settings: PsfSettings = PsfSettings(), *, sat=None) -> "Psf":
+    def measure(cls, img: np.ndarray, stars: Table, settings: PsfSettings = PsfSettings(), *, sat=None, mask_zeros=True) -> "Psf":
         """Measure the PSF per channel on isolated stars, on a ``grid x grid`` set of points across the field.
 
         Each grid point's PSF stacks the `stars_per_cell` usable stars nearest to it: each stamp's sky (its edge)
@@ -277,6 +277,8 @@ class Psf:
         sat : 3 floats, optional
             Saturation level per channel; default from the data (`PsfSettings.sat_percentile`). On data with no
             clipped stars (HDR, synthetic) pass the real level, or the brightest half of the stars is left out.
+        mask_zeros : bool, default True
+            Pixels exactly 0 in every channel are no data for the sky (see `sky`); False for a frame clipped at 0.
 
         Limits
         ------
@@ -303,7 +305,7 @@ class Psf:
         H, W = img.shape[:2]
         xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
         g = np.asarray(stars["g"], float)
-        bg, noise = sky(img, xy)
+        bg, noise = sky(img, xy, missing=None if mask_zeros else np.zeros(img.shape[:2], bool))
         if sat is None:
             sub = img[:: s.sat_subsample, :: s.sat_subsample]
             sat = np.array([np.percentile(sub[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction

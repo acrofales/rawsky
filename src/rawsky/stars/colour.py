@@ -412,8 +412,9 @@ def colour_stars(
         `WhiteSettings`); None: that step's defaults.
     sat : 3 floats, optional
         Saturation level per channel (see `rawsky.stars.psf.Psf.measure`).
-    mask_zeros : bool
-        Pixels exactly 0 in every channel are no data (see `rawsky.stars.photometry.StarFit.measure`).
+    mask_zeros : bool, default True
+        Pixels exactly 0 in every channel are Siril's no data, left out of every step's sky and of the fit. False for
+        a frame clipped at 0, where a dark sky has real zeros (see `rawsky.stars.photometry.StarFit.measure`).
 
     Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
 
@@ -425,7 +426,7 @@ def colour_stars(
     _check.rgb("img", img)
     _check.columns(stars, ["x", "y", "g", "bp_rp"])
     g = np.asarray(stars["g"], float)
-    psf = Psf.measure(img, stars[g <= score_g_max], psf_settings or PsfSettings(), sat=sat)
+    psf = Psf.measure(img, stars[g <= score_g_max], psf_settings or PsfSettings(), sat=sat, mask_zeros=mask_zeros)
     fluxes = StarFit(psf, fit_settings or FitSettings()).measure(img, stars, score_g_max=score_g_max, mask_zeros=mask_zeros)
     t0 = colour_t(fluxes.flux)
     bp = np.asarray(stars["bp_rp"], float)[fluxes.index]

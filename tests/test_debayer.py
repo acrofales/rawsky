@@ -120,3 +120,14 @@ def test_the_headers_pattern_holds_for_the_array_read_fits_returns(tmp_path, hei
     rgb = debayer.bilinear(data, hdr["BAYERPAT"])
     r, g, b = (rgb[2:-2, 2:-2, c].mean() for c in range(3))
     assert r == pytest.approx(100.0) and g == pytest.approx(10.0) and b == pytest.approx(10.0)
+
+
+def test_bilinear_matches_opencv_away_from_the_edge():
+    """As bilinear documents: OpenCV's BayerBG2RGB (its RGGB) gives the same on uniform random 16-bit data, 2 px in
+    from the edge, to its integer rounding (0.5 counts)."""
+    import cv2
+
+    cfa = np.random.default_rng(1).integers(0, 60000, (200, 300)).astype(np.uint16)
+    ours = bilinear(cfa.astype(np.float32), "RGGB")
+    cv = cv2.cvtColor(cfa, cv2.COLOR_BayerBG2RGB).astype(np.float32)
+    assert np.abs(ours - cv)[2:-2, 2:-2].max() <= 0.5
