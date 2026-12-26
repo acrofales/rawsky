@@ -18,6 +18,14 @@ from astropy.io import fits
 from rawsky.debayer import BayerPattern
 
 _ACCESS_VIOLATION = 0xC0000005
+ZERO_WARN = 0.001
+"""`write_fits` warns when more than this share of pixels is exactly 0, unless told to expect zeros. A judgment: real
+float data has almost no exact zeros, while a mask or a clipped frame has many."""
+MIN_FREE_GB = 6.0
+"""`disk_guard` default. A judgment, not measured: room for a stack's temporary files with a margin."""
+MATCH_TOL = 0.05
+"""`wrong_matches` default. None of 192 real registrations of one M42 night (same optics) is flagged at it; a matrix
+that shrinks the frame or mirrors it is far outside it."""
 
 
 def find_siril() -> Path:
@@ -43,7 +51,7 @@ def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None,
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
     if not np.isfinite(data).all():
         raise ValueError("NaN or inf in data: masks are exact zeros, a NaN turns a Siril stack to NaN")
-    if not expect_zeros and (data == 0).mean() > 0.001:
+    if not expect_zeros and (data == 0).mean() > ZERO_WARN:
         warnings.warn(
             "more than 0.1 % exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
         )
@@ -232,7 +240,7 @@ def read_registration(seq_path, height: int | None = None, top_down_files=False,
     return mats
 
 
-def wrong_matches(mats, shape, tol: float = 0.05) -> list[int]:
+def wrong_matches(mats, shape, tol: float = MATCH_TOL) -> list[int]:
     """Indices of matrices that cannot be a shifted and turned view of the reference by the same optics.
 
     mats: from `read_registration` (None = not registered, skipped). shape: (rows, columns) of a frame.
@@ -256,7 +264,7 @@ def wrong_matches(mats, shape, tol: float = 0.05) -> list[int]:
     return bad
 
 
-def disk_guard(path, min_free_gb: float = 6.0) -> None:
+def disk_guard(path, min_free_gb: float = MIN_FREE_GB) -> None:
     """Raise OSError if the drive holding path has less than min_free_gb free."""
     free = shutil.disk_usage(path)[2]
     if free < min_free_gb * 1e9:
