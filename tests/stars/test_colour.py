@@ -245,7 +245,7 @@ def test_sun_white_raises_with_too_few_stars():
 
 
 def test_sun_gains_make_sun_like_stars_grey_with_the_same_white_as_sun_white():
-    """Gains (R, G, B), green 1, that turn the isolated Sun-like stars' median colour to R = G = B: the white the
+    """Gains (R, G, B) that turn the isolated Sun-like stars' median colour to R = G = B: the white the
     Painter gives stars of t 0, so a starless layer multiplied by them matches its painted stars."""
     rng = np.random.default_rng(1)
     n = 60
@@ -255,10 +255,23 @@ def test_sun_gains_make_sun_like_stars_grey_with_the_same_white_as_sun_white():
     bp = np.r_[np.full(n, 0.82), np.full(40, 2.0)]
     nn = np.full(n + 40, 100.0)
     g = SC.sun_gains(flux, bp, nn)
-    assert g.shape == (3,) and g[1] == 1.0
-    np.testing.assert_allclose(g, [0.5, 1.0, 2.0], rtol=0.01)
+    assert g.shape == (3,)
+    np.testing.assert_allclose(g / g[1], [0.5, 1.0, 2.0], rtol=0.01)  # ratios; the scale keeps luminance
     balanced = SC.colour_t(flux * g)
     assert SC.sun_white(balanced, bp, nn) == pytest.approx(0.0, abs=1e-12)  # B/R exactly as sun_white sees it
+
+
+def test_sun_gains_keep_the_luminance_painted_stars_keep():
+    """Painter keeps each star pixel's luminance (mean of R, G, B); the gains keep a Sun-like pixel's, so stars and
+    the starless layer stay on one brightness scale as well as one white."""
+    rng = np.random.default_rng(1)
+    n = 60
+    sun = np.c_[np.full(n, 0.5), np.ones(n), np.full(n, 0.6)] * rng.uniform(50, 500, (n, 1))
+    g = SC.sun_gains(sun, np.full(n, 0.82), np.full(n, 100.0))
+    pixel = np.array([0.5, 1.0, 0.6])
+    balanced = pixel * g
+    np.testing.assert_allclose(balanced, balanced.mean(), rtol=1e-9)  # grey
+    assert balanced.mean() == pytest.approx(pixel.mean(), rel=1e-9)  # same luminance
 
 
 def test_sun_gains_raise_with_too_few_stars():

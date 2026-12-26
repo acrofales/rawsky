@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import warnings
+from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
@@ -43,9 +44,19 @@ def find_siril() -> Path:
 
 
 def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None, expect_zeros=False) -> None:
-    """Write float data (top-down (H,W) or (H,W,3)) as a Siril FITS: bottom-up, channels first. `bayer`: the
-    pattern of a CFA frame, for the top-down array as given. Siril reads BAYERPAT as describing the top-down image
-    whatever the row order on disk (measured with Siril 1.4.5, even and odd heights: tests/test_siril_integration). RGB data drops a BAYERPAT carried over in `header`."""
+    """Write float data (top-down (H,W) or (H,W,3), as `read_fits` returns it) as a Siril FITS, channels first.
+
+    Rows are stored bottom-up, as Siril writes them; but a `header` whose ROWORDER says TOP-DOWN (a file from
+    capture software, read and processed) keeps its rows top-down, so its plate solution still fits.
+
+    bayer: the pattern of a CFA frame, for the top-down array as given. Siril reads BAYERPAT as describing the
+    top-down image (measured with Siril 1.4.5 and its default debayer settings, on a bottom-up file of even height:
+    tests/test_siril_integration). RGB data drops a BAYERPAT carried over in `header`. expect_zeros: no warning for
+    more than `ZERO_WARN` exact zeros (a masked frame).
+
+    >>> img, hdr = read_fits("db_pp_light_00001.fit")
+    >>> write_fits("m_db_pp_light_00001.fit", img * 1.04, hdr)  # the header, plate solution included, kept
+    """
     data = np.asarray(data)
     if data.dtype.kind != "f":
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
@@ -55,11 +66,12 @@ def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None,
         warnings.warn(
             f"more than {ZERO_WARN:.1%} exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
         )
-    out = data[::-1].astype(np.float32)
+    hdr = fits.Header() if header is None else header.copy()
+    top_down = not flipped(hdr)  # a top-down file's header (and plate solution) stays top-down
+    out = (data if top_down else data[::-1]).astype(np.float32)
     if out.ndim == 3:
         out = out.transpose(2, 0, 1)
-    hdr = fits.Header() if header is None else header.copy()
-    hdr["ROWORDER"] = "BOTTOM-UP"
+    hdr["ROWORDER"] = "TOP-DOWN" if top_down else "BOTTOM-UP"
     if out.ndim == 3:  # debayered: a CFA header's pattern no longer applies
         if bayer:
             raise ValueError("bayer is for CFA frames (H, W); this is RGB")
@@ -95,7 +107,13 @@ def read_fits(path):
 
 
 def flipped(header) -> bool:
-    """True when `read_fits` turned this file's rows over: every file but one whose ROWORDER says TOP-DOWN."""
+    """True when `read_fits` turned this file's rows over: every file but one whose ROWORDER says TOP-DOWN.
+
+    >>> img, hdr = read_fits("light_00001.fit")
+    >>> flipped(hdr)  # False only for a file stored top-down (some capture software)
+    """
+    if not hasattr(header, "keys"):
+        raise TypeError(f"pass the FITS header (from read_fits), not a {type(header).__name__}")
     return header.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN"
 
 
@@ -113,36 +131,48 @@ def world_to_pixel(header, coords, height):
     """
     from astropy.wcs import WCS
 
+    flip = flipped(header)
     x, y = WCS(header, naxis=2).world_to_pixel(coords)
-    return x, (height - 1 - np.asarray(y)) if flipped(header) else np.asarray(y)
+    return x, (height - 1 - np.asarray(y)) if flip else np.asarray(y)
 
 
-REJECTIONS = ("n", "p", "s", "a", "m", "w", "l", "g")
-"""Siril's ``stack`` rejection letters: none, percentile, sigma, MAD, median, winsorized, linear fit, generalized ESD."""
+class Rejection(StrEnum):
+    """Siril's ``stack`` rejection methods, by the letter Siril takes."""
+
+    NONE = "n"
+    PERCENTILE = "p"
+    SIGMA = "s"
+    MAD = "a"
+    MEDIAN = "m"
+    WINSORIZED = "w"
+    LINEAR = "l"
+    GESD = "g"  # generalized extreme Studentized deviate
 
 
 def stack_command(
-    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: str = "w", rej_params: tuple = (3, 3)
+    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: Rejection | str = Rejection.WINSORIZED, rej_params: tuple = (3, 3)
 ) -> str:
     """Siril stack line for masked, scaled frames (zeros ignored, add-normalised, 32-bit out).
 
-    `rejection`: one of Siril's `REJECTIONS`. `rej_params` (low, high): its two numbers, as Siril reads them: sigmas
+    `rejection`: a `Rejection` (or its letter). `rej_params` (low, high): its two numbers, as Siril reads them: sigmas
     for sigma, MAD, median, winsorized and linear fit; fractions for percentile; significance and outlier fraction
     for generalized ESD. Ignored for none. Default winsorized 3 3, with which the M31, M33 and M42 stacks were
     validated. `weight`: see `rawsky.transparency.scales`.
 
-    >>> run(stack_command("r_m_db_pp_light_", "stack", rejection="l", rej_params=(5, 5)), workdir)
+    >>> run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)
     """
     if weight not in ("noise", "nbstack"):
         raise ValueError(f"weight must be 'noise' or 'nbstack', got {weight!r}")
-    if rejection not in REJECTIONS:
-        raise ValueError(f"rejection must be one of Siril's {REJECTIONS}, got {rejection!r}")
-    if rejection == "n":
+    try:
+        rejection = Rejection(rejection)
+    except ValueError:
+        raise ValueError(f"rejection must be one of {[r.value for r in Rejection]}, got {rejection!r}") from None
+    if rejection is Rejection.NONE:
         rej = "rej n"
     else:
         if np.ndim(rej_params) != 1 or len(rej_params) != 2 or not all(np.isfinite(v) and v > 0 for v in rej_params):
             raise ValueError(f"rej_params must be two positive numbers (low, high), got {rej_params!r}")
-        rej = f"rej {rejection} {rej_params[0]:g} {rej_params[1]:g}"
+        rej = f"rej {rejection.value} {rej_params[0]:g} {rej_params[1]:g}"
     return f"stack {seq} {rej} -norm=add -weight={weight} -32b -out={out}"
 
 

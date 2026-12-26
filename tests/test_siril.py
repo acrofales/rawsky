@@ -465,6 +465,7 @@ def test_stack_command_takes_siril_rejection_and_its_two_parameters():
     assert " rej s 2.5 4 " in siril.stack_command("r_", "out", rejection="s", rej_params=(2.5, 4))
     assert " rej p 0.2 0.1 " in siril.stack_command("r_", "out", rejection="p", rej_params=(0.2, 0.1))
     assert " rej n -norm" in siril.stack_command("r_", "out", rejection="n")
+    assert siril.stack_command("r_", "o", rejection=siril.Rejection.LINEAR) == siril.stack_command("r_", "o", rejection="l")
     with pytest.raises(ValueError, match="rejection"):
         siril.stack_command("r_", "out", rejection="x")
     with pytest.raises(ValueError, match="rej_params"):
@@ -485,3 +486,38 @@ def test_write_fits_drops_the_bayer_pattern_from_rgb(tmp_path):
     assert "BAYERPAT" not in back and "XBAYROFF" not in back and back["EXPTIME"] == 30.0
     with pytest.raises(ValueError, match="RGB"):
         siril.write_fits(tmp_path / "x.fit", np.ones((4, 4, 3), np.float32), bayer="RGGB")
+
+
+def test_write_fits_keeps_a_top_down_files_row_order_and_plate_solution(tmp_path):
+    """Read, process, write: a file stored top-down stays top-down, so its plate solution still fits its rows."""
+    from astropy.wcs import WCS
+
+    from rawsky import siril
+
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.crval = [60.0, 20.0]
+    w.wcs.crpix = [100.5, 100.5]
+    w.wcs.cdelt = [-2 / 3600, 2 / 3600]
+    h = w.to_header()
+    h["ROWORDER"] = "TOP-DOWN"
+    img = np.full((200, 200), 0.1, np.float32)
+    img[30, 60] = 0.9
+    fits.PrimaryHDU(img, h).writeto(tmp_path / "td.fit")
+    data, hdr = siril.read_fits(tmp_path / "td.fit")
+    sky = WCS(hdr).pixel_to_world(60, 30)
+    siril.write_fits(tmp_path / "again.fit", data, hdr)
+    data2, hdr2 = siril.read_fits(tmp_path / "again.fit")
+    assert data2[30, 60] == np.float32(0.9)
+    x, y = siril.world_to_pixel(hdr2, sky, data2.shape[0])
+    assert x == pytest.approx(60) and y == pytest.approx(30)
+
+
+def test_world_to_pixel_wants_the_header_not_a_wcs():
+    from astropy.coordinates import SkyCoord
+    from astropy.wcs import WCS
+
+    from rawsky import siril
+
+    with pytest.raises(TypeError, match="header"):
+        siril.world_to_pixel(WCS(naxis=2), SkyCoord(0, 0, unit="deg"), 100)

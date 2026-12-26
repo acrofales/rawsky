@@ -108,8 +108,9 @@ def test_registration_matches_siril_for_both_row_orders(sample_module, tmp_path,
 @pytest.mark.parametrize("height", [64, 63])
 def test_siril_reads_bayerpat_for_the_top_down_image(tmp_path, height):
     """Siril's debayer of a frame written by `write_fits` (bottom-up on disk, BAYERPAT of the top-down array) puts the
-    red sites in red, for even and odd heights alike: BAYERPAT describes the top-down image, as `write_fits` and
-    `debayer.bilinear` assume (measured with Siril 1.4.5)."""
+    red sites in red: BAYERPAT describes the top-down image, as `write_fits` and `debayer.bilinear` assume. Only the
+    even height tells the two readings apart (turning an odd number of rows over keeps each row's parity); the odd
+    one checks that nothing else shifts. Siril's default debayer settings."""
     cfa = np.full((height, 64), 0.1, np.float32)
     cfa[0::2, 0::2] = 0.8  # the red sites of an RGGB sensor, top-down
     write_fits(tmp_path / "cfa.fit", cfa, bayer="RGGB")

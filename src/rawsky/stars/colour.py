@@ -143,13 +143,15 @@ def sun_gains(
     isolation_px: float = WHITE_ISOLATION_PX,
     min_stars: int = WHITE_MIN_STARS,
 ) -> np.ndarray:
-    """White balance for the rest of the image: gains (R, G, B), green 1, that make the isolated Sun-like stars'
-    median colour R = G = B. That is the white `Painter` gives a star of t 0, so a starless layer multiplied by these
-    gains shares its painted stars' white.
+    """White balance for the rest of the image: gains (R, G, B) that make the isolated Sun-like stars' median colour
+    R = G = B, scaled so such a pixel keeps its luminance (mean of R, G, B). That is the white `Painter` gives a star of
+    t 0, and the luminance it keeps, so a starless layer multiplied by these gains shares its painted stars' white and
+    brightness scale.
 
     The same stars as `sun_white` (same parameters), and the same B/R; the green gain comes from their median
     green index ln(G^2 / (R B)). A star with R or B at or below 0 is left out of both; one with only G at or below
-    0 is left out of the green median only, so B/R stays exactly `sun_white`'s.
+    0 is left out of the green median only, so B/R stays exactly `sun_white`'s (and the green median can raise for
+    too few stars where `sun_white` did not).
 
     Example
     -------
@@ -162,7 +164,8 @@ def sun_gains(
     kw = {"sun_range": sun_range, "isolation_px": isolation_px, "min_stars": min_stars}
     white = sun_white(lb - lr, bp_rp, nn, **kw)  # median ln(B/R)
     green = sun_white(2 * lg - lr - lb, bp_rp, nn, **kw)  # median ln(G^2 / (R B))
-    return np.exp([(green + white) / 2, 0.0, (green - white) / 2])
+    g = np.exp([(green + white) / 2, 0.0, (green - white) / 2])
+    return g * np.mean(1 / g)  # a Sun-like pixel, colour 1 / g, keeps its mean
 
 
 def shrink(t: np.ndarray, flux: np.ndarray, r: np.ndarray, noise: np.ndarray, *, n_ref: int = SHRINK_N_REF) -> np.ndarray:

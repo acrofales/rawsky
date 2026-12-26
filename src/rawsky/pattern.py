@@ -17,15 +17,16 @@ The steps in order, with Siril's registration (sensor px -> stack px) and the st
 
 >>> H = siril.read_registration("db_pp_light_.seq", rebase=True)  # the debayered subs' registration: sensor px
 >>> bad = pattern.bad_mask(stack[..., 1] - sky, lev=0.02)
+>>> bayer = siril.read_fits(f"pp_{names[0]}.fit")[1]["BAYERPAT"]  # name: "light_00001"; calibrated CFA, same pixels
 >>> def residuals():
 ...     for i, name in enumerate(names):  # time order
-...         cfa, hdr = siril.read_fits(f"pp_{name}.fit")  # name: "light_00001"; calibrated CFA, same pixels
+...         cfa = siril.read_fits(f"pp_{name}.fit")[0]
 ...         back = pattern.stack_to_sensor(stack, H[i], cfa.shape)
 ...         ok = pattern.ok_mask(bad, H[i], cfa.shape, streaks.read_sidecar(f"{name}.streaks.txt"))
-...         yield i, pattern.sub_residual(cfa, hdr["BAYERPAT"], back, ok)[0]
+...         yield i, pattern.sub_residual(cfa, bayer, back, ok)[0]
 >>> A, B, na, nb = pattern.measure(*pattern.accumulate(residuals()))
 >>> fix, k = pattern.combine(A, B, na, nb)  # k near 0 or below: no shared pattern, do not apply
->>> siril.write_fits("master_dark_fixed.fit", pattern.corrected_dark(dark, fix, flat), bayer=hdr["BAYERPAT"])
+>>> siril.write_fits("master_dark_fixed.fit", pattern.corrected_dark(dark, fix, flat), bayer=bayer)
 
 Then calibrate the lights again with the corrected dark and stack.
 """
