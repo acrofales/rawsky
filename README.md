@@ -2,27 +2,45 @@
 
 Measured corrections for deep-sky stacks from a camera on a small tracker.
 [Siril](https://siril.org) calibrates, registers and stacks; rawsky measures
-what is in the frames and prepares what Siril consumes. Nothing is painted in.
+what is in the frames and prepares what Siril consumes. The one thing painted in
+is star colour, and each star's colour is measured on the image: Gaia only says
+where the stars are and which ones are Sun-like.
 
+Before a night, and per sub:
+
+- `rawsky.subexp`: is the sky swamping read noise? Pick a sub length from two
+  lights and two darks.
 - `rawsky.streaks`: find the faint streaks of geostationary satellites in a
   tracked sub, save them, mask them. They all run east-west with one length, and
   that is what lets it find streaks below the sub's noise. For trails crossing
   the frame at any angle, use `acstools.findsat_mrt`; the two are complementary.
 - `rawsky.pattern`: measure the sensor pattern that drifts through a stack
   (walking noise) and put it into the master dark.
-- `rawsky.hdr`: merge stacks of different exposures, for bright cores and bright stars; checked on nebula, galaxy and star fields.
 - `rawsky.debayer`: bilinear debayering that keeps star colours in data without
   white balance; Siril's methods shift star colours (3-13 % too red), and
   white-balancing before them still pulls coloured stars 4-19 % towards white.
+- `rawsky.transparency`: each sub's transparency from its stars, and the scale
+  that puts hazy subs on one flux scale before Siril stacks them.
+
+On the stacks:
+
+- `rawsky.hdr`: merge stacks of different exposures, for bright cores and bright
+  stars; checked on nebula, galaxy and star fields.
+- `rawsky.stars`: bright stars. Place them from Gaia (`gaia`), measure each
+  star's colour on the stack and paint it back (`colour.colour_stars`, with
+  `sun_gains` to give the starless layer the same white), remove the optical
+  rays round bright stars (`rays`), and score the colours against Gaia
+  (`checks`).
 - `rawsky.agreement`: which colour is real? Compare two independent stacks
   (two nights, or odd and even subs) per scale and brightness, and rebuild the
   colour keeping only the share both agree on; test small features (H II
   regions) at catalogue positions.
-- `rawsky.siril`: write and read FITS the way Siril expects, read its
-  registration, run scripts and fail loudly when a flag is ignored.
+- `rawsky.siril`: write and read FITS the way Siril expects (top-down arrays),
+  read its registration, place sky coordinates on a frame, run scripts and fail
+  loudly when a flag is ignored.
 
-Planned: transparency weights, star colour checked against Gaia. Stretching and
-a stacker are out of scope.
+Stretching and a stacker are out of scope. Each module's docstring gives its
+method, assumptions, failure cases and usage (`help(rawsky.streaks)`).
 
 Status: pre-alpha (`0.0.1.dev0`).
 
@@ -34,28 +52,34 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -m "not siril"
 ```
 
+`pip install "rawsky[gaia]"` adds `astroquery`, which `rawsky.stars.gaia.stars`
+needs to query the Gaia archive (not needed with a cache file).
+
 ## Example: mask the streaks of one sub
 
-`residual` compares a registered sub with the stack; the lines come out in the
-pixels of that frame.
+`residual` compares a sub with the stack warped back onto that sub's sensor
+pixels, so the lines come out in sensor pixels: the frame `streaks.apply_zero`
+masks before Siril registers, and the frame `pattern.ok_mask` takes.
 
 ```python
 from astropy.wcs import WCS
 
-from rawsky import siril, streaks
+from rawsky import pattern, siril, streaks
 
-sub, header = siril.read_fits("r_pp_light_00001.fit")  # top-down, RGB
-ref, ref_header = siril.read_fits("stack.fit")
-wcs = WCS(ref_header, naxis=2)  # plate-solved stack
-bright = ref[..., 1] > 0.1  # stars and nebula: ignored by the finder
+sub, header = siril.read_fits("pp_light_00001.fit")  # calibrated, debayered, top-down RGB
+ref, ref_header = siril.read_fits("stack.fit")  # plate-solved stack
+h = siril.read_registration("r_pp_light_.seq", ref.shape[0])[0]  # sensor px -> stack px
+back = pattern.stack_to_sensor(ref[..., 1], h, sub.shape[:2])  # 0 where the stack has no data
+bright = back > 0.1  # stars and nebula: ignored by the finder (0-1 data, as Siril writes it)
 
 # ew_deg: direction of east-west in the frame, from the stack's WCS;
 # length_px: how far a geostationary satellite moves during one sub
 lines = streaks.find(
-    streaks.residual(sub[..., 1], ref[..., 1], bright),
-    ew_deg=streaks.ew_angle(wcs, ref.shape[:2]),
+    streaks.residual(sub[..., 1], back, bright),
+    ew_deg=streaks.ew_angle(WCS(ref_header, naxis=2), ref.shape[:2]),  # + the sub's rotation, if large
     length_px=streaks.geo_length_px(exposure_s=20, pixel_scale_arcsec=1.9, dec_deg=-5.4),
 )  # tilt_deg, z, width_px, ... : see help(streaks.find)
+streaks.write_sidecar("pp_light_00001.streaks.txt", lines)
 masked = streaks.apply_zero(sub, lines)  # exact zeros are "no data" for Siril
 siril.write_fits("m_00001.fit", masked, header, expect_zeros=True)
 ```

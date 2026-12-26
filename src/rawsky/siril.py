@@ -61,9 +61,17 @@ def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None,
 
 
 def read_fits(path):
-    """Read a Siril FITS, plain or compressed (.fit.fz), as float32, top-down, channels last."""
+    """Read a Siril FITS, plain or compressed (.fit.fz), as float32, top-down, channels last. Returns (data, header).
+
+    Units are the file's: Siril's 32-bit float files (``set32bits``, and `write_fits`) hold 0-1; integer files
+    (Siril's 16-bit conversions of raws) come back in ADU, 0-65535. Thresholds written for one do not fit the other.
+
+    >>> img, hdr = read_fits("stack.fit")  # (H, W, 3) for colour, (H, W) for CFA or mono
+    """
     with fits.open(path) as h:
-        hdu = next(x for x in h if x.header.get("NAXIS", 0) >= 2)  # compressed: HDU 0 is empty
+        hdu = next((x for x in h if x.header.get("NAXIS", 0) >= 2), None)  # compressed: HDU 0 is empty
+        if hdu is None:
+            raise ValueError(f"no image in {path}: no HDU has 2 or more axes")
         data = hdu.data.astype(np.float32)
         hdr = hdu.header
     if data.ndim == 3:
@@ -86,11 +94,28 @@ def world_to_pixel(wcs, coords, height):
     return x, height - 1 - np.asarray(y)
 
 
-def stack_command(seq, out, weight: Literal["noise", "nbstack"] = "noise") -> str:
-    """Siril stack line for our masked, scaled frames (zeros ignored, add-normalised)."""
+REJECTIONS = ("n", "p", "s", "a", "m", "w", "l", "g")
+"""Siril's ``stack`` rejection letters: none, percentile, sigma, MAD, median, winsorized, linear fit, generalized ESD."""
+
+
+def stack_command(
+    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: str = "w", sigmas: tuple = (3, 3)
+) -> str:
+    """Siril stack line for masked, scaled frames (zeros ignored, add-normalised, 32-bit out).
+
+    `rejection`, `sigmas` (low, high): Siril's rejection and its two parameters. Default winsorized 3 3,
+    with which the M31, M33 and M42 stacks were validated. `weight`: see `rawsky.transparency.scales`.
+
+    >>> run(stack_command("r_m_", "stack", rejection="l", sigmas=(5, 5)), workdir)
+    """
     if weight not in ("noise", "nbstack"):
         raise ValueError(f"weight must be 'noise' or 'nbstack', got {weight!r}")
-    return f"stack {seq} rej w 3 3 -norm=add -weight={weight} -32b -out={out}"
+    if rejection not in REJECTIONS:
+        raise ValueError(f"rejection must be one of Siril's {REJECTIONS}, got {rejection!r}")
+    lo, hi = sigmas
+    if not (np.isfinite(lo) and np.isfinite(hi) and lo > 0 and hi > 0):
+        raise ValueError(f"sigmas must be two positive numbers, got {sigmas}")
+    return f"stack {seq} rej {rejection} {lo:g} {hi:g} -norm=add -weight={weight} -32b -out={out}"
 
 
 class SirilError(RuntimeError):
@@ -106,6 +131,13 @@ def run(
     retries=2,
 ) -> str:
     """Run a Siril script in workdir and return its log; raise SirilError on failure.
+
+    The script is written to ``workdir/rawsky.ssf`` (left there, to rerun by hand), after ``requires 1.4.0`` and
+    ``set32bits``. `raise_on`: phrases in a log line that mean Siril ignored a flag and carried on; such a line
+    raises unless it also holds one of the `allow` phrases (for a warning you expect). `siril`: the executable;
+    default `find_siril`.
+
+    >>> log = run("cd lights\nconvert light\n" + stack_command("light", "stack"), "C:/night")
 
     Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is
     retried, up to `retries` times, after deleting the new files the crash left in workdir
@@ -140,7 +172,7 @@ def run(
     return log
 
 
-def read_registration(seq_path, height: int, top_down_files=False, rebase=False) -> list[np.ndarray | None]:
+def read_registration(seq_path, height: int | None = None, top_down_files=False, rebase=False) -> list[np.ndarray | None]:
     """Per-image 3x3 image->reference matrices (float64) from a .seq, for arrays from `read_fits`.
 
     Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, `write_fits`) the stored
@@ -153,7 +185,11 @@ def read_registration(seq_path, height: int, top_down_files=False, rebase=False)
     to frame 1): use `setref` (1-based) before `register`, or `register -2pass`. With `setref`
     after `register -2pass`, the matrices stay relative to Siril's own choice of reference:
     `rebase=True` converts them to the new one, which is where `seqapplyreg` puts the frames.
+
+    >>> h = read_registration("r_pp_light_.seq")[i]  # sub i's pixels -> reference pixels
     """
+    if top_down_files and height is None:
+        raise ValueError("top_down_files=True needs the frames' height (rows) to flip the matrices")
     text = Path(seq_path).read_text(encoding="utf-8", errors="replace").splitlines()
     layers: dict[str, list] = {}
     for line in text:

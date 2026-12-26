@@ -8,6 +8,31 @@ Each sub's stars are measured at the reference stars' positions (mapped with Sir
 compared with the same stars in a reference: the median flux ratio is the sub's transparency (haze, thin
 cloud, extinction). Multiplying the sub by exposure ratio / transparency puts every sub on one flux scale, so
 Siril's noise weights then weigh hazy subs down. Measure on the green channel of calibrated, debayered subs.
+
+Photometry: `star_flux` is an aperture sum minus the background ring's mean, the pixel rule of photutils'
+``method="center"``. Recorded head-to-head (tests): equal to photutils' ``aperture_photometry`` and ``ApertureStats``
+to 1e-10 (with photutils' radii 1e-9 wider: it leaves out a pixel exactly on the circle, this counts it), and 3.5x
+faster on 1000 stars of a 20 Mpx frame (0.017 s against 0.059 s), with the zero and saturation rules built in.
+
+Assumptions: one transparency per sub (thin uniform haze; see `scales` for patchy cloud); the reference is a clear
+sub, ideally the sharpest; the stars are unsaturated (pass `sat`, or keep stars peaking under half the maximum).
+
+Usage
+-----
+Reference stars from the reference sub with photutils' finder, then every sub against them:
+
+>>> from photutils.detection import DAOStarFinder
+>>> g = siril.read_fits("r_pp_light_00007.fit")[0][..., 1]  # the reference sub, green
+>>> found = DAOStarFinder(fwhm=4.0, threshold=10 * mad_std(g))(g - np.median(g))
+>>> found = found[found["peak"] < 0.5 * g.max()]  # clear of saturation
+>>> ref_xy = np.c_[found["xcentroid"], found["ycentroid"]]
+>>> ref_flux = star_flux(g, ref_xy)
+>>> H = siril.read_registration("r_pp_light_.seq")  # sub -> reference, None if not registered
+>>> res = {n: measure(green(n), ref_xy, ref_flux, H[i]) for i, n in enumerate(names) if H[i] is not None}
+>>> factors, left_out = scales(res, exposures, reference=names[6])
+
+Then multiply each calibrated sub by its factor, write it with `rawsky.siril.write_fits`, and stack with
+``siril.stack_command(seq, out)`` (noise weights).
 """
 
 from dataclasses import dataclass
@@ -15,18 +40,26 @@ from dataclasses import dataclass
 import numpy as np
 
 R_AP = 10.0
-"""Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux."""
+"""Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux: the radius the M31
+transparency checks passed with at 1.9"/px, half-flux radii 2.7-2.9 px (20 px for a defocused set, radius 6 px)."""
 ANNULUS = (4.0, 10.0)
-"""Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky."""
+"""Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky. As in the
+scripts this was ported from, which the M31 checks compare against."""
 MIN_STARS = 20
-"""Fewer usable stars than this -> transparency unknown (NaN), the sub is left out."""
+"""Fewer usable stars than this -> transparency unknown (NaN), the sub is left out. A judgment, not a measurement:
+with 20 stars at the per-star scatter of a clear sub (median 0.032 over 294 M31 subs), the median is good to ~1 %."""
 
 
 @dataclass(frozen=True)
 class Transparency:
-    rel: float  # median star flux / reference flux, exposure ratio included (NaN when unknown)
-    scatter: float  # robust spread of the per-star ratios, relative
-    n: int  # stars used
+    """One sub's transparency, from `measure`."""
+
+    rel: float
+    """Median star flux / reference flux, exposure ratio included (NaN when unknown)."""
+    scatter: float
+    """Robust spread of the per-star ratios, relative to `rel` (1.4826 MAD / median); above ~0.1 the sub was cloudy."""
+    n: int
+    """Stars used."""
 
 
 def _offsets(r_in, r_out):
@@ -89,8 +122,15 @@ def measure(
     min_stars=MIN_STARS,
     mask_zeros=True,
 ):
-    """Transparency of one sub against the reference stars (`ref_xy`, `ref_flux` from `star_flux` on the
-    reference). `h_sub_to_ref`: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference."""
+    """Transparency of one sub against the reference stars.
+
+    sub: (H, W) the sub's green channel, in the sub's own pixels (calibrated, debayered, before registration is
+    applied). ref_xy, ref_flux: the reference stars' (x, y) on the reference and their `star_flux` there.
+    h_sub_to_ref: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference. r, annulus, sat,
+    mask_zeros: as for `star_flux`; use the same r as for `ref_flux`. min_stars: fewer usable stars gives NaN.
+
+    >>> t = measure(sub_g, ref_xy, ref_flux, H[i])
+    """
     if h_sub_to_ref is None:
         raise ValueError("no registration matrix for this sub (siril.read_registration gives None for a sub Siril did "
                          "not register): leave the sub out")

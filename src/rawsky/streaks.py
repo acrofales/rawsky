@@ -20,7 +20,23 @@ removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Ra
 are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
 needs a trail of about half the frame width before it sees one.
 
-Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's own pixels (top-down).
+Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's sensor pixels (top-down, as
+`rawsky.siril.read_fits` gives the calibrated sub): the frame `apply_zero` masks before Siril registers, and the frame
+`rawsky.pattern.ok_mask` takes. Find them there: `residual` of the sub against the stack warped back onto it
+(`rawsky.pattern.stack_to_sensor`). To draw them on the stack, map both ends with the sub's registration matrix
+(``siril.read_registration``, sensor px -> stack px); the half width stays.
+
+Usage
+-----
+>>> back = pattern.stack_to_sensor(stack[..., 1], h, sub.shape[:2])  # h: siril.read_registration
+>>> lines = streaks.find(streaks.residual(sub[..., 1], back, back > 0.1),
+...                      ew_deg=streaks.ew_angle(WCS(stack_header), stack.shape[:2]),
+...                      length_px=streaks.geo_length_px(20, 1.9, -5.4))
+>>> streaks.write_sidecar("pp_light_00001.streaks.txt", lines)
+>>> siril.write_fits("m_00001.fit", streaks.apply_zero(sub, lines), header, expect_zeros=True)
+
+`ew_angle` is east-west on the stack; on a sub Siril registered with a large rotation (other than a meridian
+flip's 180 degrees, which leaves east-west a line), add that rotation.
 """
 
 import os

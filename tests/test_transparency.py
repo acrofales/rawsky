@@ -163,3 +163,26 @@ def test_a_sub_siril_did_not_register_is_refused_clearly(ref_and_sub):
     _, sub, xy, ref_flux, _ = ref_and_sub(0.7)
     with pytest.raises(ValueError, match="registration"):
         T.measure(sub, xy, ref_flux, None)
+
+
+def test_star_flux_matches_photutils_centre_apertures(star_field, render):
+    """Head-to-head: photutils' aperture sum minus its annulus mean, both with method='center' (a pixel counts when
+    its centre is inside), on positions rounded as star_flux rounds them. star_flux counts a pixel exactly on a circle
+    (distance <= r), photutils does not (< r): 12 pixels at r = 10; the radii are nudged out by 1e-9 to match."""
+    from photutils.aperture import (
+        ApertureStats,
+        CircularAnnulus,
+        CircularAperture,
+        aperture_photometry,
+    )
+
+    shape = (400, 500)
+    xy, flux = star_field(n=60, shape=shape)
+    img = render(xy, flux, shape).astype(np.float64)
+    pos = np.round(xy)
+    ap = CircularAperture(pos, T.R_AP + 1e-9)
+    ring = CircularAnnulus(pos, T.R_AP + T.ANNULUS[0] + 1e-9, T.R_AP + T.ANNULUS[1] + 1e-9)
+    s = aperture_photometry(img, ap, method="center")["aperture_sum"]
+    bg = ApertureStats(img, ring, sum_method="center").mean
+    n = ap.area_overlap(img, method="center")
+    np.testing.assert_allclose(T.star_flux(img, xy), np.asarray(s) - n * np.asarray(bg), rtol=1e-10)

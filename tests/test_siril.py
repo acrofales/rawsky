@@ -432,3 +432,35 @@ def test_write_fits_refuses_a_bayer_pattern_that_is_not_one(tmp_path):
 
     with pytest.raises(ValueError, match="RGB"):
         siril.write_fits(tmp_path / "x.fit", np.ones((4, 4), np.float32), bayer="RGBG")
+
+
+def test_read_fits_on_a_file_with_no_image_says_so(tmp_path):
+    from astropy.io import fits
+
+    from rawsky import siril
+
+    fits.PrimaryHDU().writeto(tmp_path / "empty.fit")
+    with pytest.raises(ValueError, match="no image"):
+        siril.read_fits(tmp_path / "empty.fit")
+
+
+def test_read_registration_needs_the_height_only_for_top_down_files(tmp_path):
+    from rawsky import siril
+
+    seq = tmp_path / "r_.seq"
+    seq.write_text("S 'r_' 1 2 2 0 0 1 0 0\nL 1\nI 1 1\nR1 1 0 0 0 0 H 1 0 0 0 1 0 0 0 1\nI 2 1\n"
+                   "R1 1 0 0 0 0 H 1 0 5 0 1 3 0 0 1\n")
+    assert siril.read_registration(seq)[1][0, 2] == 5
+    with pytest.raises(ValueError, match="height"):
+        siril.read_registration(seq, top_down_files=True)
+
+
+def test_stack_command_takes_siril_rejection_and_its_sigmas():
+    from rawsky import siril
+
+    assert siril.stack_command("r_", "out") == "stack r_ rej w 3 3 -norm=add -weight=noise -32b -out=out"
+    assert " rej s 2.5 4 " in siril.stack_command("r_", "out", rejection="s", sigmas=(2.5, 4))
+    with pytest.raises(ValueError, match="rejection"):
+        siril.stack_command("r_", "out", rejection="x")
+    with pytest.raises(ValueError, match="sigmas"):
+        siril.stack_command("r_", "out", sigmas=(0, 3))
