@@ -6,7 +6,29 @@
 
 Per sub: calibrated CFA - (stack warped back onto the sensor) = noise + fixed pattern; the real sky cancels.
 Mean over the subs, high-passed, and shrunk by how well the odd and even subs agree. Stars, streaks and
-bright nebula are never used: no data -> no correction there."""
+bright nebula are never used: no data -> no correction there.
+
+Masks: `bad_mask` is float, 1 = left out (stars, nebula), on the stack's grid; `ok_mask` is bool, True = used, on
+the sensor's grid. Streak lines are in sensor px (`rawsky.streaks`).
+
+Usage
+-----
+The steps in order, with Siril's registration (sensor px -> stack px) and the stack's green sky-subtracted:
+
+>>> H = siril.read_registration("r_pp_light_.seq")
+>>> bad = pattern.bad_mask(stack[..., 1] - sky, lev=0.02)
+>>> def residuals():
+...     for i, name in enumerate(names):  # time order
+...         cfa, hdr = siril.read_fits(f"pp_{name}.fit")  # calibrated CFA, the run's own dark and flat
+...         back = pattern.stack_to_sensor(stack, H[i], cfa.shape)
+...         ok = pattern.ok_mask(bad, H[i], cfa.shape, streaks.read_sidecar(f"{name}.streaks.txt"))
+...         yield i, pattern.sub_residual(cfa, hdr["BAYERPAT"], back, ok)[0]
+>>> A, B, na, nb = pattern.measure(*pattern.accumulate(residuals()))
+>>> fix, k = pattern.combine(A, B, na, nb)  # k near 0 or below: no shared pattern, do not apply
+>>> siril.write_fits("master_dark_fixed.fit", pattern.corrected_dark(dark, fix, flat), bayer=hdr["BAYERPAT"])
+
+Then calibrate the lights again with the corrected dark and stack.
+"""
 
 import cv2
 import numpy as np
@@ -14,6 +36,7 @@ from astropy.stats import mad_std
 
 from . import streaks
 from ._stats import mad0
+from .debayer import BayerPattern
 
 # Defaults of the keyword parameters below (the values the M42 finals were made with); see each function.
 STAR_BAND_PX = (1.5, 12.0)
@@ -84,11 +107,15 @@ def sub_residual(cfa, bayer, stack_back, ok, *, outlier_sigma=OUTLIER_SIGMA) -> 
     outlier_sigma: a pixel further than this many sigma from its site's median is dropped: cosmic rays, hot pixels
     the dark missed, satellites the streak masks missed. The pattern is a fraction of the noise, so it never gets there.
 
-    cfa: (h, w); bayer: 2x2 channel of each site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
+    cfa: (h, w); bayer: a `rawsky.debayer.BayerPattern` (or the header's BAYERPAT), or the 2x2 channel of each
+    site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
     from `stack_to_sensor`, at the scale of this sub (undo any transparency scaling). Each Bayer site is centred on its own median; noise is the mean of the four sigmas
     (NaN, with a warning, if a site has no usable pixel; the residual there is 0)."""
     if not outlier_sigma > 0:
         raise ValueError(f"outlier_sigma must be > 0, got {outlier_sigma}")
+    if isinstance(bayer, str):
+        p = BayerPattern(bayer)
+        bayer = [["RGB".index(c) for c in p[:2]], ["RGB".index(c) for c in p[2:]]]
     r, ok, noise = np.array(cfa, np.float32), np.array(ok, bool), []
     for y in range(2):
         for x in range(2):

@@ -52,20 +52,21 @@ def test_find_siril_nothing(monkeypatch):
 def test_fits_roundtrip(tmp_path):
     rng = np.random.default_rng(0)
     img = rng.random((6, 8, 3), dtype=np.float32) + 1
-    write_fits(tmp_path / "a.fit", img, header=fits.Header({"EXPTIME": 30.0}), bayer="RGGB")
+    write_fits(tmp_path / "a.fit", img, header=fits.Header({"EXPTIME": 30.0}))
     with fits.open(tmp_path / "a.fit") as h:
         raw, hdr = h[0].data, h[0].header
     assert raw.shape == (3, 6, 8)
     np.testing.assert_array_equal(raw[1], img[::-1, :, 1])  # rows reversed on disk
     assert hdr["ROWORDER"] == "BOTTOM-UP"
-    assert hdr["BAYERPAT"] == "RGGB"
     back, bh = read_fits(tmp_path / "a.fit")
     assert back.dtype == np.float32
     np.testing.assert_array_equal(back, img)
     assert bh["EXPTIME"] == 30.0
     mono = img[..., 0]
-    write_fits(tmp_path / "m.fit", mono)
-    np.testing.assert_array_equal(read_fits(tmp_path / "m.fit")[0], mono)
+    write_fits(tmp_path / "m.fit", mono, bayer="RGGB")
+    back, bh = read_fits(tmp_path / "m.fit")
+    np.testing.assert_array_equal(back, mono)
+    assert bh["BAYERPAT"] == "RGGB"
 
 
 def test_read_fits_row_order(tmp_path):
@@ -464,3 +465,17 @@ def test_stack_command_takes_siril_rejection_and_its_sigmas():
         siril.stack_command("r_", "out", rejection="x")
     with pytest.raises(ValueError, match="sigmas"):
         siril.stack_command("r_", "out", sigmas=(0, 3))
+
+
+def test_write_fits_drops_the_bayer_pattern_from_rgb(tmp_path):
+    """An RGB frame written with its CFA's header must not say it is still a Bayer mosaic."""
+    from astropy.io import fits
+
+    from rawsky import siril
+
+    hdr = fits.Header({"BAYERPAT": "RGGB", "XBAYROFF": 0, "YBAYROFF": 0, "EXPTIME": 30.0})
+    siril.write_fits(tmp_path / "rgb.fit", np.ones((4, 4, 3), np.float32), hdr)
+    _, back = siril.read_fits(tmp_path / "rgb.fit")
+    assert "BAYERPAT" not in back and "XBAYROFF" not in back and back["EXPTIME"] == 30.0
+    with pytest.raises(ValueError, match="RGB"):
+        siril.write_fits(tmp_path / "x.fit", np.ones((4, 4, 3), np.float32), bayer="RGGB")

@@ -258,6 +258,7 @@ def find_ray_stars(img, stars, *, sat, noise, settings: RayFindSettings | None =
 
     Example
     -------
+    >>> model = Psf.measure(stack, stars[stars["g"] <= 14], PsfSettings(), sat=sat)  # rawsky.stars.psf
     >>> todo = find_ray_stars(stack, stars, sat=model.sat, noise=model.noise.mean())
     """
     fs = settings or RayFindSettings()
@@ -321,6 +322,7 @@ def derays_stars(img, ray_stars, stars, *, settings: DeraySettings | None = None
 
     Example
     -------
+    >>> model = Psf.measure(stack, stars[stars["g"] <= 14], PsfSettings(), sat=sat)  # rawsky.stars.psf
     >>> clean = derays_stars(stack, find_ray_stars(stack, stars, sat=model.sat, noise=model.noise.mean()), stars)
     """
     out = np.array(img, np.float32)  # a copy, as `derays` returns, even with nothing to do

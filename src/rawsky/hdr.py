@@ -7,7 +7,20 @@
 Inputs are registered, linear, calibrated stacks of the same field at different exposures (any target: nebula, galaxy,
 star field). Checked on synthetic brackets cut from real stacks of M42, M31, the Double Cluster and the Hyades, with
 known truth: the fitted scale is within 2 % of the truth on all four, at up to
-20x the long layer's noise in the short one."""
+20x the long layer's noise in the short one.
+
+Failure cases: layers that are not registered to each other (`window` finds no common area); mono stacks (RGB
+only); a short layer with too few unclipped, well-exposed pixels to fit (`fit_scale` raises).
+
+Usage
+-----
+Register every stack to one reference (Siril ``register`` + ``seqapplyreg``), then:
+
+>>> layers = [(siril.read_fits(f)[0], exp_s, minutes) for f, exp_s, minutes in
+...           (("stack_2s.fit", 2.5, 20), ("stack_10s.fit", 10, 40), ("stack_30s.fit", 30, 120))]
+>>> img, source, fits = hdr.merge(layers, sat=0.95)  # sat: the long stack's clipping level, its units
+>>> img = img[hdr.window(np.logical_and.reduce([(im != 0).all(2) for im, _, _ in layers]))]
+"""
 
 import cv2
 import numpy as np

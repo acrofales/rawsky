@@ -80,8 +80,10 @@ Where it fails:
 
 Usage
 -----
->>> from rawsky import agreement
->>> ag = agreement.measure(night1, night2, mask)  # (H, W, 3) each, registered; mask: stars off, both covered
+>>> from rawsky import agreement, pattern
+>>> stars_on = pattern.bad_mask(night1[..., 1], lev=np.inf, star_band_px=(1.5, 8.0), star_sigma=5, grow_px=55)
+>>> mask = (stars_on == 0) & (night1 != 0).all(2) & (night2 != 0).all(2)  # stars off (grown 27 px), both covered
+>>> ag = agreement.measure(night1, night2, mask)  # (H, W, 3) each, registered
 >>> for row in ag.table():
 ...     print(f"{row.index} {row.level_lo:g}-{row.level_hi:g} sigma, {row.scale_lo:g}-{row.scale_hi:g} px: "
 ...           f"real {row.share:.2f}")

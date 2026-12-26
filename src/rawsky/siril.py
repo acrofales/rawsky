@@ -37,7 +37,7 @@ def find_siril() -> Path:
 def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None, expect_zeros=False) -> None:
     """Write float data (top-down (H,W) or (H,W,3)) as a Siril FITS: bottom-up, channels first. `bayer`: the
     pattern of a CFA frame, for the top-down array as given (Siril's convention: BAYERPAT describes the top-down
-    image whatever the row order on disk)."""
+    image whatever the row order on disk). RGB data drops a BAYERPAT carried over in `header`."""
     data = np.asarray(data)
     if data.dtype.kind != "f":
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
@@ -52,6 +52,11 @@ def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None,
         out = out.transpose(2, 0, 1)
     hdr = fits.Header() if header is None else header.copy()
     hdr["ROWORDER"] = "BOTTOM-UP"
+    if out.ndim == 3:  # debayered: a CFA header's pattern no longer applies
+        if bayer:
+            raise ValueError("bayer is for CFA frames (H, W); this is RGB")
+        for k in ("BAYERPAT", "XBAYROFF", "YBAYROFF"):
+            hdr.remove(k, ignore_missing=True)
     if bayer:
         try:
             hdr["BAYERPAT"] = str(BayerPattern(bayer))
