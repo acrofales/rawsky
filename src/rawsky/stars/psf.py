@@ -145,6 +145,7 @@ def sky(
     box: int = SKY_BOX,
     mask_r: float = SKY_MASK_R,
     exclude_percent: float = SKY_EXCLUDE_PERCENT,
+    missing: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Sky background and noise per channel, with the catalogue stars masked (photutils Background2D).
 
@@ -160,6 +161,9 @@ def sky(
         Radius masked round each star, px.
     exclude_percent : float
         A box more masked than this is filled from its neighbours.
+    missing : (H, W) bool array, optional
+        Pixels with no data, left out of the sky and given background 0. Default: pixels exactly 0 in every channel
+        (Siril's mark for no data, e.g. a registered stack's rotation wedges).
 
     Returns
     -------
@@ -170,6 +174,8 @@ def sky(
     >>> bg, noise = sky(img, np.c_[stars["x"], stars["y"]])
     """
     H, W = img.shape[:2]
+    if missing is None:
+        missing = (img == 0).all(2)
     mask = np.zeros((H, W), bool)
     r = int(np.ceil(mask_r))
     yy, xx = np.mgrid[-r : r + 1, -r : r + 1]
@@ -185,6 +191,7 @@ def sky(
             img[..., c],
             box,
             mask=mask,
+            coverage_mask=missing,
             filter_size=SKY_FILTER,
             sigma_clip=SigmaClip(SKY_CLIP_SIGMA),
             bkg_estimator=MedianBackground(),

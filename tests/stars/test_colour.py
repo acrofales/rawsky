@@ -629,3 +629,26 @@ def test_colour_map_stars_without_light_or_out_of_reach_paint_nothing(colour_map
     alone = colour_map([[100, 100]], [1e5], [0.3])
     crowd = colour_map([[100, 100], [50, 50], [150, 150], [-900, 100]], [1e5, np.nan, 0.0, 1e9], [0.3, -0.4, -0.4, -0.4])
     np.testing.assert_array_equal(alone, crowd)
+
+
+def test_psf_sky_leaves_out_sirils_no_data_pixels():
+    """A registered stack's rotation wedge is exactly 0 (no data): the sky next to it stays the real sky."""
+    rng = np.random.default_rng(0)
+    img = (100 + rng.standard_normal((512, 512, 3))).astype(np.float32)
+    yy, xx = np.mgrid[:512, :512]
+    wedge = xx + yy < 200
+    img[wedge] = 0
+    bg, noise = PS.sky(img, np.zeros((0, 2)))
+    assert np.all(np.abs(bg[~wedge] / 100 - 1) < 0.01), bg[~wedge].min()
+    assert np.all(bg[wedge] == 0)
+    assert np.all(np.abs(noise - 1) < 0.05), noise
+
+
+def test_starfit_star_next_to_a_no_data_wedge(synth, exact_psf):
+    """A star 15 px from Siril's no-data zeros: neither its sky nor its fit counts them."""
+    xy = np.array([[60.0, 150.0]])
+    flux = np.array([1e5])
+    img = synth.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    img[:, :45] = 0
+    f = _fluxes(img, _stars(xy, flux), exact_psf, score_g_max=30)
+    assert np.all(np.abs(f.flux[0] / 1e5 - 1) < 0.02), f.flux

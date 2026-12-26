@@ -21,6 +21,8 @@ from rawsky.stars.psf import PsfSettings
 
 GAIA_EPOCH = 2016.0
 """Gaia DR3 reference epoch (Gaia Collaboration, Vallenari et al. 2023)."""
+_CACHE_TOLERANCE_DEG = 1e-6
+"""A cached circle still covers a frame that overshoots it by this much (0.004", float rounding of the same query)."""
 SUN_BP_RP = 0.82
 """Gaia DR3 BP-RP of the Sun (Casagrande & VandenBerg 2018, MNRAS 479, L102). White in a balanced image."""
 
@@ -61,8 +63,10 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
     epoch : float or astropy.time.Time
         Date of the image (decimal year, or a Time from the header's DATE-OBS).
     cache : path, optional
-        ECSV file. Read when it exists; otherwise the query result is written to it, with its `g_max`. A cache
-        written to a shallower `g_max` than asked raises (it would silently lack the faint stars). Without it, every
+        ECSV file. Read when it exists; otherwise the query result is written to it, with its `g_max` and the sky
+        circle it covers. A cache written to a shallower `g_max`, or for a circle that does not hold this frame and
+        its margin (another target, another framing), raises: it would silently lack stars. A cache without these
+        records (written by hand) is trusted as it is. Without it, every
         call queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).
     margin : float
         Stars up to this many px outside the frame are kept: their halos reach into it. Default: the PSF radius
@@ -85,10 +89,20 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
 
     wcs = plate_solution(header)  # the query box is symmetric, so the file's row order does not change it
     H, W = shape[:2]
+    c0 = wcs.pixel_to_world((W - 1) / 2, (H - 1) / 2)  # 0-based pixel centres: the frame spans -0.5 to W - 0.5
+    lo_x, hi_x, lo_y, hi_y = -0.5 - margin, W - 0.5 + margin, -0.5 - margin, H - 0.5 + margin
+    rad = max(c0.separation(wcs.pixel_to_world(x, y)).deg for x, y in ((lo_x, lo_y), (hi_x, hi_y), (lo_x, hi_y), (hi_x, lo_y)))
     if cache is not None and Path(cache).exists():
         t = Table.read(cache)
         if t.meta.get("g_max", np.inf) < g_max:  # written by an earlier call, to a shallower depth
             raise ValueError(f"the cache {cache} holds G <= {t.meta['g_max']}, asked for G <= {g_max}: delete it or pass another path")
+        if {"ra", "dec", "radius"} <= t.meta.keys():  # the circle an earlier call queried
+            held = SkyCoord(t.meta["ra"], t.meta["dec"], unit="deg")
+            if c0.separation(held).deg + rad > t.meta["radius"] + _CACHE_TOLERANCE_DEG:
+                raise ValueError(
+                    f"the cache {cache} holds the stars within {t.meta['radius']:.3f} deg of RA {held.ra.deg:.3f}, "
+                    f"Dec {held.dec.deg:.3f}, which does not cover this frame and its margin: pass another path"
+                )
     else:
         try:
             from astroquery.gaia import Gaia
@@ -96,9 +110,6 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
             raise ImportError("querying the Gaia archive needs astroquery: pip install rawsky[gaia], or pass a cache "
                               "file that already holds the stars") from None
 
-        c0 = wcs.pixel_to_world((W - 1) / 2, (H - 1) / 2)  # 0-based pixel centres: the frame spans -0.5 to W - 0.5
-        lo_x, hi_x, lo_y, hi_y = -0.5 - margin, W - 0.5 + margin, -0.5 - margin, H - 0.5 + margin
-        rad = max(c0.separation(wcs.pixel_to_world(x, y)).deg for x, y in ((lo_x, lo_y), (hi_x, hi_y), (lo_x, hi_y), (hi_x, lo_y)))
         q = (
             "SELECT ra, dec, pmra, pmdec, phot_g_mean_mag, bp_rp, phot_bp_rp_excess_factor FROM gaiadr3.gaia_source "
             f"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {c0.ra.deg:.6f}, {c0.dec.deg:.6f}, {rad:.5f})) "
@@ -106,7 +117,7 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
         )
         t = Gaia.launch_job_async(q).get_results()
         t = Table({n: np.ma.filled(np.asarray(t[n], float) if not np.ma.isMaskedArray(t[n]) else t[n].astype(float), np.nan) for n in t.colnames})
-        t.meta["g_max"] = float(g_max)
+        t.meta.update(g_max=float(g_max), ra=float(c0.ra.deg), dec=float(c0.dec.deg), radius=float(rad))
         if cache is not None:
             t.write(cache, overwrite=True)
     t = t[np.asarray(t["phot_g_mean_mag"], float) <= g_max]

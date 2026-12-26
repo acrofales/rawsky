@@ -105,7 +105,7 @@ class Fluxes:
     r: np.ndarray
     """(n,) leftover circle radius used, px."""
     clipped: np.ndarray
-    """(n,) a clipped pixel inside the circle: the plain fit was used."""
+    """(n,) a clipped or no-data (exactly 0) pixel inside the circle: the plain fit was used."""
     index: np.ndarray
     """(n,) row of each scored star in the stars given to `StarFit.measure`."""
     left: np.ndarray
@@ -223,14 +223,15 @@ class StarFit:
         g_all = np.asarray(stars["g"], float)
         fitted = np.nonzero(g_all <= score_g_max + s.fit_depth)[0]
         xy, g = xy_all[fitted], g_all[fitted]
-        clip = self._clip_mask(img)
+        missing = (img == 0).all(2)  # Siril's no-data pixels: not sky, not star light
+        clip = self._clip_mask(img) | missing[..., None]
         system = _LinearSystem(self.psf, xy, clip, s.fit_radius, s.min_wing)
-        bg, noise = sky(img, xy)
+        bg, noise = sky(img, xy, missing=missing)
         F, left = self._fit(system, img - bg, xy)
         if self.psf.halo is not None:
             # halos are not sky (standard in low-surface-brightness work): measure the sky again without them, refit
             halos = self.psf.render(xy, np.nan_to_num(np.maximum(F, 0)), img.shape, outside=self.psf.halo_from)
-            bg, noise = sky(img - halos, xy)
+            bg, noise = sky(img - halos, xy, missing=missing)
             F, left = self._fit(system, img - bg, xy)
         scored = np.nonzero((g <= score_g_max) & (xy[:, 0] >= 0) & (xy[:, 1] >= 0) & (xy[:, 0] < W) & (xy[:, 1] < H))[0]
         nn = self._nearest_neighbour(xy, g, scored)

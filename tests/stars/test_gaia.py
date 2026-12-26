@@ -210,3 +210,27 @@ def test_without_astroquery_or_a_cache_the_error_says_how_to_install(monkeypatch
     monkeypatch.setattr(builtins, "__import__", no_astroquery)
     with pytest.raises(ImportError, match=r"rawsky\[gaia\]"):
         G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0)
+
+
+def test_stars_refuses_a_cache_written_for_another_field(tmp_path, wcs, monkeypatch):
+    """A cache holds the circle it was queried for: the same frame reads it back, another target or a wider margin
+    raises instead of silently losing stars."""
+    import sys
+    import types
+
+    rows = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0],
+                  "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
+    archive = types.ModuleType("astroquery.gaia")
+    archive.Gaia = types.SimpleNamespace(launch_job_async=lambda q: types.SimpleNamespace(get_results=lambda: rows))
+    monkeypatch.setitem(sys.modules, "astroquery", types.ModuleType("astroquery"))
+    monkeypatch.setitem(sys.modules, "astroquery.gaia", archive)
+    cache = tmp_path / "gaia.ecsv"
+    hdr = wcs.to_header()
+    assert len(G.stars(hdr, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)) == 1
+    assert len(G.stars(hdr, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)) == 1  # same frame: from the cache
+    elsewhere = hdr.copy()
+    elsewhere["CRVAL1"], elsewhere["CRVAL2"] = 10.68, 41.27
+    with pytest.raises(ValueError, match="does not cover"):
+        G.stars(elsewhere, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    with pytest.raises(ValueError, match="does not cover"):
+        G.stars(hdr, (1000, 1000), g_max=13, epoch=2016.0, cache=cache, margin=200)
