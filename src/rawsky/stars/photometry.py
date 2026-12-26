@@ -37,7 +37,6 @@ from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 
 from rawsky import _check
-from rawsky._results import array_eq
 from rawsky._stats import ON_CIRCLE
 from rawsky.stars.psf import CLIP_FRACTION, Psf, sky
 
@@ -102,12 +101,9 @@ class FitSettings:
             raise ValueError(f"need fit_depth >= 0 and 0 < r_min <= r_cap (got {self.fit_depth}, {self.r_min}, {self.r_cap})")
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class Fluxes:
     """What `StarFit.measure` found, one row per scored star."""
-
-    __eq__ = array_eq  # arrays by content; the default == raises on them
-    __hash__ = None
 
     flux: np.ndarray
     """(n, 3) total flux per channel, in the PSF's units; NaN when not measured."""

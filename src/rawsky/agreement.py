@@ -112,8 +112,6 @@ from astropy.modeling import fitting, models
 from astropy.nddata import block_reduce
 from astropy.stats import mad_std, sigma_clip
 
-from ._results import array_eq
-
 INDICES = ("t", "e")
 """The two colour indices: t = ln(B/R), warm (negative) to blue (positive); e = 2 ln G - ln(RB), pink (negative)
 to green (positive). Together with brightness they fix the colour; neither depends on the image's flux scale."""
@@ -233,12 +231,9 @@ class AgreementRow:
     """Pixels in the correlation."""
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class Agreement:
     """What `measure` found: per colour index, brightness level and band. Arrays are (index, level, band)."""
-
-    __eq__ = array_eq  # arrays by content; the default == raises on them
-    __hash__ = None
 
     r: np.ndarray
     """Correlation between the two stacks; NaN where a cell has fewer than `settings.min_patches` patches."""
@@ -617,12 +612,9 @@ def _correlate(region, select):
     return r, n
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class PositionAgreement:
     """What `at_positions` found. Stack axis first (a, b), then index (t, e)."""
-
-    __eq__ = array_eq  # arrays by content; the default == raises on them
-    __hash__ = None
 
     used: np.ndarray
     """(N,) bool, per input position: measured. Not measured: position not finite, off the frame or too close to its

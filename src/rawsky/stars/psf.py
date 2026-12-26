@@ -35,7 +35,6 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
 from rawsky import _check
-from rawsky._results import array_eq
 
 SKY_BOX = 64
 """Background2D box, px: larger than a star's halo core and small enough to follow a galaxy's disk."""
@@ -227,12 +226,9 @@ def _peak(img, x, y):
     return img[Y - b : Y + b + 1, X - b : X + b + 1].reshape(-1, 3).max(0)
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class Psf:
     """The PSF of one stack, per channel. Build it with `Psf.measure`, or directly from a known PSF."""
-
-    __eq__ = array_eq  # arrays by content; the default == raises on them
-    __hash__ = None
 
     channels: tuple
     """One photutils GriddedPSFModel per channel (R, G, B); flux = light within the stamp."""

@@ -65,7 +65,6 @@ from astropy.stats import mad_std
 from astropy.table import Table
 
 from rawsky import _check
-from rawsky._results import array_eq
 from rawsky.stars.gaia import SUN_BP_RP
 from rawsky.stars.photometry import FitSettings, Fluxes, StarFit, _disc
 from rawsky.stars.psf import Psf, PsfSettings, sky
@@ -356,12 +355,9 @@ class Painter:
         return self.apply(star_layer, self.colour_map(np.shape(star_layer), xy, flux, t), sky=sky)
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class StarColour:
     """What `colour_stars` measured, step by step."""
-
-    __eq__ = array_eq  # arrays by content; the default == raises on them
-    __hash__ = None
 
     psf: Psf
     fluxes: Fluxes

@@ -42,7 +42,6 @@ import numpy as np
 from astropy.stats import mad_std
 
 from . import _check
-from ._results import array_eq
 from ._stats import ON_CIRCLE
 
 R_AP = 10.0
@@ -56,12 +55,9 @@ MIN_STARS = 20
 with 20 stars at the per-star scatter of a clear sub (median 0.032 over 294 M31 subs), the median is good to ~1 %."""
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True)
 class Transparency:
     """One sub's transparency, from `measure`."""
-
-    __eq__ = array_eq  # NaN equal to NaN: two "too few stars" results are the same result
-    __hash__ = None
 
     rel: float
     """Median star flux / reference flux, exposure ratio included (NaN when unknown)."""
