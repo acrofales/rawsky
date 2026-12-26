@@ -554,3 +554,9 @@ def test_stack_command_takes_sirils_normalisation():
     assert " -norm=mulscale " in siril.stack_command("r_", "out", normalisation="mulscale")
     with pytest.raises(ValueError, match="normalisation must be one of"):
         siril.stack_command("r_", "out", normalisation="bogus")  # Siril itself would stack without normalising
+
+
+def test_stack_command_takes_the_normalisations_name_in_any_case():
+    from rawsky import siril
+
+    assert " -norm=mulscale " in siril.stack_command("r_", "out", normalisation="MULSCALE")

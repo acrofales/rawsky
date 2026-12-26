@@ -65,7 +65,7 @@ CASES = {
     "glow positions": (lambda: K.glow(rgb, np.array([[50.0, 60.0, 70.0], [50.0, 60.0, 70.0]])), r"stars_xy must be \(N, 2\)"),
     "shrink lengths": (lambda: C.shrink(np.zeros(10), np.ones((5, 3)), np.ones(10), np.ones(3)), "one length"),
     "Painter.apply t_map": (lambda: C.Painter.apply(rgb, np.zeros((100, 100))), "one shape"),
-    "wrong_matches 2x2": (lambda: SI.wrong_matches([np.eye(2)], (100, 100)), "3x3"),
+    "wrong_matches 2x2": (lambda: SI.wrong_matches([np.eye(3), np.eye(2)], (100, 100)), r"mats\[1\]"),
 }
 
 

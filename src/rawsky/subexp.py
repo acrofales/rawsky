@@ -145,7 +145,9 @@ def sky_read(
     )
     read, total = pair_noise(D1, D2), pair_noise(L1, L2)
     if read == 0:
-        raise ValueError("the two darks do not differ (the same frame twice?): pass two separate darks")
+        if np.array_equal(D1, D2):
+            raise ValueError("the two darks do not differ (the same frame twice?): pass two separate darks")
+        raise ValueError("the darks' read noise is below 1 ADU: most pixels are equal in both, so their MAD is 0")
     ratio = (total**2 - read**2) / read**2
     if ratio <= 0:
         raise ValueError(f"the lights are no noisier than the darks ({total:.3g} against {read:.3g}): the sky noise is "

@@ -213,12 +213,13 @@ def stack_command(
     `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated. `weight`: see
     `rawsky.transparency.scales`. `normalisation`: a `Normalisation` (or its name); default additive, with which the
     same stacks were validated: the frames are already scaled to one transparency (`rawsky.transparency.scales`),
-    so only their sky levels differ.
+    so only their sky levels differ. On one M31 night's subs, so scaled, additive stacking was within 1 % of the
+    optimal weighted mean and Siril's usual ``-norm=addscale`` 12 % worse.
 
     >>> run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)
     """
     try:
-        normalisation = Normalisation(normalisation)
+        normalisation = Normalisation(str(normalisation).lower())
     except ValueError:
         raise ValueError(f"normalisation must be one of {[n.value for n in Normalisation]}, got {normalisation!r}") from None
     if weight not in ("noise", "nbstack"):
@@ -356,9 +357,9 @@ def wrong_matches(mats, shape, tol: float = MATCH_TOL) -> list[int]:
     In the centre and the corners the scale must be within `tol` of 1 in every direction, and the image
     must not be mirrored. A count of matched stars does not show this: a fit that shrinks the frame to
     one point matches every star. Raise `tol` for subs from different focal lengths."""
-    for m in mats:
+    for i, m in enumerate(mats):
         if m is not None:
-            _check.matrix3("mats[i]", m)
+            _check.matrix3(f"mats[{i}]", m)
     h, w = shape
     bad = []
     for i, m in enumerate(mats):

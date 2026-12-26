@@ -279,3 +279,13 @@ def test_fit_scale_refuses_a_percentile_cut_that_leaves_too_few():
     full = np.ones((200, 200), np.float32)
     with pytest.raises(ValueError, match="after the percentile cut"):
         hdr.fit_scale(x, 2 * x, full, full, percentile=99.9)  # 40 pixels above it, 6 after the stride
+
+
+def test_fit_scale_raises_its_own_error_when_clipping_leaves_nothing():
+    """Noise-free layers: every residual is ~0, the clip once removed every point and numpy raised a TypeError."""
+    x = np.random.default_rng(0).normal(0.1, 0.01, (200, 200, 3)).astype(np.float32)
+    full = np.ones((200, 200), np.float32)
+    wx = np.zeros((200, 200), np.float32)
+    wx.flat[:6000] = 1
+    with pytest.raises(ValueError, match="too few pixels left"):
+        hdr.fit_scale(x, 2 * x, wx, full, clip_rounds=5)

@@ -38,14 +38,15 @@ _FULL_WEIGHT = 0.99
 """`fit_scale` uses only pixels where both layers' valid ramps (wx, wr) exceed this: off their feathered edges, where
 a layer is partly missing. Taken from the original code; not measured."""
 _FIT_STRIDE = 7
-"""`fit_scale` fits every 7th selected pixel, for speed (as in the original code): its statistical error is sqrt(7)
-times that of a fit to every pixel; the brackets' fits are still within 2 % of the truth."""
+"""`fit_scale` fits every 7th selected pixel, for speed (as in the original code): for independent pixels its
+statistical error is sqrt(7) times that of a fit to every pixel (less for a stack's correlated ones); the brackets' fits are still within 2 % of the truth."""
 _WINDOW_ROWS = (0.25, 0.75)
 """`window` picks its columns on this band of rows (the middle half): a turned layer's uncovered wedges sit in the
 corners. A judgment; `window` raises when the band finds no covered column."""
 MIN_FIT_PIXELS = 100
 """`fit_scale` raises with fewer pixels to fit: three once gave a scale of 4.0 for 2.0. A judgment, below the 364
-pixels or more of the test brackets' fits, which are all within 2 % of the truth."""
+pixels or more of the test brackets' fits, which are all within 2 % of the truth. Checked on the usable pixels and
+again after the percentile cut and the stride (at the defaults about 1 in 70 of them is left) and each clip."""
 
 
 def valid_ramp(img, sat, lo=RAMP_LO, hi=RAMP_HI, *, margin_px=MARGIN_PX, soften_px=SOFTEN_PX):
@@ -106,14 +107,19 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
         raise ValueError(f"too few pixels unclipped in both layers to fit the scale ({ok.sum()}, need {MIN_FIT_PIXELS})")
     sel = ok & (r > np.percentile(r[ok], percentile))
     gs, rs = g[sel][::_FIT_STRIDE], r[sel][::_FIT_STRIDE]
-    for _ in range(int(clip_rounds)):
+    for i in range(int(clip_rounds) + 1):
+        if len(gs) < MIN_FIT_PIXELS:
+            raise ValueError(
+                f"too few pixels left to fit the scale ({len(gs)} after the percentile cut, the stride and {i} clipping "
+                f"rounds, need {MIN_FIT_PIXELS}): lower `percentile` (`fit_percentile` in `merge`), or the short layer "
+                "has too little unclipped signal"
+            )
+        if i == int(clip_rounds):
+            break
         c, d = np.polyfit(rs, gs, 1)
         res = gs - (c * rs + d)
         k = np.abs(res) < clip_sigma * mad0(res)
         gs, rs = gs[k], rs[k]
-    if len(gs) < MIN_FIT_PIXELS:
-        raise ValueError(f"too few pixels left to fit the scale ({len(gs)} after the percentile cut and clipping, need "
-                         f"{MIN_FIT_PIXELS}): lower `percentile`, or the short layer has too little unclipped signal")
     c, d = np.polyfit(rs, gs, 1)
     return 1 / c, -d / c, len(gs)
 
