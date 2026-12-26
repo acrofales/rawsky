@@ -14,16 +14,16 @@ Gaia only places stars and measures results: rawsky never paints a colour from i
 import numpy as np
 from astropy.table import Table
 from numpy.polynomial.polynomial import polyval
-from scipy.spatial import cKDTree
 
 from rawsky import _check
 from rawsky.siril import plate_solution, world_to_pixel
-from rawsky.stars.psf import PsfSettings
+from rawsky.stars.psf import PsfSettings, _isolated
 
 GAIA_EPOCH = 2016.0
 """Gaia DR3 reference epoch (Gaia Collaboration, Vallenari et al. 2023)."""
-_CACHE_TOLERANCE_DEG = 1e-6
-"""A cached circle still covers a frame that overshoots it by this much (0.004", float rounding of the same query)."""
+_CACHE_TOLERANCE_DEG = 1e-9
+"""A cached circle still covers a frame that overshoots it by this much: float error in recomputing the separation.
+The stored circle is the one queried (centre rounded to 1e-6 deg as sent, radius rounded up to cover that)."""
 SUN_BP_RP = 0.82
 """Gaia DR3 BP-RP of the Sun (Casagrande & VandenBerg 2018, MNRAS 479, L102). White in a balanced image."""
 
@@ -65,9 +65,10 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
         Date of the image (decimal year, or a Time from the header's DATE-OBS).
     cache : path, optional
         ECSV file. Read when it exists; otherwise the query result is written to it, with its `g_max` and the sky
-        circle it covers. A cache written to a shallower `g_max`, or for a circle that does not hold this frame and
-        its margin (another target, another framing), raises: it would silently lack stars. A cache without these
-        records (written by hand) is trusted as it is. Without it, every
+        circle it covers (``meta``: ``g_max``, ``ra``, ``dec``, ``radius`` in deg). A cache written to a shallower
+        `g_max`, for a circle that does not hold this frame and its margin (another target, another framing), or
+        without these records (by hand, or by rawsky before it recorded the circle) raises: it could silently lack
+        stars. Without a cache, every
         call queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).
     margin : float
         Stars up to this many px outside the frame are kept: their halos reach into it. Default: the PSF radius
@@ -95,15 +96,16 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
     rad = max(c0.separation(wcs.pixel_to_world(x, y)).deg for x, y in ((lo_x, lo_y), (hi_x, hi_y), (lo_x, hi_y), (hi_x, lo_y)))
     if cache is not None and Path(cache).exists():
         t = Table.read(cache)
-        if t.meta.get("g_max", np.inf) < g_max:  # written by an earlier call, to a shallower depth
+        if not {"g_max", "ra", "dec", "radius"} <= t.meta.keys():
+            raise ValueError(f"the cache {cache} does not say what it holds (its G depth and sky circle): delete it")
+        if t.meta["g_max"] < g_max:  # written by an earlier call, to a shallower depth
             raise ValueError(f"the cache {cache} holds G <= {t.meta['g_max']}, asked for G <= {g_max}: delete it or pass another path")
-        if {"ra", "dec", "radius"} <= t.meta.keys():  # the circle an earlier call queried
-            held = SkyCoord(t.meta["ra"], t.meta["dec"], unit="deg")
-            if c0.separation(held).deg + rad > t.meta["radius"] + _CACHE_TOLERANCE_DEG:
-                raise ValueError(
-                    f"the cache {cache} holds the stars within {t.meta['radius']:.3f} deg of RA {held.ra.deg:.3f}, "
-                    f"Dec {held.dec.deg:.3f}, which does not cover this frame and its margin: pass another path"
-                )
+        held = SkyCoord(t.meta["ra"], t.meta["dec"], unit="deg")
+        if c0.separation(held).deg + rad > t.meta["radius"] + _CACHE_TOLERANCE_DEG:
+            raise ValueError(
+                f"the cache {cache} holds the stars within {t.meta['radius']:.3f} deg of RA {held.ra.deg:.3f}, "
+                f"Dec {held.dec.deg:.3f}, which does not cover this frame and its margin: pass another path"
+            )
     else:
         try:
             from astroquery.gaia import Gaia
@@ -111,14 +113,16 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
             raise ImportError("querying the Gaia archive needs astroquery: pip install rawsky[gaia], or pass a cache "
                               "file that already holds the stars") from None
 
+        ra0, dec0 = round(float(c0.ra.deg), 6), round(float(c0.dec.deg), 6)  # the centre as sent
+        rad_q = np.ceil((rad + SkyCoord(ra0, dec0, unit="deg").separation(c0).deg) * 1e5) / 1e5  # covers the frame
         q = (
             "SELECT ra, dec, pmra, pmdec, phot_g_mean_mag, bp_rp, phot_bp_rp_excess_factor FROM gaiadr3.gaia_source "
-            f"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {c0.ra.deg:.6f}, {c0.dec.deg:.6f}, {rad:.5f})) "
+            f"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra0:.6f}, {dec0:.6f}, {rad_q:.5f})) "
             f"AND phot_g_mean_mag <= {g_max:.3f}"
         )
         t = Gaia.launch_job_async(q).get_results()
         t = Table({n: np.ma.filled(np.asarray(t[n], float) if not np.ma.isMaskedArray(t[n]) else t[n].astype(float), np.nan) for n in t.colnames})
-        t.meta.update(g_max=float(g_max), ra=float(c0.ra.deg), dec=float(c0.dec.deg), radius=float(rad))
+        t.meta.update(g_max=float(g_max), ra=ra0, dec=dec0, radius=float(rad_q))
         if cache is not None:
             t.write(cache, overwrite=True)
     t = t[np.asarray(t["phot_g_mean_mag"], float) <= g_max]
@@ -179,8 +183,4 @@ def blended(stars: Table, *, pixel_scale: float, n_sigma: float = BLEND_SIGMA, d
     sigma = a + b * g**c
     out = np.abs(c_star) > n_sigma * sigma
     xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
-    for i, js in enumerate(
-        cKDTree(xy).query_ball_point(xy, _BLEND_WINDOW_ARCSEC / pixel_scale)
-    ):
-        out[i] |= any(j != i and g[j] < g[i] + dmag for j in js)
-    return out
+    return out | ~_isolated(xy, g, _BLEND_WINDOW_ARCSEC / pixel_scale, dmag)

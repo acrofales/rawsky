@@ -18,7 +18,7 @@ def _same(a, b) -> bool:
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     if hasattr(a, "grid_xypos") and hasattr(b, "grid_xypos"):  # photutils GriddedPSFModel: == is identity
         return all(_same(getattr(a, k), getattr(b, k)) for k in ("data", "grid_xypos", "oversampling"))
-    if isinstance(a, float) and isinstance(b, float) and np.isnan(a) and np.isnan(b):
+    if isinstance(a, (float, np.floating)) and isinstance(b, (float, np.floating)) and np.isnan(a) and np.isnan(b):
         return True
     return bool(a == b)
 

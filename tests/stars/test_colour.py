@@ -670,3 +670,35 @@ def test_starfit_star_next_to_a_no_data_wedge(synth, exact_psf):
     img[:, :45] = 0
     f = _fluxes(img, _stars(xy, flux), exact_psf, score_g_max=30)
     assert np.all(np.abs(f.flux[0] / 1e5 - 1) < 0.02), f.flux
+
+
+def test_sky_and_the_fit_can_keep_real_zeros(synth, exact_psf):
+    """A dark sky clipped at 0 has real zeros: told so (missing= for sky, mask_zeros=False for the fit), an exact 0 is
+    a value like any other, as if it were 1e-30."""
+    rng = np.random.default_rng(0)
+    img = np.clip(0.005 + 0.01 * rng.standard_normal((256, 256, 3)), 0, None).astype(np.float32)
+    zero = (img == 0).all(2)
+    assert zero.sum() > 1000
+    bg_default, _ = PS.sky(img, np.zeros((0, 2)))
+    assert np.all(bg_default[zero] == 0)  # the default: no data
+    bg, _ = PS.sky(img, np.zeros((0, 2)), missing=np.zeros(zero.shape, bool))
+    assert np.median(bg_default[~zero]) / np.median(bg[~zero]) - 1 > 0.07  # the default biases this sky high (8 %)
+    tiny = np.where(img == 0, np.float32(1e-30), img)
+    np.testing.assert_allclose(bg, PS.sky(tiny, np.zeros((0, 2)))[0], atol=1e-6)
+    xy = np.array([[200.0, 150.0]])
+    star = synth.render(xy, np.array([1e3]), PAIR_SHAPE, fixed_rad=0.0) * 0
+    star[:, :200] = 0  # a clipped-at-0 half
+    star[:, 200:] = 0.01
+    star += synth.render(xy, np.array([1e3]), PAIR_SHAPE, fixed_rad=0.0)
+    f_kept = StarFit(exact_psf, FitSettings()).measure(star, _stars(xy, np.array([1e3])), score_g_max=30, mask_zeros=False)
+    tiny = np.where(star == 0, np.float32(1e-30), star)
+    f_tiny = _fluxes(tiny, _stars(xy, np.array([1e3])), exact_psf, score_g_max=30)
+    np.testing.assert_allclose(f_kept.flux, f_tiny.flux, rtol=1e-5)
+    with pytest.raises(ValueError, match=r"missing must be \(H, W\)"):
+        PS.sky(img, np.zeros((0, 2)), missing=np.zeros((10, 10), bool))
+
+
+def test_white_settings_refuse_impossible_values():
+    for bad in ({"sun_range": (0.9, 0.7)}, {"min_stars": 0}, {"isolation_px": -1.0}):
+        with pytest.raises(ValueError):
+            SC.WhiteSettings(**bad)

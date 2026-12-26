@@ -7,7 +7,8 @@
 import numpy as np
 
 MAD_TO_SIGMA = 1.4826
-"""sigma / MAD for a normal distribution, 1 / Phi^-1(3/4) = 1.4826 (astropy.stats.mad_std uses the same factor)."""
+"""sigma / MAD for a normal distribution, 1 / Phi^-1(3/4) = 1.4826 (astropy.stats.mad_std uses the same factor,
+to more digits)."""
 
 
 def mad0(x, axis=None):

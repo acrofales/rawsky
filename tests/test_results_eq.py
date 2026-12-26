@@ -64,3 +64,12 @@ def test_a_nan_score_equals_itself_and_another_type_is_not_equal():
     a = dataclasses.replace(_make(C.StarColour), white=np.nan)
     assert a == dataclasses.replace(_make(C.StarColour), white=np.nan)
     assert a != "a StarColour" and a != _make(P.Fluxes)
+
+
+def test_float32_nan_and_transparency_nan_compare_equal():
+    from rawsky import transparency as T
+
+    a = dataclasses.replace(_make(C.StarColour), white=np.float32("nan"))
+    assert a == dataclasses.replace(_make(C.StarColour), white=np.float32("nan"))
+    assert T.Transparency(np.nan, np.nan, 3) == T.Transparency(np.nan, np.nan, 3)
+    assert T.Transparency(1.0, 0.1, 3) != T.Transparency(1.0, 0.1, 4)

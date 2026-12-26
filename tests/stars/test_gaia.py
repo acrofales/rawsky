@@ -11,6 +11,12 @@ from numpy.polynomial.polynomial import polyval
 from rawsky.stars import gaia as G
 
 
+def _cached(t, cache, g_max=99.0):
+    """Write a cache by hand: it says what it holds (here the whole sky to `g_max`), as one rawsky wrote would."""
+    t.meta.update(g_max=g_max, ra=0.0, dec=0.0, radius=180.0)
+    t.write(cache)
+
+
 @pytest.fixture
 def wcs():
     """A 1000 x 1000 px TAN plate solution at 2"/px, centred on RA 60, Dec 20."""
@@ -25,7 +31,7 @@ def wcs():
 
 def test_stars_applies_proper_motion_from_the_cache(tmp_path, wcs):
     cache = tmp_path / "gaia.ecsv"
-    Table(
+    _cached(Table(
         {
             "ra": [60.0, 60.0, 60.1, 75.0],
             "dec": [20.0, 20.01, 20.0, 20.0],
@@ -35,7 +41,7 @@ def test_stars_applies_proper_motion_from_the_cache(tmp_path, wcs):
             "bp_rp": [0.8, 1.2, np.nan, 0.5],
             "phot_bp_rp_excess_factor": [1.2, 1.25, np.nan, 1.2],
         }
-    ).write(cache)
+    ), cache)
     w = wcs.to_header()
     s16 = G.stars(w, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     s26 = G.stars(w, (1000, 1000), g_max=13, epoch=2026.0, cache=cache)
@@ -59,8 +65,8 @@ def test_stars_land_on_the_stars_of_a_frame_read_with_read_fits(tmp_path, wcs):
     data, hdr = siril.read_fits(tmp_path / "solved.fit")
     sky = WCS(hdr).pixel_to_world(300, 1000 - 1 - 150)  # the star in the file's own (bottom-up) pixels
     cache = tmp_path / "gaia.ecsv"
-    Table({"ra": [sky.ra.deg], "dec": [sky.dec.deg], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0],
-           "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]}).write(cache)
+    _cached(Table({"ra": [sky.ra.deg], "dec": [sky.dec.deg], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0],
+                   "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]}), cache)
     s = G.stars(hdr, data.shape, g_max=13, epoch=2016.0, cache=cache)
     row, col = np.unravel_index(np.argmax(data), data.shape)
     assert (row, col) == (150, 300)
@@ -99,7 +105,7 @@ def test_world_to_pixel_leaves_a_top_down_file_as_it_is(tmp_path, wcs):
 def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
     cache = tmp_path / "gaia.ecsv"
     dec_edge = 20.0 + (500 + 20) * 2.0 / 3600  # 20 px beyond the top edge
-    Table(
+    _cached(Table(
         {
             "ra": [60.0],
             "dec": [dec_edge],
@@ -109,7 +115,7 @@ def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
             "bp_rp": [0.8],
             "phot_bp_rp_excess_factor": [1.2],
         }
-    ).write(cache)
+    ), cache)
     s = G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(s) == 1 and s["y"][0] < 0  # above the top row of the top-down array
 
@@ -119,8 +125,7 @@ def test_stars_refuses_a_cache_shallower_than_asked(tmp_path, wcs):
     """A cache fetched to G 12 cannot serve g_max 13: the fit would silently miss its faint stars."""
     cache = tmp_path / "gaia.ecsv"
     t = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0], "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
-    t.meta["g_max"] = 12.0
-    t.write(cache)
+    _cached(t, cache, g_max=12.0)
     assert len(G.stars(wcs.to_header(), (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
     with pytest.raises(ValueError, match="G <= 12"):
         G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
@@ -192,7 +197,10 @@ def test_stars_queries_the_archive_once_and_caches_what_it_got(tmp_path, wcs, mo
     assert "phot_g_mean_mag <= 13.000" in queries[0]
     s.sort("g")
     assert s["bp_rp"][0] == 0.8 and np.isnan(s["bp_rp"][1])
-    assert Table.read(cache).meta["g_max"] == 13
+    meta = Table.read(cache).meta
+    assert meta["g_max"] == 13
+    assert (meta["ra"], meta["dec"], meta["radius"]) == (centre_ra, centre_dec, rad)  # exactly the circle queried
+    assert rad >= 0.42  # rounded up, never below what the frame needs
     again = G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(queries) == 1 and len(again) == 2
 
@@ -234,3 +242,22 @@ def test_stars_refuses_a_cache_written_for_another_field(tmp_path, wcs, monkeypa
         G.stars(elsewhere, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     with pytest.raises(ValueError, match="does not cover"):
         G.stars(hdr, (1000, 1000), g_max=13, epoch=2016.0, cache=cache, margin=200)
+
+
+def test_stars_refuses_a_cache_that_does_not_say_what_it_holds(tmp_path, wcs):
+    """Without its depth and circle a cache could be another target's (0 stars, no error): refused, not trusted."""
+    cache = tmp_path / "gaia.ecsv"
+    t = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0], "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
+    t.meta["g_max"] = 13.0  # what rawsky wrote before it recorded the circle
+    t.write(cache)
+    with pytest.raises(ValueError, match="does not say.*delete it"):
+        G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+
+
+def test_blended_takes_a_structured_array():
+    st = np.zeros(2, [("x", float), ("y", float), ("g", float), ("bp_rp", float), ("excess", float)])
+    st["x"], st["g"], st["bp_rp"] = [0.0, 500.0], [12.0, 12.0], [1.0, 1.0]
+    st["excess"] = 1.2 + polyval(1.0, [0.0, 0.0])  # irrelevant here: only the call shape is tested
+    assert G.blended(st, pixel_scale=2.0).shape == (2,)
+    with pytest.raises(ValueError, match="needs columns"):
+        G.blended(st[["x", "y", "g"]], pixel_scale=2.0)

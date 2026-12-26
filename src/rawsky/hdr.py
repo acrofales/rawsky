@@ -138,7 +138,8 @@ def merge(
     layers: [(registered linear RGB, exposure s, minutes)], shortest first. sat: the long stack's saturation, in
     its units (scalar or per channel). Layers of `long_s` seconds or more (default: the longest exposure only) are
     fitted to the one with most minutes and averaged (minute-weighted); shorter ones fill its clipped areas
-    through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer).
+    through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer;
+    stricter than `rawsky.agreement` and `rawsky.stars.psf.sky`, where a pixel is no data only when all three are 0).
     lo, hi, margin_px, soften_px: see `valid_ramp`; fit_percentile, clip_rounds, clip_sigma: see `fit_scale`.
     Returns the full-frame hdr, the source map (index of the layer; len(shorts) = long) and fits[exp] = (a, b, n)
     with ref ≈ a*layer + b. Crop with `window(cover)`."""

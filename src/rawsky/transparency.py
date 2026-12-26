@@ -39,9 +39,10 @@ Then multiply each calibrated sub by its factor, write it with `rawsky.siril.wri
 from dataclasses import dataclass
 
 import numpy as np
+from astropy.stats import mad_std
 
 from . import _check
-from ._stats import MAD_TO_SIGMA
+from ._results import array_eq
 
 R_AP = 10.0
 """Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux: the radius the M31
@@ -57,9 +58,12 @@ MIN_STARS = 20
 with 20 stars at the per-star scatter of a clear sub (median 0.032 over 294 M31 subs), the median is good to ~1 %."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Transparency:
     """One sub's transparency, from `measure`."""
+
+    __eq__ = array_eq  # NaN equal to NaN: two "too few stars" results are the same result
+    __hash__ = None
 
     rel: float
     """Median star flux / reference flux, exposure ratio included (NaN when unknown)."""
@@ -154,7 +158,7 @@ def measure(
     if len(f) < min_stars:
         return Transparency(np.nan, np.nan, len(f))
     m = np.median(f)
-    return Transparency(float(m), float(MAD_TO_SIGMA * np.median(np.abs(f - m)) / m), len(f))
+    return Transparency(float(m), float(mad_std(f) / m), len(f))
 
 
 def scales(results: dict, exposures: dict, reference: str) -> tuple[dict, list]:

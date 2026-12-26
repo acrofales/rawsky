@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from astropy.table import Table
+from photutils.aperture import CircularAperture
 from scipy import ndimage as ndi
 from scipy import sparse
 from scipy.sparse.linalg import splu
@@ -38,6 +39,7 @@ from scipy.spatial import cKDTree
 from rawsky import _check
 from rawsky._results import array_eq
 from rawsky.stars.psf import CLIP_FRACTION, Psf, sky
+from rawsky.transparency import _ON_CIRCLE
 
 _CHECK_STARS = 200
 """The position check centroids at most this many stars: enough for a median good to a few hundredths of a px."""
@@ -122,11 +124,12 @@ class Fluxes:
 
 
 def _disc(r):
-    """Pixel offsets (dy, dx) within radius r of a pixel centre."""
+    """Pixel offsets (dy, dx) within radius r of a pixel centre, pixels on the circle counted: photutils'
+    ``method="center"`` mask, widened as in `rawsky.transparency` (``_ON_CIRCLE``)."""
     k = int(np.ceil(r))
-    dy, dx = np.mgrid[-k : k + 1, -k : k + 1]
-    m = np.hypot(dy, dx) <= r
-    return dy[m], dx[m]
+    m = CircularAperture((k, k), r + _ON_CIRCLE).to_mask(method="center").to_image((2 * k + 1, 2 * k + 1))
+    dy, dx = np.nonzero(m)
+    return dy - k, dx - k
 
 
 class _LinearSystem:
@@ -202,7 +205,7 @@ class StarFit:
         self.psf = psf
         self.settings = settings
 
-    def measure(self, img: np.ndarray, stars: Table, *, score_g_max: float) -> Fluxes:
+    def measure(self, img: np.ndarray, stars: Table, *, score_g_max: float, mask_zeros=True) -> Fluxes:
         """Fluxes of the catalogue stars down to `score_g_max` whose centre is on the frame.
 
         Every star down to ``score_g_max + fit_depth`` is fitted; the fainter ones are only there so their light is
@@ -216,6 +219,10 @@ class StarFit:
             ``x``, ``y``, ``g`` (as `rawsky.stars.gaia.stars` returns them, fetched to ``score_g_max + fit_depth``).
         score_g_max : float
             Faintest G magnitude returned.
+        mask_zeros : bool
+            Pixels exactly 0 in every channel are Siril's no data (a registered stack's rotation wedges): left out of
+            the sky and the fit. False for a frame clipped at 0, where a dark sky has real zeros: counting those as
+            missing would bias the sky high and leave pinholes in it.
 
         Returns
         -------
@@ -230,7 +237,7 @@ class StarFit:
         g_all = np.asarray(stars["g"], float)
         fitted = np.nonzero(g_all <= score_g_max + s.fit_depth)[0]
         xy, g = xy_all[fitted], g_all[fitted]
-        missing = (img == 0).all(2)  # Siril's no-data pixels: not sky, not star light
+        missing = (img == 0).all(2) if mask_zeros else np.zeros((H, W), bool)  # Siril's no data: not sky, not star light
         clip = self._clip_mask(img) | missing[..., None]
         system = _LinearSystem(self.psf, xy, clip, s.fit_radius, s.min_wing)
         bg, noise = sky(img, xy, missing=missing)

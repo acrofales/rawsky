@@ -42,7 +42,8 @@ def one_length(**arrays):
 
 
 def columns(table, names, name="stars"):
-    has = list(getattr(table, "colnames", None) or table.keys())  # a Table, or a dict of columns
+    has = getattr(table, "colnames", None) or getattr(getattr(table, "dtype", None), "names", None)
+    has = list(has or table.keys())  # a Table, a structured array, or a dict of columns
     missing = [c for c in names if c not in has]
     if missing:
         raise ValueError(f"{name} needs columns {missing} (has {has})")

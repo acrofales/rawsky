@@ -163,6 +163,11 @@ def measure(N, D, hp=HP_PX, *, min_subs=MIN_SUBS) -> tuple[np.ndarray, np.ndarra
     hp: Gaussian sigma of the high-pass, in same-colour pixels (12 = 24 sensor px). Walking noise is fine grain;
         what is larger (gradients, flat errors, amp glow left by the dark) is not this module's to correct.
     min_subs: a pixel with this many subs or fewer in a half is 0 (not measured): its mean is mostly noise.
+
+    The high-pass is a weighted blur, blur(a w) / blur(w), as in `rawsky.agreement`, but not the same one: here the
+    image edge is reflected (OpenCV's default) where agreement counts off-frame pixels as missing, and the weight is
+    floored at 0.05 where agreement uses 1e-6. They agree to 6e-5 inside the frame and differ by up to 0.02 near its
+    edge, so this one is kept as it is.
     """
     if not (hp > 0 and min_subs >= 0):
         raise ValueError(f"need hp > 0 and min_subs >= 0, got hp={hp}, min_subs={min_subs}")

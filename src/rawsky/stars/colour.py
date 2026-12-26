@@ -78,6 +78,9 @@ WHITE_MIN_STARS = 20
 """Fewer white-point stars than this raises. The median of 20 stars with the test fields' ~0.03-0.08 per-star scatter
 is good to about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
 
+SHRINK_N_REF = 200
+"""Brightest stars that set the natural spread of colours in `shrink`."""
+
 
 @dataclass(frozen=True)
 class WhiteSettings:
@@ -90,8 +93,10 @@ class WhiteSettings:
     min_stars: int = WHITE_MIN_STARS
     """Fewer such stars than this raises."""
 
-SHRINK_N_REF = 200
-"""Brightest stars that set the natural spread of colours in `shrink`."""
+    def __post_init__(self):
+        lo, hi = self.sun_range
+        if not (lo < hi and self.isolation_px >= 0 and self.min_stars >= 1):
+            raise ValueError(f"need sun_range lo < hi, isolation_px >= 0 and min_stars >= 1, got {self}")
 
 
 def colour_t(flux: np.ndarray) -> np.ndarray:
@@ -384,6 +389,7 @@ def colour_stars(
     paint_settings: PaintSettings | None = None,
     white_settings: WhiteSettings | None = None,
     sat=None,
+    mask_zeros=True,
 ) -> StarColour:
     """Measure every star's colour on the linear stack and paint it back: the whole method in one call.
 
@@ -406,11 +412,13 @@ def colour_stars(
         `WhiteSettings`); None: that step's defaults.
     sat : 3 floats, optional
         Saturation level per channel (see `rawsky.stars.psf.Psf.measure`).
+    mask_zeros : bool
+        Pixels exactly 0 in every channel are no data (see `rawsky.stars.photometry.StarFit.measure`).
+
+    Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
 
     Example
     -------
-    Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
-
     >>> result = colour_stars(img, stars, score_g_max=14, star_layer=starnet_stars)
     >>> final = starnet_starless * result.gains + result.image  # one white for both layers
     """
@@ -418,7 +426,7 @@ def colour_stars(
     _check.columns(stars, ["x", "y", "g", "bp_rp"])
     g = np.asarray(stars["g"], float)
     psf = Psf.measure(img, stars[g <= score_g_max], psf_settings or PsfSettings(), sat=sat)
-    fluxes = StarFit(psf, fit_settings or FitSettings()).measure(img, stars, score_g_max=score_g_max)
+    fluxes = StarFit(psf, fit_settings or FitSettings()).measure(img, stars, score_g_max=score_g_max, mask_zeros=mask_zeros)
     t0 = colour_t(fluxes.flux)
     bp = np.asarray(stars["bp_rp"], float)[fluxes.index]
     ws = dataclasses.asdict(white_settings or WhiteSettings())
@@ -429,7 +437,7 @@ def colour_stars(
     painter = Painter(psf, paint_settings or PaintSettings())
     t_map = painter.colour_map(np.shape(img), xy_all[fluxes.index], fluxes.flux, t)
     if star_layer is None:
-        image = painter.apply(img, t_map, sky=sky(img, xy_all)[0])
+        image = painter.apply(img, t_map, sky=sky(img, xy_all, missing=None if mask_zeros else np.zeros(np.shape(img)[:2], bool))[0])
     else:
         image = painter.apply(star_layer, t_map)
     return StarColour(psf, fluxes, white, t, t_map, image, gains)

@@ -37,7 +37,10 @@ def bilinear(cfa, pattern: BayerPattern | str) -> np.ndarray:
     of the same colour.
 
     Textbook bilinear: each channel uses its own pixels only, so a star keeps its flux in every channel
-    (same kernels as colour-demosaicing's `demosaicing_CFA_Bayer_bilinear`, Losson et al. 2010; tested).
+    (same kernels as colour-demosaicing's `demosaicing_CFA_Bayer_bilinear`, Losson et al. 2010; tested). OpenCV's
+    ``cv2.COLOR_BayerBG2RGB`` (its name for RGGB) gives the same away from the frame edge (within 0.5 counts on 16-bit
+    data; the edge was not compared), but takes 8- or 16-bit integers only: Siril's 32-bit float subs would have to be
+    quantised first.
     Every Siril 1.4.5 debayer (`-debayer`) rebuilds red and blue from green detail and a smoothed colour
     difference, assuming colour changes slowly. That includes Siril's "bilinear", which is not bilinear: it
     calls librtprocess's `bayerfast_demosaic` (gradient-weighted green, R = G - mean(G - R)), a preview method. A star is 2-3 px across, so its colour

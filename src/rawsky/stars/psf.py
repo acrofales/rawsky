@@ -166,7 +166,9 @@ def sky(
         A box more masked than this is filled from its neighbours.
     missing : (H, W) bool array, optional
         Pixels with no data, left out of the sky and given background 0. Default: pixels exactly 0 in every channel
-        (Siril's mark for no data, e.g. a registered stack's rotation wedges).
+        (Siril's mark for no data, e.g. a registered stack's rotation wedges). Pass all-False for a frame clipped at
+        0: there a dark sky has real zeros, and counting them as missing biases the sky high (+8 % on a sky of 0.005
+        with noise 0.01) and leaves pinholes of background 0.
 
     Returns
     -------
@@ -181,6 +183,9 @@ def sky(
     H, W = img.shape[:2]
     if missing is None:
         missing = (img == 0).all(2)
+    missing = np.asarray(missing)
+    if missing.shape != (H, W) or missing.dtype != bool:
+        raise ValueError(f"missing must be (H, W) = {(H, W)} bool, got {missing.shape} {missing.dtype}")
     mask = np.zeros((H, W), bool)
     r = int(np.ceil(mask_r))
     yy, xx = np.mgrid[-r : r + 1, -r : r + 1]
