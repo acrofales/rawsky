@@ -30,6 +30,7 @@ from dataclasses import dataclass
 import numpy as np
 from astropy.stats import mad_std
 
+from . import _check
 from .debayer import BayerPattern
 
 PATCH = (slice(100, 700), slice(100, 700))
@@ -109,6 +110,7 @@ def green_sites(cfa, pattern: BayerPattern | str, patch=PATCH) -> np.ndarray:
 def pair_noise(a, b) -> float:
     """Noise of one frame from a same-setting pair: robust sigma of the difference / sqrt(2).
     Centred (mad_std), not zero-centred: two lights differ by a small sky offset."""
+    _check.one_shape(a=a, b=b)
     return float(mad_std(np.asarray(a, np.float64) - b) / np.sqrt(2))
 
 

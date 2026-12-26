@@ -40,6 +40,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _check
+from ._stats import MAD_TO_SIGMA
+
 R_AP = 10.0
 """Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux: the radius the M31
 transparency checks passed with at 1.9"/px, half-flux radii 2.7-2.9 px (20 px for a defocused set, radius 6 px)."""
@@ -77,6 +80,8 @@ def star_flux(
     `mask_zeros`) whose aperture or ring touches an exact zero: a Siril mask, in 32-bit calibrated data that
     keeps negative values. Pass `mask_zeros=False` for frames clipped at 0, where a dark sky has real zeros.
     """
+    _check.plane("img", img)
+    _check.points("xy", xy)
     if r <= 0 or not 0 <= annulus[0] < annulus[1]:
         raise ValueError(
             f"need r > 0 and 0 <= annulus[0] < annulus[1], got r={r}, annulus={annulus}"
@@ -139,6 +144,7 @@ def measure(
     if h_sub_to_ref is None:
         raise ValueError("no registration matrix for this sub (siril.read_registration gives None for a sub Siril did "
                          "not register): leave the sub out")
+    _check.matrix3("h_sub_to_ref", h_sub_to_ref)
     ref_xy = np.asarray(ref_xy, np.float64)
     p = np.c_[ref_xy, np.ones(len(ref_xy))] @ np.linalg.inv(h_sub_to_ref).T
     xy = p[:, :2] / p[:, 2:]
@@ -148,7 +154,7 @@ def measure(
     if len(f) < min_stars:
         return Transparency(np.nan, np.nan, len(f))
     m = np.median(f)
-    return Transparency(float(m), float(1.4826 * np.median(np.abs(f - m)) / m), len(f))
+    return Transparency(float(m), float(MAD_TO_SIGMA * np.median(np.abs(f - m)) / m), len(f))
 
 
 def scales(results: dict, exposures: dict, reference: str) -> tuple[dict, list]:

@@ -46,11 +46,14 @@ import cv2
 import numpy as np
 from astropy.stats import mad_std
 
+from . import _check
 from ._stats import mad0
 
 # residual
 _NOISE_BLOCK_PX = 16  # local noise is measured in blocks this size: a nebula's photon noise is above the sky's
 _CLIP_SIGMA = 4  # the residual is clipped here, so a leftover star cannot pass as a streak
+_STRIDE = 7  # residual's median and noise come from every 7th pixel, for speed (as in the original code)
+_NOISE_SMOOTH_BLOCKS = 5  # the block noise map is median-smoothed over this many blocks (odd, as cv2.medianBlur needs)
 _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown by this square: their edges are unreliable
 # find (half-resolution pixels, where noted)
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
@@ -186,6 +189,7 @@ def find(
     half_width_px: (min, max) mask half width; it grows from min by snr / 15 (_HALF_WIDTH_SNR_STEP), because bright streaks have wider wings.
     The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
     """
+    _check.plane("residual", residual)
     lo, hi = half_width_px
     if not (tilt_deg >= 0 and tilt_step_deg > 0 and width_px > 0 and background_px > width_px and rounds >= 1 and length_px > 0 and 0 < lo <= hi):
         raise ValueError(
@@ -213,15 +217,16 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     bright nebula, which never cancel exactly. Local noise is measured in 16 x 16 px blocks and smoothed, because
     a nebula's photon noise is higher than the sky's. Clipping keeps a residual star from passing as a streak.
     """
+    _check.one_shape(sub_g=sub_g, ref_g=ref_g, bright=bright)
     d = sub_g - ref_g
     bad = (ref_g == 0) | (sub_g == 0)
-    d -= np.median(d[~bad][::7])
-    d /= mad_std(d[~bad][::7])  # centred first, as in the original code
+    d -= np.median(d[~bad][::_STRIDE])
+    d /= mad_std(d[~bad][::_STRIDE])  # centred first, as in the original code
     B = _NOISE_BLOCK_PX
     h, w = d.shape[0] // B, d.shape[1] // B
     blocks = d[: h * B, : w * B].reshape(h, B, w, B).swapaxes(1, 2).reshape(h, w, -1)
     n = mad0(blocks, -1).astype(np.float32)
-    d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, 5), d.shape[::-1]), 1), -_CLIP_SIGMA, _CLIP_SIGMA)
+    d = np.clip(d / np.maximum(cv2.resize(cv2.medianBlur(n, _NOISE_SMOOTH_BLOCKS), d.shape[::-1]), 1), -_CLIP_SIGMA, _CLIP_SIGMA)
     d[bright | cv2.dilate(bad.astype(np.uint8), np.ones((_NO_DATA_GROW_PX, _NO_DATA_GROW_PX), np.uint8)).astype(bool)] = 0
     return d.astype(np.float32)
 

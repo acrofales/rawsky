@@ -585,6 +585,24 @@ def test_colour_stars_runs_the_steps_in_order(lattice_field):
     assert np.array_equal(on_layer.image, SC.Painter.apply(layer, res.t_map))
 
 
+def test_colour_stars_takes_the_white_star_settings_its_error_names(lattice_field):
+    """No star Sun-like by the default range: the error says what to change, and changing it through colour_stars works,
+    giving the white and gains sun_white and sun_gains give with the same settings."""
+    img, stars = lattice_field
+    stars = stars.copy()
+    stars["bp_rp"] = np.full(len(stars), 1.0)  # redder than SUN_RANGE
+    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP}
+    with pytest.raises(ValueError, match="WhiteSettings"):
+        SC.colour_stars(img, stars, score_g_max=30, **kw)
+    ws = SC.WhiteSettings(sun_range=(0.9, 1.1), isolation_px=10.0, min_stars=5)
+    res = SC.colour_stars(img, stars, score_g_max=30, white_settings=ws, **kw)
+    f = res.fluxes
+    bp = np.asarray(stars["bp_rp"])[f.index]
+    args = {"sun_range": (0.9, 1.1), "isolation_px": 10.0, "min_stars": 5}
+    assert res.white == SC.sun_white(SC.colour_t(f.flux), bp, f.nn, **args)
+    np.testing.assert_array_equal(res.gains, SC.sun_gains(f.flux, bp, f.nn, **args))
+
+
 def test_psf_sky_ignores_stars_off_the_image(lattice_field):
     img, stars = lattice_field
     xy = np.c_[stars["x"], stars["y"]]

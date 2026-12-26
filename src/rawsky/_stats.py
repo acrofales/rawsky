@@ -6,6 +6,9 @@
 
 import numpy as np
 
+MAD_TO_SIGMA = 1.4826
+"""sigma / MAD for a normal distribution, 1 / Phi^-1(3/4) = 1.4826 (astropy.stats.mad_std uses the same factor)."""
+
 
 def mad0(x, axis=None):
     """Robust sigma of values that should be 0 (residuals, high-passed images): 1.4826 * median(|x|).
@@ -16,4 +19,4 @@ def mad0(x, axis=None):
     The 1.4826 assumes the core is normal: true for stack residuals (M42 HDR fit: 1-99 % quantiles within
     0.05 sigma of a Gaussian); stars and hot pixels make heavy tails, which is why a median is used.
     """
-    return 1.4826 * np.median(np.abs(x), axis)
+    return MAD_TO_SIGMA * np.median(np.abs(x), axis)

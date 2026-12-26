@@ -19,6 +19,7 @@ from astropy.io import fits
 from rawsky.debayer import BayerPattern
 
 _ACCESS_VIOLATION = 0xC0000005
+_LOG_TAIL = 2000  # characters of Siril's log a SirilError quotes: the last lines, where Siril says what failed
 ZERO_WARN = 0.001
 """`write_fits` warns when more than this share of pixels is exactly 0, unless told to expect zeros. A judgment: real
 float data has almost no exact zeros, while a mask or a clipped frame has many."""
@@ -248,7 +249,7 @@ def run(
         r = attempt()
     log = r.stdout + r.stderr
     if r.returncode != 0:
-        raise SirilError(f"siril exited with {r.returncode}:\n{log[-2000:]}")
+        raise SirilError(f"siril exited with {r.returncode}:\n{log[-_LOG_TAIL:]}")
     for line in log.splitlines():
         if any(p in line for p in raise_on) and not any(a in line for a in allow):
             raise SirilError(f"siril warned: {line.strip()}")

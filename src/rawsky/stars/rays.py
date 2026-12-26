@@ -56,6 +56,7 @@ from scipy import ndimage as ndi
 from scipy.ndimage import median_filter
 from scipy.stats import iqr
 
+from rawsky import _check
 from rawsky.stars.psf import CLIP_FRACTION
 
 _MEDIAN_EFF = float(np.sqrt(np.pi / 2))
@@ -261,6 +262,7 @@ def find_ray_stars(img, stars, *, sat, noise, settings: RayFindSettings | None =
     >>> model = Psf.measure(stack, stars[stars["g"] <= 14], PsfSettings(), sat=sat)  # rawsky.stars.psf
     >>> todo = find_ray_stars(stack, stars, sat=model.sat, noise=model.noise.mean())
     """
+    _check.columns(stars, ["x", "y", "g"])
     fs = settings or RayFindSettings()
     if not noise > 0:
         raise ValueError(f"need noise > 0 (got {noise})")

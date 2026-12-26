@@ -16,6 +16,7 @@ from astropy.table import Table
 from numpy.polynomial.polynomial import polyval
 from scipy.spatial import cKDTree
 
+from rawsky import _check
 from rawsky.siril import plate_solution, world_to_pixel
 from rawsky.stars.psf import PsfSettings
 
@@ -168,6 +169,7 @@ def blended(stars: Table, *, pixel_scale: float, n_sigma: float = BLEND_SIGMA, d
     -------
     >>> keep = ~blended(stars, pixel_scale=1.9)
     """
+    _check.columns(stars, ["x", "y", "g", "bp_rp", "excess"])
     x, g = np.asarray(stars["bp_rp"], float), np.asarray(stars["g"], float)
     expected = np.select(
         [x < hi for hi, _ in _C_STAR_PIECES], [polyval(x, c) for _, c in _C_STAR_PIECES], np.nan
