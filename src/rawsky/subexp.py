@@ -98,7 +98,8 @@ def green_sites(cfa, pattern: BayerPattern | str, patch=PATCH) -> np.ndarray:
         or ys.stop - y0 < 4
         or xs.stop - x0 < 4
     ):
-        raise ValueError(f"patch {patch} does not fit in a {cfa.shape} frame")
+        raise ValueError(f"patch {patch} does not fit in a {cfa.shape} frame: pass patch=(slice(...), slice(...)) on "
+                         "empty sky inside it (the default suits frames of at least 700 x 700 px)")
     i = pattern.index("G")  # first green site, row by row
     gy, gx = divmod(i, 2)
     return cfa[ys, xs][(gy - y0) % 2 :: 2, (gx - x0) % 2 :: 2]
@@ -142,6 +143,10 @@ def sky_read(
     )
     read, total = pair_noise(D1, D2), pair_noise(L1, L2)
     ratio = (total**2 - read**2) / read**2
+    if ratio <= 0:
+        raise ValueError(f"the lights are no noisier than the darks ({total:.3g} against {read:.3g}): the sky noise is "
+                         "not measurable above the read noise. Longer subs (or a higher ISO) lift it; check too that "
+                         "the darks match the lights' ISO and exposure and that the patch is sky")
     return SkyRead(
         float(np.median(L1) - np.median(D1)), total, read, float(ratio), patch, float(exposure)
     )

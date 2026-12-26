@@ -12,7 +12,7 @@ crowded field the halos overlap, so each star's light has to be separated from i
 
 Usage: `colour_stars` runs the whole method and returns everything it measured:
 
->>> stars = gaia.stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
+>>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
 >>> result = colour_stars(img, stars, score_g_max=14, star_layer=starnet_stars)
 >>> result.image          # the star layer in the stars' measured colours
 >>> result.psf.hfr, result.white, result.t
@@ -26,7 +26,8 @@ Method, and the step that does each part (each can be run on its own):
    light is assigned to them), then each star's fitted flux plus its own leftover light inside a small circle (so a
    star whose shape differs a little from the average PSF is still measured correctly).
 4. `colour_t`, `sun_white` and `shrink`: colour t = ln(B/R); white is the median colour of isolated Sun-like stars;
-   faint, noisy stars are pulled toward white by their own noise.
+   faint, noisy stars are pulled toward white by their own noise. `sun_gains` gives the same white as R, G, B gains,
+   for the starless layer.
 5. `Painter`: `colour_map` gives each pixel the colour of the star whose light is strongest there (a much brighter
    star paints over the faint stars inside its halo); `apply` writes that colour onto a star layer, luminance
    unchanged.
@@ -131,6 +132,40 @@ def sun_white(
             f" need {min_stars}: widen sun_range, lower isolation_px, or set the white yourself"
         )
     return float(np.median(t[k]))
+
+
+def sun_gains(
+    flux: np.ndarray,
+    bp_rp: np.ndarray,
+    nn: np.ndarray,
+    *,
+    sun_range: tuple = SUN_RANGE,
+    isolation_px: float = WHITE_ISOLATION_PX,
+    min_stars: int = WHITE_MIN_STARS,
+) -> np.ndarray:
+    """White balance for the rest of the image: gains (R, G, B) that make the isolated Sun-like stars' median colour
+    R = G = B, scaled so such a pixel keeps its luminance (mean of R, G, B). That is the white `Painter` gives a star of
+    t 0, and the luminance it keeps, so a starless layer multiplied by these gains shares its painted stars' white and
+    brightness scale.
+
+    The same stars as `sun_white` (same parameters), and the same B/R; the green gain comes from their median
+    green index ln(G^2 / (R B)). A star with R or B at or below 0 is left out of both; one with only G at or below
+    0 is left out of the green median only, so B/R stays exactly `sun_white`'s (and the green median can raise for
+    too few stars where `sun_white` did not).
+
+    Example
+    -------
+    >>> gains = sun_gains(fluxes.flux, stars["bp_rp"][fluxes.index], fluxes.nn)
+    >>> final = starless * gains + painted_stars
+    """
+    f = np.asarray(flux, float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        lr, lg, lb = (np.log(np.where(f[:, c] > 0, f[:, c], np.nan)) for c in range(3))
+    kw = {"sun_range": sun_range, "isolation_px": isolation_px, "min_stars": min_stars}
+    white = sun_white(lb - lr, bp_rp, nn, **kw)  # median ln(B/R)
+    green = sun_white(2 * lg - lr - lb, bp_rp, nn, **kw)  # median ln(G^2 / (R B))
+    g = np.exp([(green + white) / 2, 0.0, (green - white) / 2])
+    return g * np.mean(1 / g)  # a Sun-like pixel, colour 1 / g, keeps its mean
 
 
 def shrink(t: np.ndarray, flux: np.ndarray, r: np.ndarray, noise: np.ndarray, *, n_ref: int = SHRINK_N_REF) -> np.ndarray:
@@ -310,6 +345,8 @@ class StarColour:
     """(H, W) colour per pixel (`Painter.colour_map`)."""
     image: np.ndarray
     """The star layer (or the stack) in the stars' measured colours."""
+    gains: np.ndarray
+    """(R, G, B) white balance with the same white (`sun_gains`): multiply the starless layer by it."""
 
 
 def colour_stars(
@@ -347,13 +384,18 @@ def colour_stars(
 
     Example
     -------
+    Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
+
     >>> result = colour_stars(img, stars, score_g_max=14, star_layer=starnet_stars)
+    >>> final = starnet_starless * result.gains + result.image  # one white for both layers
     """
     g = np.asarray(stars["g"], float)
     psf = Psf.measure(img, stars[g <= score_g_max], psf_settings or PsfSettings(), sat=sat)
     fluxes = StarFit(psf, fit_settings or FitSettings()).measure(img, stars, score_g_max=score_g_max)
     t0 = colour_t(fluxes.flux)
-    white = sun_white(t0, np.asarray(stars["bp_rp"], float)[fluxes.index], fluxes.nn)
+    bp = np.asarray(stars["bp_rp"], float)[fluxes.index]
+    white = sun_white(t0, bp, fluxes.nn)
+    gains = sun_gains(fluxes.flux, bp, fluxes.nn)
     t = shrink(t0 - white, fluxes.flux, fluxes.r, fluxes.noise)
     xy_all = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
     painter = Painter(psf, paint_settings or PaintSettings())
@@ -362,4 +404,4 @@ def colour_stars(
         image = painter.apply(img, t_map, sky=sky(img, xy_all)[0])
     else:
         image = painter.apply(star_layer, t_map)
-    return StarColour(psf, fluxes, white, t, t_map, image)
+    return StarColour(psf, fluxes, white, t, t_map, image, gains)

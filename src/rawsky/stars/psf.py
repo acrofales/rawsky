@@ -17,7 +17,7 @@ The result is used to measure each star's light (`rawsky.stars.photometry`) and 
 
 Example
 -------
->>> stars = gaia.stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
+>>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
 >>> psf = Psf.measure(img, stars[stars["g"] <= 14])
 >>> psf.hfr
 2.7

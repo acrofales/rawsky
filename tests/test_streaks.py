@@ -172,7 +172,16 @@ EW = {0.0: -0.00013125963965075264, 30.0: -30.000048039811592, -45.0: 44.9998143
 
 def test_ew_angle():
     for rot, want in EW.items():
-        assert abs(streaks.ew_angle(toy_wcs(rot), (600, 800)) - want) <= 1e-9
+        assert abs(streaks.ew_angle(toy_wcs(rot).to_header(), (600, 800)) - want) <= 1e-9
+
+
+def test_ew_angle_of_a_top_down_file_is_not_mirrored():
+    """A file stored top-down (ROWORDER = TOP-DOWN) is read as it is: its plate solution is already in the array's
+    rows, so east-west turns the other way from the same solution on a bottom-up file."""
+    for rot, want in EW.items():
+        h = toy_wcs(rot).to_header()
+        h["ROWORDER"] = "TOP-DOWN"
+        assert abs(streaks.ew_angle(h, (600, 800)) + want) <= 1e-9
 
 
 def test_find_rows_go_straight_into_sidecar_and_mask(tmp_path):

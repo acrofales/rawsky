@@ -20,7 +20,7 @@ scatter, 0.072 -> 0.135).
 
 Example
 -------
->>> stars = gaia.stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
+>>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
 >>> psf = Psf.measure(img, stars[stars["g"] <= 14])
 >>> fluxes = StarFit(psf).measure(img, stars, score_g_max=14)
 """

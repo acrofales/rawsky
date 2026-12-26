@@ -20,7 +20,23 @@ removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Ra
 are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
 needs a trail of about half the frame width before it sees one.
 
-Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's own pixels (top-down).
+Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub's sensor pixels (top-down, as
+`rawsky.siril.read_fits` gives the calibrated sub): the frame `apply_zero` masks before Siril registers, and the frame
+`rawsky.pattern.ok_mask` takes. Find them there: `residual` of the sub against the stack warped back onto it
+(`rawsky.pattern.stack_to_sensor`). To draw them on the stack, map both ends with the sub's registration matrix
+(``siril.read_registration``, sensor px -> stack px); the half width stays.
+
+Usage
+-----
+>>> back = pattern.stack_to_sensor(stack[..., 1], h, sub.shape[:2])  # h: siril.read_registration, sensor -> stack
+>>> lines = streaks.find(streaks.residual(sub[..., 1], back, back > 0.1),
+...                      ew_deg=streaks.ew_angle(stack_header, stack.shape[:2]),
+...                      length_px=streaks.geo_length_px(20, 1.9, -5.4))
+>>> streaks.write_sidecar("light_00001.streaks.txt", lines)
+>>> siril.write_fits("m_db_pp_light_00001.fit", streaks.apply_zero(sub, lines), header, expect_zeros=True)
+
+`ew_angle` is east-west on the stack; on a sub Siril registered with a large rotation (other than a meridian
+flip's 180 degrees, which leaves east-west a line), add that rotation.
 """
 
 import os
@@ -40,7 +56,9 @@ _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown 
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
 _SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
 #                                             within its length x this, is the same streak
-_HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]
+_HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]. Checked on
+# the 1031 masks of a 192-sub M42 night: of 683 clear streak pieces one is half outside its mask, 0.05 % of all
+# streak light is left unmasked
 
 
 def read_sidecar(path) -> np.ndarray:
@@ -208,11 +226,16 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     return d.astype(np.float32)
 
 
-def ew_angle(wcs, shape) -> float:
-    """East-west direction in degrees, in top-down pixels, from the solved (FITS, bottom-up) WCS; shape = (H, W)."""
+def ew_angle(header, shape) -> float:
+    """East-west direction in degrees, in the pixels of the `read_fits` array, from the plate solution in its header
+    (`rawsky.siril.read_fits`); shape = (H, W). Rows are turned over as `read_fits` turned them."""
+    from .siril import flipped, plate_solution
+
     H, W = shape
+    wcs = plate_solution(header)
     c = wcs.pixel_to_world_values(W / 2, H / 2)
     e = np.array(wcs.all_world2pix([[c[0] - 0.5, c[1]], [c[0] + 0.5, c[1]]], 0))
-    e[:, 1] = H - 1 - e[:, 1]
+    if flipped(header):
+        e[:, 1] = H - 1 - e[:, 1]
     d = e[0] - e[1]
     return float(np.degrees(np.arctan2(-d[1], d[0])))
