@@ -36,7 +36,7 @@ def test_stars_applies_proper_motion_from_the_cache(tmp_path, wcs):
             "phot_bp_rp_excess_factor": [1.2, 1.25, np.nan, 1.2],
         }
     ).write(cache)
-    w = wcs
+    w = wcs.to_header()
     s16 = G.stars(w, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     s26 = G.stars(w, (1000, 1000), g_max=13, epoch=2026.0, cache=cache)
     assert len(s26) == 3  # the star 15 degrees away is off the frame
@@ -61,7 +61,7 @@ def test_stars_land_on_the_stars_of_a_frame_read_with_read_fits(tmp_path, wcs):
     cache = tmp_path / "gaia.ecsv"
     Table({"ra": [sky.ra.deg], "dec": [sky.dec.deg], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0],
            "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]}).write(cache)
-    s = G.stars(WCS(hdr), data.shape, g_max=13, epoch=2016.0, cache=cache)
+    s = G.stars(hdr, data.shape, g_max=13, epoch=2016.0, cache=cache)
     row, col = np.unravel_index(np.argmax(data), data.shape)
     assert (row, col) == (150, 300)
     assert s["x"][0] == pytest.approx(col, abs=1e-6) and s["y"][0] == pytest.approx(row, abs=1e-6)
@@ -73,7 +73,26 @@ def test_world_to_pixel_gives_top_down_pixels(wcs):
     from rawsky import siril
 
     c = SkyCoord(*wcs.wcs_pix2world([[300.0, 849.0]], 0)[0], unit="deg")  # bottom-up row 849 = top-down row 150
-    x, y = siril.world_to_pixel(wcs, c, 1000)
+    x, y = siril.world_to_pixel(wcs.to_header(), c, 1000)
+    assert x == pytest.approx(300) and y == pytest.approx(150)
+
+
+def test_world_to_pixel_leaves_a_top_down_file_as_it_is(tmp_path, wcs):
+    """Some capture software writes ROWORDER = TOP-DOWN: read_fits does not turn those rows over, so the plate
+    solution is already in the array's pixels."""
+    from astropy.io import fits
+
+    from rawsky import siril
+
+    img = np.full((1000, 1000), 10.0, np.float32)
+    img[150, 300] = 1000.0
+    h = wcs.to_header()
+    h["ROWORDER"] = "TOP-DOWN"
+    fits.PrimaryHDU(img, h).writeto(tmp_path / "td.fit")  # stored as given: row 0 first
+    data, hdr = siril.read_fits(tmp_path / "td.fit")
+    assert data[150, 300] == 1000.0
+    sky = WCS(hdr).pixel_to_world(300, 150)
+    x, y = siril.world_to_pixel(hdr, sky, data.shape[0])
     assert x == pytest.approx(300) and y == pytest.approx(150)
 
 
@@ -91,7 +110,7 @@ def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
             "phot_bp_rp_excess_factor": [1.2],
         }
     ).write(cache)
-    s = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    s = G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(s) == 1 and s["y"][0] < 0  # above the top row of the top-down array
 
 
@@ -102,9 +121,9 @@ def test_stars_refuses_a_cache_shallower_than_asked(tmp_path, wcs):
     t = Table({"ra": [60.0], "dec": [20.0], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0], "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]})
     t.meta["g_max"] = 12.0
     t.write(cache)
-    assert len(G.stars(wcs, (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
+    assert len(G.stars(wcs.to_header(), (1000, 1000), g_max=12, epoch=2016.0, cache=cache)) == 1
     with pytest.raises(ValueError, match="G <= 12"):
-        G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+        G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
 
 
 def test_blended_flags_excess_and_close_bright_neighbours():
@@ -165,7 +184,7 @@ def test_stars_queries_the_archive_once_and_caches_what_it_got(tmp_path, wcs, mo
     monkeypatch.setitem(sys.modules, "astroquery", types.ModuleType("astroquery"))
     monkeypatch.setitem(sys.modules, "astroquery.gaia", archive)
     cache = tmp_path / "gaia.ecsv"
-    s = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    s = G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(queries) == 1
     centre_ra, centre_dec, rad = map(float, re.search(r"CIRCLE\('ICRS', ([\d.]+), ([\d.]+), ([\d.]+)\)", queries[0]).groups())
     assert (centre_ra, centre_dec) == (60.0, 20.0)
@@ -174,7 +193,7 @@ def test_stars_queries_the_archive_once_and_caches_what_it_got(tmp_path, wcs, mo
     s.sort("g")
     assert s["bp_rp"][0] == 0.8 and np.isnan(s["bp_rp"][1])
     assert Table.read(cache).meta["g_max"] == 13
-    again = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
+    again = G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(queries) == 1 and len(again) == 2
 
 
@@ -190,4 +209,4 @@ def test_without_astroquery_or_a_cache_the_error_says_how_to_install(monkeypatch
 
     monkeypatch.setattr(builtins, "__import__", no_astroquery)
     with pytest.raises(ImportError, match=r"rawsky\[gaia\]"):
-        G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0)
+        G.stars(wcs.to_header(), (1000, 1000), g_max=13, epoch=2016.0)

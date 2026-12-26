@@ -456,15 +456,21 @@ def test_read_registration_needs_the_height_only_for_top_down_files(tmp_path):
         siril.read_registration(seq, top_down_files=True)
 
 
-def test_stack_command_takes_siril_rejection_and_its_sigmas():
+def test_stack_command_takes_siril_rejection_and_its_two_parameters():
+    """Checked on Siril 1.4.5: every method but none needs its two numbers (`rej m` alone fails); percentile and
+    generalized ESD take fractions; none takes nothing."""
     from rawsky import siril
 
     assert siril.stack_command("r_", "out") == "stack r_ rej w 3 3 -norm=add -weight=noise -32b -out=out"
-    assert " rej s 2.5 4 " in siril.stack_command("r_", "out", rejection="s", sigmas=(2.5, 4))
+    assert " rej s 2.5 4 " in siril.stack_command("r_", "out", rejection="s", rej_params=(2.5, 4))
+    assert " rej p 0.2 0.1 " in siril.stack_command("r_", "out", rejection="p", rej_params=(0.2, 0.1))
+    assert " rej n -norm" in siril.stack_command("r_", "out", rejection="n")
     with pytest.raises(ValueError, match="rejection"):
         siril.stack_command("r_", "out", rejection="x")
-    with pytest.raises(ValueError, match="sigmas"):
-        siril.stack_command("r_", "out", sigmas=(0, 3))
+    with pytest.raises(ValueError, match="rej_params"):
+        siril.stack_command("r_", "out", rej_params=(0, 3))
+    with pytest.raises(ValueError, match="rej_params"):
+        siril.stack_command("r_", "out", rej_params=(5,))
 
 
 def test_write_fits_drops_the_bayer_pattern_from_rgb(tmp_path):

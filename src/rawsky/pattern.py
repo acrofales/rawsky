@@ -15,11 +15,11 @@ Usage
 -----
 The steps in order, with Siril's registration (sensor px -> stack px) and the stack's green sky-subtracted:
 
->>> H = siril.read_registration("r_pp_light_.seq")
+>>> H = siril.read_registration("db_pp_light_.seq", rebase=True)  # the debayered subs' registration: sensor px
 >>> bad = pattern.bad_mask(stack[..., 1] - sky, lev=0.02)
 >>> def residuals():
 ...     for i, name in enumerate(names):  # time order
-...         cfa, hdr = siril.read_fits(f"pp_{name}.fit")  # calibrated CFA, the run's own dark and flat
+...         cfa, hdr = siril.read_fits(f"pp_{name}.fit")  # name: "light_00001"; calibrated CFA, same pixels
 ...         back = pattern.stack_to_sensor(stack, H[i], cfa.shape)
 ...         ok = pattern.ok_mask(bad, H[i], cfa.shape, streaks.read_sidecar(f"{name}.streaks.txt"))
 ...         yield i, pattern.sub_residual(cfa, hdr["BAYERPAT"], back, ok)[0]

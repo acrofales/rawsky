@@ -62,26 +62,25 @@ pixels, so the lines come out in sensor pixels: the frame `streaks.apply_zero`
 masks before Siril registers, and the frame `pattern.ok_mask` takes.
 
 ```python
-from astropy.wcs import WCS
-
 from rawsky import pattern, siril, streaks
 
-sub, header = siril.read_fits("pp_light_00001.fit")  # calibrated, debayered, top-down RGB
-ref, ref_header = siril.read_fits("stack.fit")  # plate-solved stack
-h = siril.read_registration("r_pp_light_.seq", ref.shape[0])[0]  # sensor px -> stack px
+# Siril: register db_pp_light_ -2pass, setref db_pp_light_ 7, seqapplyreg -framing=current, stack, plate-solve
+sub, header = siril.read_fits("db_pp_light_00001.fit")  # calibrated, debayered, not registered: sensor px
+ref, ref_header = siril.read_fits("stack.fit")  # the plate-solved stack, on the reference sub's grid
+h = siril.read_registration("db_pp_light_.seq", rebase=True)[0]  # sensor px -> stack px
 back = pattern.stack_to_sensor(ref[..., 1], h, sub.shape[:2])  # 0 where the stack has no data
 bright = back > 0.1  # stars and nebula: ignored by the finder (0-1 data, as Siril writes it)
 
-# ew_deg: direction of east-west in the frame, from the stack's WCS;
+# ew_deg: direction of east-west in the frame, from the stack's plate solution;
 # length_px: how far a geostationary satellite moves during one sub
 lines = streaks.find(
     streaks.residual(sub[..., 1], back, bright),
-    ew_deg=streaks.ew_angle(WCS(ref_header, naxis=2), ref.shape[:2]),  # + the sub's rotation, if large
+    ew_deg=streaks.ew_angle(ref_header, ref.shape[:2]),  # + the sub's rotation, if large
     length_px=streaks.geo_length_px(exposure_s=20, pixel_scale_arcsec=1.9, dec_deg=-5.4),
 )  # tilt_deg, z, width_px, ... : see help(streaks.find)
-streaks.write_sidecar("pp_light_00001.streaks.txt", lines)
+streaks.write_sidecar("light_00001.streaks.txt", lines)
 masked = streaks.apply_zero(sub, lines)  # exact zeros are "no data" for Siril
-siril.write_fits("m_00001.fit", masked, header, expect_zeros=True)
+siril.write_fits("m_db_pp_light_00001.fit", masked, header, expect_zeros=True)
 ```
 
 ## Siril

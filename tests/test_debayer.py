@@ -108,9 +108,9 @@ def test_matches_the_reference_bilinear(pattern, colour_demosaicing):
 
 @pytest.mark.parametrize("height", [64, 63])
 def test_the_headers_pattern_holds_for_the_array_read_fits_returns(tmp_path, height):
-    """Siril stores CFA frames bottom-up but writes BAYERPAT for the top-down sensor image, which is what
-    `read_fits` returns (checked on G9 raws: Siril's converted CFA after read_fits equals rawpy's raw image). So the
-    header's pattern is passed as it is, for even and odd heights alike."""
+    """rawsky's own round trip keeps the pattern on the array it was written for, even and odd heights. That Siril
+    reads BAYERPAT the same way is a Siril-marked test (test_siril_integration); on G9 raws, Siril's converted CFA
+    after read_fits also equalled rawpy's raw image (measured with Siril 1.4.5, not a test here)."""
     from rawsky import siril
 
     cfa = np.full((height, 64), 10.0, np.float32)

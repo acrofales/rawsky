@@ -46,14 +46,14 @@ BLEND_DMAG = 2.5
 """Default: a neighbour at most this much fainter (>= 10 % of the star's flux) mixes the star's colour."""
 
 
-def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float = PsfSettings().radius) -> Table:
+def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: float = PsfSettings().radius) -> Table:
     """Gaia DR3 stars on the image, moved from Gaia's epoch to the image's by their proper motion.
 
     Parameters
     ----------
-    wcs : astropy.wcs.WCS
-        The image's plate solution, as Siril writes it into the FITS header (``WCS(header)`` from
-        `rawsky.siril.read_fits`): x, y come out in the top-down pixels of the array `read_fits` returns.
+    header : astropy.io.fits.Header
+        The image's header from `rawsky.siril.read_fits`, with its plate solution (Siril writes one): x, y come out
+        in the pixels of the array `read_fits` returns, whichever way the file stores its rows.
     shape : (H, W, ...)
         Image shape.
     g_max : float
@@ -75,14 +75,16 @@ def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float =
 
     Example
     -------
-    >>> s = stars(WCS(header), img.shape, g_max=16, epoch=Time(header["DATE-OBS"]), cache="gaia.ecsv")
+    >>> s = stars(header, img.shape, g_max=16, epoch=Time(header["DATE-OBS"]), cache="gaia.ecsv")
     """
     from pathlib import Path
 
     import astropy.units as u
     from astropy.coordinates import SkyCoord
     from astropy.time import Time
+    from astropy.wcs import WCS
 
+    wcs = WCS(header, naxis=2)  # the query box is symmetric, so the file's row order does not change it
     H, W = shape[:2]
     if cache is not None and Path(cache).exists():
         t = Table.read(cache)
@@ -126,7 +128,7 @@ def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float =
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ErfaWarning)  # no parallax given: ERFA assumes a distant star, as wanted
         c = c.apply_space_motion(new_obstime=when)
-    x, y = world_to_pixel(wcs, c, H)
+    x, y = world_to_pixel(header, c, H)
     on = (x > -margin) & (y > -margin) & (x < W + margin) & (y < H + margin)
     out = t[on]
     out["x"], out["y"] = x[on], y[on]

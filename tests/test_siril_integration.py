@@ -103,3 +103,17 @@ def test_registration_matches_siril_for_both_row_orders(sample_module, tmp_path,
         siril_out, _ = read_fits(tmp_path / f"r_f_{k + 1:05d}.fit")
         warped = cv2.warpAffine(frame, mats[k][:2], (200, 200))
         np.testing.assert_allclose(warped[20:-20, 20:-20], siril_out[20:-20, 20:-20], atol=0.01)
+
+
+@pytest.mark.parametrize("height", [64, 63])
+def test_siril_reads_bayerpat_for_the_top_down_image(tmp_path, height):
+    """Siril's debayer of a frame written by `write_fits` (bottom-up on disk, BAYERPAT of the top-down array) puts the
+    red sites in red, for even and odd heights alike: BAYERPAT describes the top-down image, as `write_fits` and
+    `debayer.bilinear` assume (measured with Siril 1.4.5)."""
+    cfa = np.full((height, 64), 0.1, np.float32)
+    cfa[0::2, 0::2] = 0.8  # the red sites of an RGGB sensor, top-down
+    write_fits(tmp_path / "cfa.fit", cfa, bayer="RGGB")
+    run("convert db -debayer -out=out\n", tmp_path)
+    rgb, _ = read_fits(next((tmp_path / "out").glob("db_*.fit*")))
+    r, g, b = (rgb[4:-4, 4:-4, c].mean() for c in range(3))
+    assert r == pytest.approx(0.8, abs=0.01) and g == pytest.approx(0.1, abs=0.01) and b == pytest.approx(0.1, abs=0.01)

@@ -11,7 +11,7 @@ Usage
 -----
 >>> cfa, hdr = siril.read_fits("pp_light_00001.fit")  # calibrated, still CFA
 >>> rgb = debayer.bilinear(cfa, hdr["BAYERPAT"])  # the header's pattern holds for the read_fits array
->>> siril.write_fits("db_light_00001.fit", rgb, hdr)
+>>> siril.write_fits("db_pp_light_00001.fit", rgb, hdr)  # BAYERPAT dropped: it is RGB now
 """
 
 from enum import StrEnum

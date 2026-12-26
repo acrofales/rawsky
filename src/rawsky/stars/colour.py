@@ -12,7 +12,7 @@ crowded field the halos overlap, so each star's light has to be separated from i
 
 Usage: `colour_stars` runs the whole method and returns everything it measured:
 
->>> stars = gaia.stars(wcs, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
+>>> stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")
 >>> result = colour_stars(img, stars, score_g_max=14, star_layer=starnet_stars)
 >>> result.image          # the star layer in the stars' measured colours
 >>> result.psf.hfr, result.white, result.t
@@ -148,7 +148,8 @@ def sun_gains(
     gains shares its painted stars' white.
 
     The same stars as `sun_white` (same parameters), and the same B/R; the green gain comes from their median
-    green index ln(G^2 / (R B)). Stars with a channel at or below 0 are left out.
+    green index ln(G^2 / (R B)). A star with R or B at or below 0 is left out of both; one with only G at or below
+    0 is left out of the green median only, so B/R stays exactly `sun_white`'s.
 
     Example
     -------

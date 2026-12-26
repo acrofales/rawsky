@@ -28,12 +28,12 @@ Sidecars are plain text, one streak per row: x0 y0 x1 y1 half_width, in the sub'
 
 Usage
 -----
->>> back = pattern.stack_to_sensor(stack[..., 1], h, sub.shape[:2])  # h: siril.read_registration
+>>> back = pattern.stack_to_sensor(stack[..., 1], h, sub.shape[:2])  # h: siril.read_registration, sensor -> stack
 >>> lines = streaks.find(streaks.residual(sub[..., 1], back, back > 0.1),
-...                      ew_deg=streaks.ew_angle(WCS(stack_header), stack.shape[:2]),
+...                      ew_deg=streaks.ew_angle(stack_header, stack.shape[:2]),
 ...                      length_px=streaks.geo_length_px(20, 1.9, -5.4))
->>> streaks.write_sidecar("pp_light_00001.streaks.txt", lines)
->>> siril.write_fits("m_00001.fit", streaks.apply_zero(sub, lines), header, expect_zeros=True)
+>>> streaks.write_sidecar("light_00001.streaks.txt", lines)
+>>> siril.write_fits("m_db_pp_light_00001.fit", streaks.apply_zero(sub, lines), header, expect_zeros=True)
 
 `ew_angle` is east-west on the stack; on a sub Siril registered with a large rotation (other than a meridian
 flip's 180 degrees, which leaves east-west a line), add that rotation.
@@ -226,11 +226,18 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
     return d.astype(np.float32)
 
 
-def ew_angle(wcs, shape) -> float:
-    """East-west direction in degrees, in top-down pixels, from the solved (FITS, bottom-up) WCS; shape = (H, W)."""
+def ew_angle(header, shape) -> float:
+    """East-west direction in degrees, in the pixels of the `read_fits` array, from the plate solution in its header
+    (`rawsky.siril.read_fits`); shape = (H, W). Rows are turned over as `read_fits` turned them."""
+    from astropy.wcs import WCS
+
+    from .siril import flipped
+
     H, W = shape
+    wcs = WCS(header, naxis=2)
     c = wcs.pixel_to_world_values(W / 2, H / 2)
     e = np.array(wcs.all_world2pix([[c[0] - 0.5, c[1]], [c[0] + 0.5, c[1]]], 0))
-    e[:, 1] = H - 1 - e[:, 1]
+    if flipped(header):
+        e[:, 1] = H - 1 - e[:, 1]
     d = e[0] - e[1]
     return float(np.degrees(np.arctan2(-d[1], d[0])))

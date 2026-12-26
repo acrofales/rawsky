@@ -787,10 +787,12 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     above 0, a stack clipped at black, or fewer than `MIN_REGIONS` measurable regions.
 
     >>> from astropy.coordinates import SkyCoord
+    >>> from rawsky import siril
+    >>> night1, hdr = siril.read_fits("night1.fit")
     >>> from astroquery.vizier import Vizier  # pip install rawsky[gaia]
     >>> cat = Vizier(columns=["RAJ2000", "DEJ2000", "Rad"], row_limit=-1).get_catalogs("J/A+A/552/A140")[0]
     >>> c = SkyCoord(cat["RAJ2000"], cat["DEJ2000"], unit=("hourangle", "deg"))  # this catalogue: h:m:s, d:m:s
-    >>> x, y = siril.world_to_pixel(WCS(hdr), c, night1.shape[0])  # hdr: a stack's header from siril.read_fits
+    >>> x, y = siril.world_to_pixel(hdr, c, night1.shape[0])  # hdr: a stack's header from siril.read_fits
     >>> p = at_positions(night1, night2, x, y, cat["Rad"] / pixel_scale_arcsec, mask)  # Rad: arcsec
     >>> p.excess[:, 1], p.sigma[:, 1], p.null_excess[:, 1]  # e (pink-green) in each stack, error, null
     """

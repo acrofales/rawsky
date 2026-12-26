@@ -169,24 +169,35 @@ def test_a_sub_siril_did_not_register_is_refused_clearly(ref_and_sub):
         T.measure(sub, xy, ref_flux, None)
 
 
-def test_star_flux_matches_photutils_centre_apertures(star_field, render):
-    """Head-to-head: photutils' aperture sum minus its annulus mean, both with method='center' (a pixel counts when
-    its centre is inside), on positions rounded as star_flux rounds them. star_flux counts a pixel exactly on a circle
-    (distance <= r), photutils does not (< r): 12 pixels at r = 10; the radii are nudged out by 1e-9 to match."""
-    from photutils.aperture import (
-        ApertureStats,
-        CircularAnnulus,
-        CircularAperture,
-        aperture_photometry,
-    )
+def _pixel_rule(img, xy, r, annulus, sat=None):
+    """The rule the validated transparency runs used: positions rounded to a pixel, aperture distance <= r, ring
+    r + annulus[0] < distance <= r + annulus[1]; NaN when the ring leaves the frame or a pixel is 0 or >= sat."""
+    out = []
+    for x, y in np.round(xy).astype(int):
+        k = int(np.ceil(r + annulus[1]))
+        if not (k <= x < img.shape[1] - k and k <= y < img.shape[0] - k):
+            out.append(np.nan)
+            continue
+        dy, dx = np.mgrid[-k : k + 1, -k : k + 1]
+        d = np.hypot(dy, dx)
+        win = img[y - k : y + k + 1, x - k : x + k + 1].astype(np.float64)
+        a, b = win[d <= r], win[(d > r + annulus[0]) & (d <= r + annulus[1])]
+        bad = (a == 0).any() or (b == 0).any() or (sat is not None and (a >= sat).any())
+        out.append(np.nan if bad else a.sum() - a.size * b.mean())
+    return np.array(out)
 
+
+def test_star_flux_keeps_the_pixel_rule_of_the_validated_runs(star_field, render):
+    """star_flux is photutils' aperture photometry (method "center") on the same pixels as the validated runs:
+    fractional positions, a star at the edge, one touching a zero and one over `sat` all come out the same."""
     shape = (400, 500)
     xy, flux = star_field(n=60, shape=shape)
-    img = render(xy, flux, shape).astype(np.float64)
-    pos = np.round(xy)
-    ap = CircularAperture(pos, T.R_AP + 1e-9)
-    ring = CircularAnnulus(pos, T.R_AP + T.ANNULUS[0] + 1e-9, T.R_AP + T.ANNULUS[1] + 1e-9)
-    s = aperture_photometry(img, ap, method="center")["aperture_sum"]
-    bg = ApertureStats(img, ring, sum_method="center").mean
-    n = ap.area_overlap(img, method="center")
-    np.testing.assert_allclose(T.star_flux(img, xy), np.asarray(s) - n * np.asarray(bg), rtol=1e-10)
+    img = render(xy, flux, shape)
+    xy = np.r_[xy, [[10.0, 200.0]]]  # ring off the frame
+    x3, y3 = np.rint(xy[3]).astype(int)
+    img[y3, x3 + 15] = 0  # a zero in star 3's ring
+    sat = float(np.sort(img.ravel())[-40])  # a few of the brightest pixels are "saturated"
+    want = _pixel_rule(img, xy, T.R_AP, T.ANNULUS, sat)
+    got = T.star_flux(img, xy, sat=sat)
+    assert np.isnan(got[-1]) and np.isnan(got[3]) and np.isnan(want).sum() > 2
+    np.testing.assert_allclose(got, want, rtol=1e-9, equal_nan=True)
