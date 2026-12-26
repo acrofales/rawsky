@@ -49,14 +49,21 @@ def bilinear(cfa, pattern: BayerPattern | str) -> np.ndarray:
     difference, assuming colour changes slowly. That includes Siril's "bilinear", which is not bilinear: it
     calls librtprocess's `bayerfast_demosaic` (gradient-weighted green, R = G - mean(G - R)), a preview method. A star is 2-3 px across, so its colour
     is smoothed towards the sky's. Measured 20 Dec 2026 on a G9 M42 2.5 s layer, against the raw counts:
+
     - raw (red ~ half of green): stars 3-13 % too red;
     - white-balanced first, then debayered, then the balance undone: blue, orange and H-alpha stars
       still 4-19 % too close to white. White balance removes the camera's cast, not the star's colour.
+
     Smooth nebula is not affected. The price is a little sharpness: stars about 4 % larger than with
     Siril's RCD on one sub, 1.4 % in radius after registration and stacking.
 
-    pattern: a BayerPattern, or the header's BAYERPAT as it is (a str), for a frame from `siril.read_fits` that Siril converted from raw.
-    Mask streaks after this step: a zero in the CFA frame would be averaged into its neighbours."""
+    Mask streaks after this step: a zero in the CFA frame would be averaged into its neighbours.
+
+    Parameters
+    ----------
+    pattern
+        a BayerPattern, or the header's BAYERPAT as it is (a str), for a frame from `siril.read_fits` that Siril converted from raw.
+    """
     cfa = np.asarray(cfa)
     if cfa.ndim != 2:
         raise ValueError(f"cfa must be 2-D (not debayered yet), got shape {cfa.shape}")

@@ -30,6 +30,7 @@ Issues = "https://github.com/acrofales/rawsky/issues"
 
 [project.optional-dependencies]
 gaia = ["astroquery"]  # rawsky.stars.gaia.stars without a cache file
+docs = ["sphinx", "sphinx-gallery", "pydata-sphinx-theme", "matplotlib"]  # sphinx-build -W --keep-going -b html docs docs/_build/html
 dev = ["rawsky[gaia]", "pytest", "coverage", "ruff", "colour-demosaicing"]  # colour-demosaicing: reference bilinear for a cross-check test
 
 [tool.hatch.build.targets.wheel]

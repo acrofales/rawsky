@@ -53,7 +53,7 @@ _BLEND_WINDOW_ARCSEC = 3.5
 any neighbour within the long side counts."""
 
 BLEND_SIGMA = 3.0
-"""Default cut: |C*| beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated. Riello et al. 2021 leave
+"""Default cut: ``|C*|`` beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated. Riello et al. 2021 leave
 the multiple to the user (their examples use 1, 3 and 5); 3 is the usual choice."""
 BLEND_DMAG = 2.5
 """Default: a neighbour at most this much fainter (>= 10 % of the star's flux) mixes the star's colour."""
@@ -175,7 +175,7 @@ def blended(stars: Table, *, pixel_scale: float, n_sigma: float = BLEND_SIGMA, d
     pixel_scale : float
         Image scale, arcsec/px.
     n_sigma : float
-        |C*| beyond this many sigma_C*(G) flags the star.
+        ``|C*|`` beyond this many sigma_C*(G) flags the star.
     dmag : float
         A neighbour inside the window at most this much fainter flags the star (a brighter one always does).
 

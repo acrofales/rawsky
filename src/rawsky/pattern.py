@@ -86,12 +86,22 @@ def bad_mask(
 
     Those areas never cancel exactly between a sub and the stack (seeing, focus, transparency), so they are left
     out of the measurement. The pattern is not corrected there; the stars and nebula hide it anyway.
-    stack_g: sky-subtracted green stack. lev: nebula level above the sky, in the units of the stack.
-    star_band_px: (fine, coarse) Gaussian sigmas of the band-pass that finds stars; fine ~ a star's sigma
+
+    Parameters
+    ----------
+    stack_g
+        sky-subtracted green stack.
+    lev
+        nebula level above the sky, in the units of the stack.
+    star_band_px
+        (fine, coarse) Gaussian sigmas of the band-pass that finds stars; fine ~ a star's sigma
         (HFR 2-3 px), coarse removes nebula and gradients. Scale both with the star size.
-    star_sigma: a star is band-passed light above this many times the band-pass's noise (robust, around 0).
-    nebula_blur_px: Gaussian sigma of the smoothing before comparing with `lev` (noise must not cross it).
-    grow_px: side of the square the masked areas are grown by (odd; 15 = 7 px each side): star wings and seeing.
+    star_sigma
+        a star is band-passed light above this many times the band-pass's noise (robust, around 0).
+    nebula_blur_px
+        Gaussian sigma of the smoothing before comparing with `lev` (noise must not cross it).
+    grow_px
+        side of the square the masked areas are grown by (odd; 15 = 7 px each side): star wings and seeing.
     """
     _check.plane("stack_g", stack_g)
     lo, hi = star_band_px
@@ -109,7 +119,15 @@ def bad_mask(
 def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
     """True where a sub may be used: inside the stack, not under `bad` (stack grid) and not under a streak.
 
-    h: 3x3, sensor px -> stack px; shape: the sensor's (h, w); lines, offset: see `streaks.mask`."""
+    Parameters
+    ----------
+    h
+        3x3, sensor px -> stack px.
+    shape
+        The sensor's (h, w).
+    lines, offset
+        See `streaks.mask`.
+    """
     # float: an integer mask would round the interpolated edges
     _check.plane("bad", bad)
     ok = stack_to_sensor(np.asarray(bad, np.float32), h, shape, border=1.0) < _NOT_BAD
@@ -167,14 +185,19 @@ def accumulate(residuals) -> tuple[np.ndarray, np.ndarray]:
 def measure(N, D, hp=HP_PX, *, min_subs=MIN_SUBS) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Mean residual of the even (A) and odd (B) subs, high-passed, and their counts na, nb.
 
-    hp: Gaussian sigma of the high-pass, in same-colour pixels (12 = 24 sensor px). Walking noise is fine grain;
-        what is larger (gradients, flat errors, amp glow left by the dark) is not this module's to correct.
-    min_subs: a pixel with this many subs or fewer in a half is 0 (not measured): its mean is mostly noise.
 
     The high-pass is a weighted blur, blur(a w) / blur(w), as in `rawsky.agreement`, but not the same one: here the
     image edge is reflected (OpenCV's default) where agreement counts off-frame pixels as missing, and the weight is
     floored at 0.05 where agreement uses 1e-6. On N(0, 1) noise with 70 % of the weight 1 and sigma 12 they agree to
     1e-4 from 40 px in and differ by more than 0.01 near the edge (tested), so this one is kept as it is.
+
+    Parameters
+    ----------
+    hp
+        Gaussian sigma of the high-pass, in same-colour pixels (12 = 24 sensor px). Walking noise is fine grain;
+        what is larger (gradients, flat errors, amp glow left by the dark) is not this module's to correct.
+    min_subs
+        a pixel with this many subs or fewer in a half is 0 (not measured): its mean is mostly noise.
     """
     if not (hp > 0 and min_subs >= 0):
         raise ValueError(f"need hp > 0 and min_subs >= 0, got hp={hp}, min_subs={min_subs}")
@@ -195,13 +218,18 @@ def combine(A, B, na, nb, *, min_subs_strength=MIN_SUBS_STRENGTH, shrink_subs=SH
     k = mean(A * B) / mean(mean ** 2): the noise of the two halves is independent and drops out of A * B, so k is
     the share of the measured mean that is real pattern (1 = all of it). Each pixel is then also shrunk by
     n / (n + shrink_subs), n = its subs in both halves: fewer subs, noisier mean, less trust.
-    min_subs_strength: k is measured on pixels with more than this many subs in each half. Without such pixels,
+    k near 0 or negative means the halves share no pattern: do not apply the result.
+
+    Parameters
+    ----------
+    min_subs_strength
+        k is measured on pixels with more than this many subs in each half. Without such pixels,
         or with nothing measured, the pattern is 0 and k = 0. k is one number averaged over the whole sensor, so it
         needs few subs per pixel: 15 recovers a pattern from 40-80 subs where the original 60 returned nothing (a run
         needed over 120 subs), adds almost nothing where there is no pattern (k comes out <= 0), and moved k on the
         192-sub M42 run by 1 % (0.863 -> 0.853), in simulation.
-    shrink_subs: 0 = no shrink per pixel.
-    k near 0 or negative means the halves share no pattern: do not apply the result.
+    shrink_subs
+        0 = no shrink per pixel.
     """
     _check.one_shape(A=A, B=B, na=na, nb=nb)
     if not (min_subs_strength >= 0 and shrink_subs >= 0):
@@ -218,9 +246,15 @@ def combine(A, B, na, nb, *, min_subs_strength=MIN_SUBS_STRENGTH, shrink_subs=SH
 def corrected_dark(dark, pattern, flat=None) -> np.ndarray:
     """Master dark (float32) that also takes out `pattern`, as measured on subs divided by `flat`.
 
-    flat: normalised as Siril applies it: divided by the mean of its centre third, per Bayer site with
-    -equalize_cfa (a raw master flat would scale the pattern by its mean). dark and pattern must be in the same units. Without `flat`, the pattern is added as it
-    is: for subs that were not flat-fielded."""
+    dark and pattern must be in the same units. Without `flat`, the pattern is added as it is: for subs that were
+    not flat-fielded.
+
+    Parameters
+    ----------
+    flat
+        normalised as Siril applies it: divided by the mean of its centre third, per Bayer site with
+        -equalize_cfa (a raw master flat would scale the pattern by its mean).
+    """
     _check.plane("dark", dark)
     _check.one_shape(dark=dark, pattern=pattern, **({} if flat is None else {"flat": flat}))
     return (dark + (pattern if flat is None else pattern * flat)).astype(np.float32)

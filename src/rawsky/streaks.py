@@ -174,24 +174,37 @@ def find(
     The rows go straight into `write_sidecar`, `mask` and `apply_zero`. Strongest streaks first; each round masks
     what it found and looks again, so a bright streak's filter wings do not become detections.
 
-    residual: `residual` of a registered sub (noise units; 0 = no data).
-    ew_deg: direction of east-west in residual's pixels, degrees counter-clockwise from +x (`ew_angle`).
-    length_px: streak length, `geo_length_px` (the filter length; a wrong value costs sensitivity).
-    z: detection threshold in sigma of the filtered image. On the M42 subs, searching where no geostationary streak
+    The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
+
+    Parameters
+    ----------
+    residual
+        `residual` of a registered sub (noise units; 0 = no data).
+    ew_deg
+        direction of east-west in residual's pixels, degrees counter-clockwise from +x (`ew_angle`).
+    length_px
+        streak length, `geo_length_px` (the filter length; a wrong value costs sensitivity).
+    z
+        detection threshold in sigma of the filtered image. On the M42 subs, searching where no geostationary streak
         runs gave false streaks per sub of 2.7 at z 6, 1.1 at 6.5 and 0.3 at 7 (6.1 and 0.7 at tilt_deg 18). A false
         streak only blanks ~0.004 % of a sub; a missed one leaves a line in the stack, so 6 errs on the masking side.
-    tilt_deg, tilt_step_deg: angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
+    tilt_deg, tilt_step_deg
+        angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
         satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;
         9 covers most. The filter still catches a streak a few degrees past the range (on the self-test image:
         12 deg off found whole at tilt_deg 9, 14 deg in pieces, 17 deg missed). The step must stay well inside that
         reach; 1.5 is safe for streaks over ~100 px. Widening the range adds false detections (see z).
-    width_px: full width at half maximum of a streak (about the stars' FWHM).
-    background_px: scale subtracted before filtering (Gaussian sigma, px): removes nebula and gradients left in
+    width_px
+        full width at half maximum of a streak (about the stars' FWHM).
+    background_px
+        scale subtracted before filtering (Gaussian sigma, px): removes nebula and gradients left in
         the residual. Keep it a few times width_px.
-    rounds: maximum find-and-mask passes.
-    pad_px: added to each end of a streak's mask line (endpoints of a faint streak are uncertain).
-    half_width_px: (min, max) mask half width; it grows from min by snr / 15 (_HALF_WIDTH_SNR_STEP), because bright streaks have wider wings.
-    The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
+    rounds
+        maximum find-and-mask passes.
+    pad_px
+        added to each end of a streak's mask line (endpoints of a faint streak are uncertain).
+    half_width_px
+        (min, max) mask half width; it grows from min by snr / 15 (_HALF_WIDTH_SNR_STEP), because bright streaks have wider wings.
     """
     _check.plane("residual", residual)
     lo, hi = half_width_px

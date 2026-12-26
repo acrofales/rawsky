@@ -44,6 +44,7 @@ of the frame must be empty sky: a crop inside the target has none. `weighted_col
 a starless image: stars' colour was never measured (mask them in `measure`).
 
 Where it fails:
+
 - Anything both stacks share counts as real: a flat-field error, a gradient left in both, or a satellite trail
   present in both. Two nights catch more of this than odd/even halves, which also share the noise of their
   calibration masters (on M31 odd/even halves, faint sky pixels still correlated by r ~ 0.1).
@@ -558,8 +559,8 @@ MIN_BOOT = 100
 class PositionSettings:
     """Apertures, rings, errors and sky of `at_positions`. Ring defaults from M33's H II regions (Relano et al. 2013
     catalogue, apertures 12-36 px at 1.9"/px, two whole-night stacks). The result hardly depends on them there: ring gap 1-6 px, width 4-16 px and scale
-0.25-1 moved the pooled e excess between -0.013 and -0.024 (errors 0.007-0.010), the null staying within 1.8
-sigma on e and 2.1 on t."""
+    0.25-1 moved the pooled e excess between -0.013 and -0.024 (errors 0.007-0.010), the null staying within 1.8
+    sigma on e and 2.1 on t."""
 
     ring_gap_px: float = 3.0
     """The ring starts this many px outside the aperture: the knot's own light fades past its radius."""

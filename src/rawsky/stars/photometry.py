@@ -114,7 +114,7 @@ class Fluxes:
     r: np.ndarray
     """(n,) leftover circle radius used, px."""
     clipped: np.ndarray
-    """(n,) a clipped or no-data (exactly 0) pixel inside the circle: the plain fit was used."""
+    """(n,) a clipped or no-data (exactly 0) pixel inside the circle, so the plain fit was used."""
     index: np.ndarray
     """(n,) row of each scored star in the stars given to `StarFit.measure`."""
     left: np.ndarray

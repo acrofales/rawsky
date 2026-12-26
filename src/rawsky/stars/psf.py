@@ -247,7 +247,7 @@ class Psf:
     used: tuple = ()
     """Per grid point, the indices (into the stars given to `measure`) of the stars stacked into its PSF."""
     halo: np.ndarray | None = None
-    """(n, 3) light per pixel in 1 px rings for unit flux, measured on the bright stars; None: no far halo."""
+    """(n, 3) light per pixel in 1 px rings for unit flux, measured on the bright stars, or None if there is no far halo."""
     halo_from: float = np.inf
     """Beyond this radius, px, a star's light is the far `halo`; inside it, the PSF."""
     render_sigma: float = PsfSettings.halo_render_sigma
