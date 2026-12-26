@@ -2,9 +2,17 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Robust noise around zero."""
+"""Small numerics shared across modules: robust noise around zero, the aperture edge rule."""
 
 import numpy as np
+
+MAD_TO_SIGMA = 1.4826
+"""sigma / MAD for a normal distribution, 1 / Phi^-1(3/4) = 1.4826 (astropy.stats.mad_std uses the same factor,
+to more digits)."""
+
+ON_CIRCLE = 1e-9
+"""Radii are widened by this: photutils leaves out a pixel whose centre lies exactly on a circle, the validated runs
+counted it (12 pixels at r = 10)."""
 
 
 def mad0(x, axis=None):
@@ -16,4 +24,4 @@ def mad0(x, axis=None):
     The 1.4826 assumes the core is normal: true for stack residuals (M42 HDR fit: 1-99 % quantiles within
     0.05 sigma of a Gaussian); stars and hot pixels make heavy tails, which is why a median is used.
     """
-    return 1.4826 * np.median(np.abs(x), axis)
+    return MAD_TO_SIGMA * np.median(np.abs(x), axis)

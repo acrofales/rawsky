@@ -57,12 +57,14 @@ far halo `Psf.measure` measures, against 0.13 without it); close Gaia doubles (0
 much brighter star's glow, which take that star's colour by design (`PaintSettings.paint_over`).
 """
 
+import dataclasses
 from dataclasses import dataclass
 
 import numpy as np
 from astropy.stats import mad_std
 from astropy.table import Table
 
+from rawsky import _check
 from rawsky.stars.gaia import SUN_BP_RP
 from rawsky.stars.photometry import FitSettings, Fluxes, StarFit, _disc
 from rawsky.stars.psf import Psf, PsfSettings, sky
@@ -74,8 +76,26 @@ WHITE_ISOLATION_PX = 40.0
 WHITE_MIN_STARS = 20
 """Fewer white-point stars than this raises. The median of 20 stars with the test fields' ~0.03-0.08 per-star scatter
 is good to about 0.01-0.02 in t, well inside the 0.12 that the report card calls a colour."""
+
 SHRINK_N_REF = 200
 """Brightest stars that set the natural spread of colours in `shrink`."""
+
+
+@dataclass(frozen=True)
+class WhiteSettings:
+    """Which stars set the white (`sun_white`, `sun_gains`); `colour_stars` takes them as `white_settings`."""
+
+    sun_range: tuple = SUN_RANGE
+    """Gaia BP-RP counted as Sun-like."""
+    isolation_px: float = WHITE_ISOLATION_PX
+    """No comparable neighbour within this many px."""
+    min_stars: int = WHITE_MIN_STARS
+    """Fewer such stars than this raises."""
+
+    def __post_init__(self):
+        lo, hi = self.sun_range
+        if not (lo < hi and self.isolation_px >= 0 and self.min_stars >= 1):
+            raise ValueError(f"need sun_range lo < hi, isolation_px >= 0 and min_stars >= 1, got {self}")
 
 
 def colour_t(flux: np.ndarray) -> np.ndarray:
@@ -85,6 +105,7 @@ def colour_t(flux: np.ndarray) -> np.ndarray:
     -------
     >>> t = colour_t(fluxes.flux)
     """
+    _check.points("flux", flux, 3)
     flux = np.asarray(flux, float)
     with np.errstate(invalid="ignore", divide="ignore"):
         ok = (flux[:, 0] > 0) & (flux[:, 2] > 0)
@@ -124,12 +145,14 @@ def sun_white(
     -------
     >>> white = sun_white(colour_t(fluxes.flux), stars["bp_rp"][fluxes.index], fluxes.nn)
     """
+    _check.one_length(t=t, bp_rp=bp_rp, nn=nn)
     t, bp, nn = (np.asarray(a, float) for a in (t, bp_rp, nn))
     k = np.isfinite(t) & (bp >= sun_range[0]) & (bp <= sun_range[1]) & (nn > isolation_px)
     if k.sum() < min_stars:
         raise ValueError(
             f"{k.sum()} isolated Sun-like stars (BP-RP {sun_range[0]}-{sun_range[1]}, no neighbour within {isolation_px} px),"
-            f" need {min_stars}: widen sun_range, lower isolation_px, or set the white yourself"
+            f" need {min_stars}: widen sun_range, lower isolation_px or min_stars (`WhiteSettings` in colour_stars),"
+            " or set the white yourself"
         )
     return float(np.median(t[k]))
 
@@ -158,6 +181,7 @@ def sun_gains(
     >>> gains = sun_gains(fluxes.flux, stars["bp_rp"][fluxes.index], fluxes.nn)
     >>> final = starless * gains + painted_stars
     """
+    _check.one_length(flux=flux, bp_rp=bp_rp, nn=nn)
     f = np.asarray(flux, float)
     with np.errstate(invalid="ignore", divide="ignore"):
         lr, lg, lb = (np.log(np.where(f[:, c] > 0, f[:, c], np.nan)) for c in range(3))
@@ -317,6 +341,7 @@ class Painter:
         pedestal or sky glow under a star's faint halo turns the star's colour (on the Double Cluster: a blue haze
         between the core's blue stars).
         """
+        _check.rgb("star_layer", star_layer)
         rgb = np.asarray(star_layer, np.float32)
         bg = np.broadcast_to(np.asarray(sky, np.float32), rgb.shape)
         L = np.clip(rgb - bg, 0, None).mean(2)
@@ -330,7 +355,7 @@ class Painter:
         return self.apply(star_layer, self.colour_map(np.shape(star_layer), xy, flux, t), sky=sky)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class StarColour:
     """What `colour_stars` measured, step by step."""
 
@@ -358,7 +383,9 @@ def colour_stars(
     psf_settings: PsfSettings | None = None,
     fit_settings: FitSettings | None = None,
     paint_settings: PaintSettings | None = None,
+    white_settings: WhiteSettings | None = None,
     sat=None,
+    mask_zeros=True,
 ) -> StarColour:
     """Measure every star's colour on the linear stack and paint it back: the whole method in one call.
 
@@ -376,32 +403,38 @@ def colour_stars(
         Faintest G magnitude whose colour is measured and painted.
     star_layer : (H, W, 3) array, optional
         The layer to colour (a StarNet star layer: no sky). Default: the stack itself, its sky kept.
-    psf_settings, fit_settings, paint_settings
-        Each step's settings (`rawsky.stars.psf.PsfSettings`, `rawsky.stars.photometry.FitSettings`, `PaintSettings`);
-        None: that step's defaults.
+    psf_settings, fit_settings, paint_settings, white_settings
+        Each step's settings (`rawsky.stars.psf.PsfSettings`, `rawsky.stars.photometry.FitSettings`, `PaintSettings`,
+        `WhiteSettings`); None: that step's defaults.
     sat : 3 floats, optional
         Saturation level per channel (see `rawsky.stars.psf.Psf.measure`).
+    mask_zeros : bool, default True
+        Pixels exactly 0 in every channel are Siril's no data, left out of every step's sky and of the fit. False for
+        a frame clipped at 0, where a dark sky has real zeros (see `rawsky.stars.photometry.StarFit.measure`).
+
+    Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
 
     Example
     -------
-    Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
-
     >>> result = colour_stars(img, stars, score_g_max=14, star_layer=starnet_stars)
     >>> final = starnet_starless * result.gains + result.image  # one white for both layers
     """
+    _check.rgb("img", img)
+    _check.columns(stars, ["x", "y", "g", "bp_rp"])
     g = np.asarray(stars["g"], float)
-    psf = Psf.measure(img, stars[g <= score_g_max], psf_settings or PsfSettings(), sat=sat)
-    fluxes = StarFit(psf, fit_settings or FitSettings()).measure(img, stars, score_g_max=score_g_max)
+    psf = Psf.measure(img, stars[g <= score_g_max], psf_settings or PsfSettings(), sat=sat, mask_zeros=mask_zeros)
+    fluxes = StarFit(psf, fit_settings or FitSettings()).measure(img, stars, score_g_max=score_g_max, mask_zeros=mask_zeros)
     t0 = colour_t(fluxes.flux)
     bp = np.asarray(stars["bp_rp"], float)[fluxes.index]
-    white = sun_white(t0, bp, fluxes.nn)
-    gains = sun_gains(fluxes.flux, bp, fluxes.nn)
+    ws = dataclasses.asdict(white_settings or WhiteSettings())
+    white = sun_white(t0, bp, fluxes.nn, **ws)
+    gains = sun_gains(fluxes.flux, bp, fluxes.nn, **ws)
     t = shrink(t0 - white, fluxes.flux, fluxes.r, fluxes.noise)
     xy_all = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
     painter = Painter(psf, paint_settings or PaintSettings())
     t_map = painter.colour_map(np.shape(img), xy_all[fluxes.index], fluxes.flux, t)
     if star_layer is None:
-        image = painter.apply(img, t_map, sky=sky(img, xy_all)[0])
+        image = painter.apply(img, t_map, sky=sky(img, xy_all, missing=None if mask_zeros else np.zeros(np.shape(img)[:2], bool))[0])
     else:
         image = painter.apply(star_layer, t_map)
     return StarColour(psf, fluxes, white, t, t_map, image, gains)

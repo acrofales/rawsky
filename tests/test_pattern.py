@@ -432,3 +432,16 @@ def test_sub_residual_takes_a_bayer_pattern_as_well_as_the_site_array():
         got = pattern.sub_residual(cfa, p, back, ok)
         np.testing.assert_array_equal(got[0], want[0])
         assert got[1] == want[1]
+
+
+def test_the_high_pass_blur_is_agreements_inside_the_frame_and_not_at_its_edge():
+    """As pattern.measure documents: on N(0, 1) noise with 70 % of the weight 1, sigma 12, the two weighted blurs agree
+    to 1e-4 inside the frame (40 px in) and differ by more than 0.01 near its edge."""
+    from rawsky import agreement
+
+    rng = np.random.default_rng(1)
+    a = rng.normal(0, 1, (300, 300)).astype(np.float32)
+    w = (rng.uniform(size=(300, 300)) > 0.3).astype(np.float32)
+    ours = pattern._blur(a * w, 12.0) / np.maximum(pattern._blur(w, 12.0), pattern._MIN_BLUR_WEIGHT)
+    d = np.abs(ours - agreement._blur(a, w, 12.0)[0])
+    assert d[40:-40, 40:-40].max() < 1e-4 and d.max() > 0.01

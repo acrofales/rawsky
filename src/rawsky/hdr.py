@@ -25,6 +25,7 @@ Register every stack to one reference (Siril ``register`` + ``seqapplyreg``), th
 import cv2
 import numpy as np
 
+from . import _check
 from ._stats import mad0
 
 # Defaults of the keyword parameters below; see each function.
@@ -33,6 +34,11 @@ MARGIN_PX = 17
 SOFTEN_PX = 1.5
 FIT_PERCENTILE = 90
 CLIP_ROUNDS, CLIP_SIGMA = 5, 3
+_FULL_WEIGHT = 0.99
+"""`fit_scale` uses only pixels where both layers' valid ramps (wx, wr) exceed this: off their feathered edges, where a layer is
+partly missing."""
+_FIT_STRIDE = 7
+"""`fit_scale` fits every 7th selected pixel, for speed."""
 
 
 def valid_ramp(img, sat, lo=RAMP_LO, hi=RAMP_HI, *, margin_px=MARGIN_PX, soften_px=SOFTEN_PX):
@@ -47,6 +53,7 @@ def valid_ramp(img, sat, lo=RAMP_LO, hi=RAMP_HI, *, margin_px=MARGIN_PX, soften_
         not safer: everything inside comes from the noisier short stack (25 px left visible blue boxes on stars).
     soften_px: Gaussian sigma of the edge; 0 = a hard edge.
     """
+    _check.rgb("img", img)
     if not (0 < lo < hi <= 1 and int(margin_px) == margin_px and margin_px >= 1 and margin_px % 2 and soften_px >= 0):
         raise ValueError(
             f"need 0 < lo < hi <= 1, an odd margin_px >= 1 and soften_px >= 0; got {lo}, {hi}, {margin_px}, {soften_px}"
@@ -82,12 +89,13 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
     Limit: `ref` must be the cleaner layer, its noise small next to its signal range over the fitted pixels
     (a deeper stack). A long layer as noisy as its own signal biases the scale high (Hyades test: 23 for 12).
     """
+    _check.one_shape(x=x, ref=ref, wx=wx, wr=wr)
     if not (0 <= percentile < 100 and clip_rounds >= 0 and clip_sigma > 0):
         raise ValueError(f"need 0 <= percentile < 100, clip_rounds >= 0 and clip_sigma > 0; got {percentile}, {clip_rounds}, {clip_sigma}")
     g, r = x[..., 1], ref[..., 1]
-    ok = (wx > 0.99) & (wr > 0.99)
+    ok = (wx > _FULL_WEIGHT) & (wr > _FULL_WEIGHT)
     sel = ok & (r > np.percentile(r[ok], percentile))
-    gs, rs = g[sel][::7], r[sel][::7]
+    gs, rs = g[sel][::_FIT_STRIDE], r[sel][::_FIT_STRIDE]
     for _ in range(int(clip_rounds)):
         c, d = np.polyfit(rs, gs, 1)
         res = gs - (c * rs + d)
@@ -130,11 +138,15 @@ def merge(
     layers: [(registered linear RGB, exposure s, minutes)], shortest first. sat: the long stack's saturation, in
     its units (scalar or per channel). Layers of `long_s` seconds or more (default: the longest exposure only) are
     fitted to the one with most minutes and averaged (minute-weighted); shorter ones fill its clipped areas
-    through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer).
+    through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer;
+    stricter than `rawsky.agreement` and `rawsky.stars.psf.sky`, where a pixel is no data only when all three are 0).
     lo, hi, margin_px, soften_px: see `valid_ramp`; fit_percentile, clip_rounds, clip_sigma: see `fit_scale`.
     Returns the full-frame hdr, the source map (index of the layer; len(shorts) = long) and fits[exp] = (a, b, n)
     with ref ≈ a*layer + b. Crop with `window(cover)`."""
     # Python floats, as in the original code: np.float64 scalars would promote the float32 weights to double
+    if not all(isinstance(la, (tuple, list)) and len(la) == 3 for la in layers):
+        raise ValueError("layers must be a list of (image, exposure s, minutes), shortest first")
+    _check.one_shape(**{f"layers[{i}]": la[0] for i, la in enumerate(layers)})
     secs = [float(e) for _, e, _ in layers]
     if len(set(secs)) < len(secs):
         raise ValueError(f"two layers have the same exposure ({secs}): stack them together first")

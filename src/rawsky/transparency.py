@@ -39,6 +39,10 @@ Then multiply each calibrated sub by its factor, write it with `rawsky.siril.wri
 from dataclasses import dataclass
 
 import numpy as np
+from astropy.stats import mad_std
+
+from . import _check
+from ._stats import ON_CIRCLE
 
 R_AP = 10.0
 """Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux: the radius the M31
@@ -46,9 +50,6 @@ transparency checks passed with at 1.9"/px, half-flux radii 2.7-2.9 px (20 px fo
 ANNULUS = (4.0, 10.0)
 """Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky. As in the
 scripts this was ported from, which the M31 checks compare against."""
-_ON_CIRCLE = 1e-9
-"""Radii are widened by this: photutils leaves out a pixel whose centre lies exactly on a circle, the validated runs
-counted it (12 pixels at r = 10)."""
 MIN_STARS = 20
 """Fewer usable stars than this -> transparency unknown (NaN), the sub is left out. A judgment, not a measurement:
 with 20 stars at the per-star scatter of a clear sub (median 0.032 over 294 M31 subs), the median is good to ~1 %."""
@@ -77,6 +78,8 @@ def star_flux(
     `mask_zeros`) whose aperture or ring touches an exact zero: a Siril mask, in 32-bit calibrated data that
     keeps negative values. Pass `mask_zeros=False` for frames clipped at 0, where a dark sky has real zeros.
     """
+    _check.plane("img", img)
+    _check.points("xy", xy)
     if r <= 0 or not 0 <= annulus[0] < annulus[1]:
         raise ValueError(
             f"need r > 0 and 0 <= annulus[0] < annulus[1], got r={r}, annulus={annulus}"
@@ -96,8 +99,8 @@ def star_flux(
     from photutils.aperture import ApertureStats, CircularAnnulus, CircularAperture
 
     pos = np.c_[x[ok], y[ok]].astype(np.float64)
-    ap = CircularAperture(pos, r + _ON_CIRCLE)
-    ring = CircularAnnulus(pos, r + annulus[0] + _ON_CIRCLE, r + annulus[1] + _ON_CIRCLE)
+    ap = CircularAperture(pos, r + ON_CIRCLE)
+    ring = CircularAnnulus(pos, r + annulus[0] + ON_CIRCLE, r + annulus[1] + ON_CIRCLE)
     img = img.astype(np.float64)
     a, b = ApertureStats(img, ap, sum_method="center"), ApertureStats(img, ring, sum_method="center")
     f = a.sum - a.sum_aper_area.value * b.mean
@@ -139,6 +142,7 @@ def measure(
     if h_sub_to_ref is None:
         raise ValueError("no registration matrix for this sub (siril.read_registration gives None for a sub Siril did "
                          "not register): leave the sub out")
+    _check.matrix3("h_sub_to_ref", h_sub_to_ref)
     ref_xy = np.asarray(ref_xy, np.float64)
     p = np.c_[ref_xy, np.ones(len(ref_xy))] @ np.linalg.inv(h_sub_to_ref).T
     xy = p[:, :2] / p[:, 2:]
@@ -148,7 +152,7 @@ def measure(
     if len(f) < min_stars:
         return Transparency(np.nan, np.nan, len(f))
     m = np.median(f)
-    return Transparency(float(m), float(1.4826 * np.median(np.abs(f - m)) / m), len(f))
+    return Transparency(float(m), float(mad_std(f) / m), len(f))
 
 
 def scales(results: dict, exposures: dict, reference: str) -> tuple[dict, list]:

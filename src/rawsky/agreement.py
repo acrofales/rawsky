@@ -109,6 +109,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 from astropy.modeling import fitting, models
+from astropy.nddata import block_reduce
 from astropy.stats import mad_std, sigma_clip
 
 INDICES = ("t", "e")
@@ -230,7 +231,7 @@ class AgreementRow:
     """Pixels in the correlation."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class Agreement:
     """What `measure` found: per colour index, brightness level and band. Arrays are (index, level, band)."""
 
@@ -309,12 +310,9 @@ def _refuse_black_clipping(img, ok, name, why="its sky noise, the unit of the le
 
 def _binned(img, ok, b):
     """Mask-weighted `b` x `b` block means (trailing rows and columns dropped), and the share of valid pixels."""
-    h, w = (img.shape[0] // b) * b, (img.shape[1] // b) * b
-    m = ok[:h, :w].astype(np.float32)
-    x = np.where(ok[..., None], img, 0)[:h, :w].astype(np.float32)
-    mb = m.reshape(h // b, b, w // b, b).mean((1, 3))
-    xb = (x * m[..., None]).reshape(h // b, b, w // b, b, -1).mean((1, 3)) / np.maximum(mb, 1e-6)[..., None]
-    return xb, mb
+    mb = block_reduce(ok.astype(np.float32), b, np.mean)  # astropy trims the trailing rows and columns
+    xb = block_reduce(np.where(ok[..., None], img, 0).astype(np.float32), (b, b, 1), np.mean)
+    return xb / np.maximum(mb, 1e-6)[..., None], mb
 
 
 def _blur(x, m, sigma):
@@ -614,7 +612,7 @@ def _correlate(region, select):
     return r, n
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class PositionAgreement:
     """What `at_positions` found. Stack axis first (a, b), then index (t, e)."""
 

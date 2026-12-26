@@ -35,7 +35,7 @@ import cv2
 import numpy as np
 from astropy.stats import mad_std
 
-from . import streaks
+from . import _check, streaks
 from ._stats import mad0
 from .debayer import BayerPattern
 
@@ -49,12 +49,21 @@ HP_PX = 12.0
 MIN_SUBS = 15
 MIN_SUBS_STRENGTH = 15  # the original code used 60; see combine
 SHRINK_SUBS = 30
+_NOT_BAD = 0.01
+"""`ok_mask`: a sensor pixel is used where the bad mask, resampled from the stack, is below this, so any share of a
+bad stack pixel leaves it out."""
+_STRIDE = 5
+"""`sub_residual` measures a plane's median and noise on every 5th usable pixel, for speed (as in the original code)."""
+_MIN_BLUR_WEIGHT = 0.05
+"""`measure`'s high-pass divides by the blurred weight, floored here so it stays finite at the edge of the counted
+area."""
 
 
 def stack_to_sensor(img, h_sensor_to_stack, shape, border=0.0) -> np.ndarray:
     """The stack (H, W) or (H, W, 3) resampled (linear) onto the sensor grid of one sub, `shape` = (h, w).
 
     h_sensor_to_stack: 3x3, sensor px -> stack px, top-down, as `siril.read_registration` returns it."""
+    _check.matrix3("h_sensor_to_stack", h_sensor_to_stack)
     h, w = shape
     return cv2.warpPerspective(
         img, np.float64(h_sensor_to_stack), (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=(border,) * 4
@@ -96,7 +105,7 @@ def ok_mask(bad, h, shape, lines=None, offset=(0, 0)) -> np.ndarray:
 
     h: 3x3, sensor px -> stack px; shape: the sensor's (h, w); lines, offset: see `streaks.mask`."""
     # float: an integer mask would round the interpolated edges
-    ok = stack_to_sensor(np.asarray(bad, np.float32), h, shape, border=1.0) < 0.01
+    ok = stack_to_sensor(np.asarray(bad, np.float32), h, shape, border=1.0) < _NOT_BAD
     if lines is not None:
         ok &= ~streaks.mask(shape, lines, offset)
     return ok
@@ -112,6 +121,8 @@ def sub_residual(cfa, bayer, stack_back, ok, *, outlier_sigma=OUTLIER_SIGMA) -> 
     site, 0 = R, 1 = G (both), 2 = B; stack_back: (h, w, 3), the stack
     from `stack_to_sensor`, at the scale of this sub (undo any transparency scaling). Each Bayer site is centred on its own median; noise is the mean of the four sigmas
     (NaN, with a warning, if a site has no usable pixel; the residual there is 0)."""
+    _check.plane("cfa", cfa)
+    _check.one_shape(cfa=cfa, stack_back=stack_back, ok=ok)
     if not outlier_sigma > 0:
         raise ValueError(f"outlier_sigma must be > 0, got {outlier_sigma}")
     if isinstance(bayer, str):
@@ -122,8 +133,8 @@ def sub_residual(cfa, bayer, stack_back, ok, *, outlier_sigma=OUTLIER_SIGMA) -> 
         for x in range(2):
             q, k = r[y::2, x::2], ok[y::2, x::2]  # views: changed in place
             q -= stack_back[y::2, x::2, bayer[y][x]]
-            q -= np.median(q[k][::5])
-            e = mad_std(q[k][::5])  # centred first, as in the original code
+            q -= np.median(q[k][::_STRIDE])
+            e = mad_std(q[k][::_STRIDE])  # centred first, as in the original code
             k &= np.abs(q) < outlier_sigma * e
             q[~k] = 0
             noise.append(e)
@@ -152,6 +163,11 @@ def measure(N, D, hp=HP_PX, *, min_subs=MIN_SUBS) -> tuple[np.ndarray, np.ndarra
     hp: Gaussian sigma of the high-pass, in same-colour pixels (12 = 24 sensor px). Walking noise is fine grain;
         what is larger (gradients, flat errors, amp glow left by the dark) is not this module's to correct.
     min_subs: a pixel with this many subs or fewer in a half is 0 (not measured): its mean is mostly noise.
+
+    The high-pass is a weighted blur, blur(a w) / blur(w), as in `rawsky.agreement`, but not the same one: here the
+    image edge is reflected (OpenCV's default) where agreement counts off-frame pixels as missing, and the weight is
+    floored at 0.05 where agreement uses 1e-6. On N(0, 1) noise with 70 % of the weight 1 and sigma 12 they agree to
+    1e-4 from 40 px in and differ by more than 0.01 near the edge (tested), so this one is kept as it is.
     """
     if not (hp > 0 and min_subs >= 0):
         raise ValueError(f"need hp > 0 and min_subs >= 0, got hp={hp}, min_subs={min_subs}")
@@ -161,7 +177,7 @@ def measure(N, D, hp=HP_PX, *, min_subs=MIN_SUBS) -> tuple[np.ndarray, np.ndarra
         for y in range(2):
             for x in range(2):
                 a, w = p[y::2, x::2], (d[y::2, x::2] > min_subs).astype(np.float32)
-                p[y::2, x::2] = np.where(w > 0, a - _blur(a * w, hp) / np.maximum(_blur(w, hp), 0.05), 0)
+                p[y::2, x::2] = np.where(w > 0, a - _blur(a * w, hp) / np.maximum(_blur(w, hp), _MIN_BLUR_WEIGHT), 0)
         P.append(p)
     return P[0], P[1], np.array(D[0], np.float32), np.array(D[1], np.float32)
 

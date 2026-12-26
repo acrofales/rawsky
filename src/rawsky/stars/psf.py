@@ -34,6 +34,8 @@ from photutils.psf import GriddedPSFModel
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
+from rawsky import _check
+
 SKY_BOX = 64
 """Background2D box, px: larger than a star's halo core and small enough to follow a galaxy's disk."""
 SKY_MASK_R = 10
@@ -145,6 +147,7 @@ def sky(
     box: int = SKY_BOX,
     mask_r: float = SKY_MASK_R,
     exclude_percent: float = SKY_EXCLUDE_PERCENT,
+    missing: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Sky background and noise per channel, with the catalogue stars masked (photutils Background2D).
 
@@ -160,6 +163,11 @@ def sky(
         Radius masked round each star, px.
     exclude_percent : float
         A box more masked than this is filled from its neighbours.
+    missing : (H, W) bool array, optional
+        Pixels with no data, left out of the sky and given background 0. Default: pixels exactly 0 in every channel
+        (Siril's mark for no data, e.g. a registered stack's rotation wedges). Pass all-False for a frame clipped at
+        0: there a dark sky has real zeros, and counting them as missing biases the sky high (+8 % on a sky of 0.005
+        with noise 0.01) and leaves pinholes of background 0.
 
     Returns
     -------
@@ -169,7 +177,14 @@ def sky(
     -------
     >>> bg, noise = sky(img, np.c_[stars["x"], stars["y"]])
     """
+    _check.rgb("img", img)
+    _check.points("xy", xy)
     H, W = img.shape[:2]
+    if missing is None:
+        missing = (img == 0).all(2)
+    missing = np.asarray(missing)
+    if missing.shape != (H, W) or missing.dtype != bool:
+        raise ValueError(f"missing must be (H, W) = {(H, W)} bool, got {missing.shape} {missing.dtype}")
     mask = np.zeros((H, W), bool)
     r = int(np.ceil(mask_r))
     yy, xx = np.mgrid[-r : r + 1, -r : r + 1]
@@ -185,6 +200,7 @@ def sky(
             img[..., c],
             box,
             mask=mask,
+            coverage_mask=missing,
             filter_size=SKY_FILTER,
             sigma_clip=SigmaClip(SKY_CLIP_SIGMA),
             bkg_estimator=MedianBackground(),
@@ -210,7 +226,7 @@ def _peak(img, x, y):
     return img[Y - b : Y + b + 1, X - b : X + b + 1].reshape(-1, 3).max(0)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)  # == is identity: the dataclass default raises on array fields
 class Psf:
     """The PSF of one stack, per channel. Build it with `Psf.measure`, or directly from a known PSF."""
 
@@ -238,7 +254,7 @@ class Psf:
             raise ValueError("a Psf with a far halo needs halo_from, the radius where the halo takes over from the PSF")
 
     @classmethod
-    def measure(cls, img: np.ndarray, stars: Table, settings: PsfSettings = PsfSettings(), *, sat=None) -> "Psf":
+    def measure(cls, img: np.ndarray, stars: Table, settings: PsfSettings = PsfSettings(), *, sat=None, mask_zeros=True) -> "Psf":
         """Measure the PSF per channel on isolated stars, on a ``grid x grid`` set of points across the field.
 
         Each grid point's PSF stacks the `stars_per_cell` usable stars nearest to it: each stamp's sky (its edge)
@@ -257,6 +273,8 @@ class Psf:
         sat : 3 floats, optional
             Saturation level per channel; default from the data (`PsfSettings.sat_percentile`). On data with no
             clipped stars (HDR, synthetic) pass the real level, or the brightest half of the stars is left out.
+        mask_zeros : bool, default True
+            Pixels exactly 0 in every channel are no data for the sky (see `sky`); False for a frame clipped at 0.
 
         Limits
         ------
@@ -276,12 +294,14 @@ class Psf:
         -------
         >>> psf = Psf.measure(img, stars, PsfSettings(radius=60))
         """
+        _check.rgb("img", img)
+        _check.columns(stars, ["x", "y", "g"])
         s = settings
         img = np.asarray(img, np.float32)
         H, W = img.shape[:2]
         xy = np.c_[np.asarray(stars["x"], float), np.asarray(stars["y"], float)]
         g = np.asarray(stars["g"], float)
-        bg, noise = sky(img, xy)
+        bg, noise = sky(img, xy, missing=None if mask_zeros else np.zeros(img.shape[:2], bool))
         if sat is None:
             sub = img[:: s.sat_subsample, :: s.sat_subsample]
             sat = np.array([np.percentile(sub[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction

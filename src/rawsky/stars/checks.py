@@ -33,6 +33,7 @@ from astropy.stats import mad_std
 from scipy.spatial import cKDTree
 from scipy.stats import spearmanr
 
+from rawsky import _check
 from rawsky.stars.gaia import SUN_BP_RP
 
 
@@ -291,6 +292,7 @@ def glow(
     -------
     >>> flags = glow(rgb, bright_xy, sky=sky, floor=GLOW_FLOOR_SIGMA * noise.max(), others=all_xy) > GLOW_FLAG
     """
+    _check.rgb("img", img)
     gs = settings or GlowSettings()
     R = int(np.ceil(max(r.r_out for r in gs.rings)))
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1]

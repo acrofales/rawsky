@@ -16,8 +16,9 @@ Usage: one call measures, its result answers "what if I shot other sub lengths":
 ...     print(f"{row.sub:4.0f} s  noise x{row.noise:.3f}  {100 * row.time_lost:+.0f} % of the night")
 
 `penalty` is the formula behind it: in a fixed total time, shorter subs add one more read noise per sub, so the
-noise grows by sqrt(1 + 1 / (ratio x t / t0)) / sqrt(1 + 1 / ratio); "time lost" is the extra exposure the shorter
-subs would need to match the noise of the longer ones.
+noise grows by sqrt(1 + 1 / (ratio x t / t0)) / sqrt(1 + 1 / ratio); "time lost" is 1 - 1 / penalty**2, the share of
+the exposure time that the shorter subs lose to read noise (the longer subs reach the same noise in that much less
+time).
 
 Our rule of thumb: the sky swamps read noise once sky variance is about 5x read variance (SkyRead.ratio >= 5). From
 there, halving the sub costs only ~14 % of exposure time, and `SkyRead.table` shows the cost at other lengths. The
@@ -29,6 +30,7 @@ from dataclasses import dataclass
 import numpy as np
 from astropy.stats import mad_std
 
+from . import _check
 from .debayer import BayerPattern
 
 PATCH = (slice(100, 700), slice(100, 700))
@@ -108,6 +110,7 @@ def green_sites(cfa, pattern: BayerPattern | str, patch=PATCH) -> np.ndarray:
 def pair_noise(a, b) -> float:
     """Noise of one frame from a same-setting pair: robust sigma of the difference / sqrt(2).
     Centred (mad_std), not zero-centred: two lights differ by a small sky offset."""
+    _check.one_shape(a=a, b=b)
     return float(mad_std(np.asarray(a, np.float64) - b) / np.sqrt(2))
 
 

@@ -585,6 +585,24 @@ def test_colour_stars_runs_the_steps_in_order(lattice_field):
     assert np.array_equal(on_layer.image, SC.Painter.apply(layer, res.t_map))
 
 
+def test_colour_stars_takes_the_white_star_settings_its_error_names(lattice_field):
+    """No star Sun-like by the default range: the error says what to change, and changing it through colour_stars works,
+    giving the white and gains sun_white and sun_gains give with the same settings."""
+    img, stars = lattice_field
+    stars = stars.copy()
+    stars["bp_rp"] = np.full(len(stars), 1.0)  # redder than SUN_RANGE
+    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP}
+    with pytest.raises(ValueError, match="WhiteSettings"):
+        SC.colour_stars(img, stars, score_g_max=30, **kw)
+    ws = SC.WhiteSettings(sun_range=(0.9, 1.1), isolation_px=10.0, min_stars=5)
+    res = SC.colour_stars(img, stars, score_g_max=30, white_settings=ws, **kw)
+    f = res.fluxes
+    bp = np.asarray(stars["bp_rp"])[f.index]
+    args = {"sun_range": (0.9, 1.1), "isolation_px": 10.0, "min_stars": 5}
+    assert res.white == SC.sun_white(SC.colour_t(f.flux), bp, f.nn, **args)
+    np.testing.assert_array_equal(res.gains, SC.sun_gains(f.flux, bp, f.nn, **args))
+
+
 def test_psf_sky_ignores_stars_off_the_image(lattice_field):
     img, stars = lattice_field
     xy = np.c_[stars["x"], stars["y"]]
@@ -629,3 +647,87 @@ def test_colour_map_stars_without_light_or_out_of_reach_paint_nothing(colour_map
     alone = colour_map([[100, 100]], [1e5], [0.3])
     crowd = colour_map([[100, 100], [50, 50], [150, 150], [-900, 100]], [1e5, np.nan, 0.0, 1e9], [0.3, -0.4, -0.4, -0.4])
     np.testing.assert_array_equal(alone, crowd)
+
+
+def test_psf_sky_leaves_out_sirils_no_data_pixels():
+    """A registered stack's rotation wedge is exactly 0 (no data): the sky next to it stays the real sky."""
+    rng = np.random.default_rng(0)
+    img = (100 + rng.standard_normal((512, 512, 3))).astype(np.float32)
+    yy, xx = np.mgrid[:512, :512]
+    wedge = xx + yy < 200
+    img[wedge] = 0
+    bg, noise = PS.sky(img, np.zeros((0, 2)))
+    assert np.all(np.abs(bg[~wedge] / 100 - 1) < 0.01), bg[~wedge].min()
+    assert np.all(bg[wedge] == 0)
+    assert np.all(np.abs(noise - 1) < 0.05), noise
+
+
+def test_starfit_star_next_to_a_no_data_wedge(synth, exact_psf):
+    """A star 15 px from Siril's no-data zeros: neither its sky nor its fit counts them."""
+    xy = np.array([[60.0, 150.0]])
+    flux = np.array([1e5])
+    img = synth.render(xy, flux, PAIR_SHAPE, fixed_rad=0.0)
+    img[:, :45] = 0
+    f = _fluxes(img, _stars(xy, flux), exact_psf, score_g_max=30)
+    assert np.all(np.abs(f.flux[0] / 1e5 - 1) < 0.02), f.flux
+
+
+def test_sky_and_the_fit_can_keep_real_zeros(synth, exact_psf):
+    """A dark sky clipped at 0 has real zeros: told so (missing= for sky, mask_zeros=False for the fit), an exact 0 is
+    a value like any other, as if it were 1e-30."""
+    rng = np.random.default_rng(0)
+    img = np.clip(0.005 + 0.01 * rng.standard_normal((256, 256, 3)), 0, None).astype(np.float32)
+    zero = (img == 0).all(2)
+    assert zero.sum() > 1000
+    bg_default, _ = PS.sky(img, np.zeros((0, 2)))
+    assert np.all(bg_default[zero] == 0)  # the default: no data
+    bg, _ = PS.sky(img, np.zeros((0, 2)), missing=np.zeros(zero.shape, bool))
+    assert np.median(bg_default[~zero]) / np.median(bg[~zero]) - 1 > 0.07  # the default biases this sky high (8 %)
+    tiny = np.where(img == 0, np.float32(1e-30), img)
+    np.testing.assert_allclose(bg, PS.sky(tiny, np.zeros((0, 2)))[0], atol=1e-6)
+    xy = np.array([[200.0, 150.0]])
+    star = synth.render(xy, np.array([1e3]), PAIR_SHAPE, fixed_rad=0.0) * 0
+    star[:, :200] = 0  # a clipped-at-0 half
+    star[:, 200:] = 0.01
+    star += synth.render(xy, np.array([1e3]), PAIR_SHAPE, fixed_rad=0.0)
+    f_kept = StarFit(exact_psf, FitSettings()).measure(star, _stars(xy, np.array([1e3])), score_g_max=30, mask_zeros=False)
+    tiny = np.where(star == 0, np.float32(1e-30), star)
+    f_tiny = _fluxes(tiny, _stars(xy, np.array([1e3])), exact_psf, score_g_max=30)
+    np.testing.assert_allclose(f_kept.flux, f_tiny.flux, rtol=1e-5)
+    with pytest.raises(ValueError, match=r"missing must be \(H, W\)"):
+        PS.sky(img, np.zeros((0, 2)), missing=np.zeros((10, 10), bool))
+
+
+def test_white_settings_refuse_impossible_values():
+    for bad in ({"sun_range": (0.9, 0.7)}, {"min_stars": 0}, {"isolation_px": -1.0}):
+        with pytest.raises(ValueError):
+            SC.WhiteSettings(**bad)
+
+
+def test_disc_counts_the_circle_for_any_float_radius():
+    from rawsky.stars.photometry import _disc
+
+    for r in (2.0, 5.0, 12):
+        assert len(_disc(np.float32(r))[0]) == len(_disc(float(r))[0]) == np.sum(np.hypot(*np.mgrid[-13:14, -13:14]) <= r)
+
+
+def test_fit_settings_refuse_a_radius_that_is_not_positive():
+    for bad in (0.0, -1.0):
+        with pytest.raises(ValueError, match="fit_radius"):
+            FitSettings(fit_radius=bad)
+
+
+def test_colour_stars_keeps_real_zeros_in_every_step(lattice_field):
+    """mask_zeros=False reaches the PSF's sky too: an exact 0 then counts as the value it is, as 1e-30 would."""
+    img, stars = lattice_field
+    stars = stars.copy()
+    stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)
+    img = img.copy()
+    img[:, : img.shape[1] // 3] = 0  # a third of the frame clipped to 0 in every channel
+    tiny = np.where(img == 0, np.float32(1e-30), img)
+    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP, "score_g_max": 30}
+    kept = SC.colour_stars(img, stars, mask_zeros=False, **kw)
+    ref = SC.colour_stars(tiny, stars, **kw)
+    np.testing.assert_allclose(kept.psf.noise, ref.psf.noise, rtol=1e-5)
+    np.testing.assert_allclose(kept.fluxes.flux, ref.fluxes.flux, rtol=1e-5)
+    assert not np.allclose(SC.colour_stars(img, stars, **kw).psf.noise, ref.psf.noise, rtol=1e-5)  # the default differs
