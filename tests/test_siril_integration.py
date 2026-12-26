@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from astropy.io import fits
 
 from rawsky.siril import read_fits, read_registration, run, stack_command, write_fits
 
@@ -105,15 +106,16 @@ def test_registration_matches_siril_for_both_row_orders(sample_module, tmp_path,
         np.testing.assert_allclose(warped[20:-20, 20:-20], siril_out[20:-20, 20:-20], atol=0.01)
 
 
+@pytest.mark.parametrize("roworder", ["BOTTOM-UP", "TOP-DOWN"])
 @pytest.mark.parametrize("height", [64, 63])
-def test_siril_reads_bayerpat_for_the_top_down_image(tmp_path, height):
+def test_siril_reads_bayerpat_for_the_top_down_image(tmp_path, height, roworder):
     """Siril's debayer of a frame written by `write_fits` (bottom-up on disk, BAYERPAT of the top-down array) puts the
     red sites in red: BAYERPAT describes the top-down image, as `write_fits` and `debayer.bilinear` assume. Only the
     even height tells the two readings apart (turning an odd number of rows over keeps each row's parity); the odd
     one checks that nothing else shifts. Siril's default debayer settings."""
     cfa = np.full((height, 64), 0.1, np.float32)
     cfa[0::2, 0::2] = 0.8  # the red sites of an RGGB sensor, top-down
-    write_fits(tmp_path / "cfa.fit", cfa, bayer="RGGB")
+    write_fits(tmp_path / "cfa.fit", cfa, fits.Header({"ROWORDER": roworder}), bayer="RGGB")
     run("convert db -debayer -out=out\n", tmp_path)
     rgb, _ = read_fits(next((tmp_path / "out").glob("db_*.fit*")))
     r, g, b = (rgb[4:-4, 4:-4, c].mean() for c in range(3))

@@ -107,6 +107,10 @@ def star_flux(
         bad |= (ApertureStats(z, ap, sum_method="center").sum > 0) | (ApertureStats(z, ring, sum_method="center").sum > 0)
     if sat is not None:
         bad |= a.max >= sat
+    nf = ~np.isfinite(img)
+    if nf.any():  # photutils would leave a NaN out silently; the validated rule gave the star NaN
+        nf = nf.astype(np.float64)
+        bad |= (ApertureStats(nf, ap, sum_method="center").sum > 0) | (ApertureStats(nf, ring, sum_method="center").sum > 0)
     out[ok] = np.where(bad, np.nan, f)
     return out
 

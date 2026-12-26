@@ -339,14 +339,14 @@ class StarColour:
     """Per scored star; ``fluxes.index`` gives its row in the stars passed in."""
     white: float
     """The t of white in this image (`sun_white`)."""
-    gains: np.ndarray
-    """(R, G, B) white balance with the same white (`sun_gains`): multiply the starless layer by it."""
     t: np.ndarray
     """Colour per scored star, relative to white, after `shrink`."""
     t_map: np.ndarray
     """(H, W) colour per pixel (`Painter.colour_map`)."""
     image: np.ndarray
     """The star layer (or the stack) in the stars' measured colours."""
+    gains: np.ndarray
+    """(R, G, B) white balance with the same white (`sun_gains`): multiply the starless layer by it."""
 
 
 def colour_stars(
@@ -384,6 +384,8 @@ def colour_stars(
 
     Example
     -------
+    Raises ValueError (from `sun_white` or `sun_gains`) when too few isolated Sun-like stars give a white.
+
     >>> result = colour_stars(img, stars, score_g_max=14, star_layer=starnet_stars)
     >>> final = starnet_starless * result.gains + result.image  # one white for both layers
     """
@@ -402,4 +404,4 @@ def colour_stars(
         image = painter.apply(img, t_map, sky=sky(img, xy_all)[0])
     else:
         image = painter.apply(star_layer, t_map)
-    return StarColour(psf, fluxes, white, gains, t, t_map, image)
+    return StarColour(psf, fluxes, white, t, t_map, image, gains)

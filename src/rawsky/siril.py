@@ -117,6 +117,20 @@ def flipped(header) -> bool:
     return header.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN"
 
 
+def plate_solution(header):
+    """The header's plate solution as an astropy WCS; raises if it holds none.
+
+    >>> wcs = plate_solution(read_fits("stack.fit")[1])
+    """
+    from astropy.wcs import WCS
+
+    flipped(header)  # a WCS passed for the header: TypeError
+    w = WCS(header, naxis=2)
+    if not w.has_celestial:
+        raise ValueError("no plate solution in the header: plate-solve the image first (Siril: platesolve)")
+    return w
+
+
 def world_to_pixel(header, coords, height):
     """0-based x, y of sky coordinates on a `read_fits` array (top-down), from the file's plate solution.
 
@@ -129,10 +143,8 @@ def world_to_pixel(header, coords, height):
     >>> img, hdr = read_fits("stack.fit")
     >>> x, y = world_to_pixel(hdr, SkyCoord(ra, dec, unit="deg"), img.shape[0])
     """
-    from astropy.wcs import WCS
-
     flip = flipped(header)
-    x, y = WCS(header, naxis=2).world_to_pixel(coords)
+    x, y = plate_solution(header).world_to_pixel(coords)
     return x, (height - 1 - np.asarray(y)) if flip else np.asarray(y)
 
 
@@ -149,15 +161,21 @@ class Rejection(StrEnum):
     GESD = "g"  # generalized extreme Studentized deviate
 
 
+REJ_DEFAULTS = {Rejection.PERCENTILE: (0.2, 0.1), Rejection.GESD: (0.3, 0.05)}
+"""`stack_command`'s rej_params where Siril's range is 0-1: Siril 1.4.5's own defaults, as its error message gives
+them. Every other method: 3 3."""
+
+
 def stack_command(
-    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: Rejection | str = Rejection.WINSORIZED, rej_params: tuple = (3, 3)
+    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: Rejection | str = Rejection.WINSORIZED, rej_params: tuple | None = None
 ) -> str:
     """Siril stack line for masked, scaled frames (zeros ignored, add-normalised, 32-bit out).
 
     `rejection`: a `Rejection` (or its letter). `rej_params` (low, high): its two numbers, as Siril reads them: sigmas
     for sigma, MAD, median, winsorized and linear fit; fractions for percentile; significance and outlier fraction
-    for generalized ESD. Ignored for none. Default winsorized 3 3, with which the M31, M33 and M42 stacks were
-    validated. `weight`: see `rawsky.transparency.scales`.
+    for generalized ESD, both of these strictly between 0 and 1 (Siril refuses others). Ignored for none. Default
+    `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated. `weight`: see
+    `rawsky.transparency.scales`.
 
     >>> run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)
     """
@@ -170,8 +188,11 @@ def stack_command(
     if rejection is Rejection.NONE:
         rej = "rej n"
     else:
+        rej_params = REJ_DEFAULTS.get(rejection, (3, 3)) if rej_params is None else rej_params
         if np.ndim(rej_params) != 1 or len(rej_params) != 2 or not all(np.isfinite(v) and v > 0 for v in rej_params):
             raise ValueError(f"rej_params must be two positive numbers (low, high), got {rej_params!r}")
+        if rejection in (Rejection.PERCENTILE, Rejection.GESD) and not all(v < 1 for v in rej_params):
+            raise ValueError(f"rej_params for {rejection.name.lower()} must be between 0 and 1, got {rej_params!r}")
         rej = f"rej {rejection.value} {rej_params[0]:g} {rej_params[1]:g}"
     return f"stack {seq} {rej} -norm=add -weight={weight} -32b -out={out}"
 
@@ -233,10 +254,11 @@ def run(
 def read_registration(seq_path, height: int | None = None, top_down_files=False, rebase=False) -> list[np.ndarray | None]:
     """Per-image 3x3 image->reference matrices (float64) from a .seq, for arrays from `read_fits`.
 
-    Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, `write_fits`) the stored
-    H works on top-down arrays as it is. For frames whose header says ROWORDER = TOP-DOWN, as some
-    capture software writes, it is in flipped rows: pass `top_down_files=True` to convert it, with
-    `height` the rows of a frame. None marks an unregistered image.
+    Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, and `write_fits` of them) the
+    stored H works on top-down arrays as it is. For frames whose header says ROWORDER = TOP-DOWN (some
+    capture software; Siril and `write_fits` keep such files top-down) it is in flipped rows: pass
+    `top_down_files=True` to convert it, with `height` the rows of a frame (`flipped(header)` is False for
+    them). None marks an unregistered image.
     Colour sequences keep registration on layer 1 (`R1`), mono on `R0`: the first layer with
     any registration is used. Raises ValueError if there is none, or if the S-line reference
     image is not the identity (plain `register` auto-picks a reference but stores H relative

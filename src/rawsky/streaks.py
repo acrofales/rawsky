@@ -229,12 +229,10 @@ def residual(sub_g, ref_g, bright) -> np.ndarray:
 def ew_angle(header, shape) -> float:
     """East-west direction in degrees, in the pixels of the `read_fits` array, from the plate solution in its header
     (`rawsky.siril.read_fits`); shape = (H, W). Rows are turned over as `read_fits` turned them."""
-    from astropy.wcs import WCS
-
-    from .siril import flipped
+    from .siril import flipped, plate_solution
 
     H, W = shape
-    wcs = WCS(header, naxis=2)
+    wcs = plate_solution(header)
     c = wcs.pixel_to_world_values(W / 2, H / 2)
     e = np.array(wcs.all_world2pix([[c[0] - 0.5, c[1]], [c[0] + 0.5, c[1]]], 0))
     if flipped(header):

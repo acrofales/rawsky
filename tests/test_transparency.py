@@ -187,6 +187,14 @@ def _pixel_rule(img, xy, r, annulus, sat=None):
     return np.array(out)
 
 
+def test_a_nan_in_the_aperture_or_ring_gives_nan(render):
+    img = render(np.array([[100.0, 100.0]]), [1e4], (200, 200))
+    for y, x in ((100, 100), (100, 116)):  # the peak; the ring
+        bad = img.copy()
+        bad[y, x] = np.nan
+        assert np.isnan(T.star_flux(bad, np.array([[100.0, 100.0]]))[0])
+
+
 def test_star_flux_keeps_the_pixel_rule_of_the_validated_runs(star_field, render):
     """star_flux is photutils' aperture photometry (method "center") on the same pixels as the validated runs:
     fractional positions, a star at the edge, one touching a zero and one over `sat` all come out the same."""

@@ -68,6 +68,7 @@ from rawsky import pattern, siril, streaks
 sub, header = siril.read_fits("db_pp_light_00001.fit")  # calibrated, debayered, not registered: sensor px
 ref, ref_header = siril.read_fits("stack.fit")  # the plate-solved stack, on the reference sub's grid
 h = siril.read_registration("db_pp_light_.seq", rebase=True)[0]  # sensor px -> stack px
+# (capture files stored top-down stay top-down in Siril: pass top_down_files=True, height=sub.shape[0])
 back = pattern.stack_to_sensor(ref[..., 1], h, sub.shape[:2])  # 0 where the stack has no data
 bright = back > 0.1  # stars and nebula: ignored by the finder (0-1 data, as Siril writes it)
 

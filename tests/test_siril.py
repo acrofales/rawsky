@@ -472,6 +472,28 @@ def test_stack_command_takes_siril_rejection_and_its_two_parameters():
         siril.stack_command("r_", "out", rej_params=(0, 3))
     with pytest.raises(ValueError, match="rej_params"):
         siril.stack_command("r_", "out", rej_params=(5,))
+    # Siril's own defaults where 3 3 is out of range (its message: "between 0 and 1, default is 0.2 and 0.1")
+    assert " rej p 0.2 0.1 " in siril.stack_command("r_", "out", rejection="p")
+    assert " rej g 0.3 0.05 " in siril.stack_command("r_", "out", rejection="g")
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        siril.stack_command("r_", "out", rejection="g", rej_params=(3, 3))
+
+
+@pytest.mark.parametrize("call", ["gaia", "ew", "w2p"])
+def test_a_wcs_or_a_header_without_plate_solution_is_refused_clearly(call, tmp_path):
+    from astropy.coordinates import SkyCoord
+    from astropy.wcs import WCS
+
+    from rawsky import siril, streaks
+    from rawsky.stars import gaia
+
+    f = {"gaia": lambda h: gaia.stars(h, (100, 100), g_max=12, epoch=2016.0, cache=tmp_path / "c.ecsv"),
+         "ew": lambda h: streaks.ew_angle(h, (100, 100)),
+         "w2p": lambda h: siril.world_to_pixel(h, SkyCoord(0, 0, unit="deg"), 100)}[call]
+    with pytest.raises(TypeError, match="header"):
+        f(WCS(naxis=2))
+    with pytest.raises(ValueError, match="plate solution"):
+        f(fits.Header({"EXPTIME": 30.0}))
 
 
 def test_write_fits_drops_the_bayer_pattern_from_rgb(tmp_path):

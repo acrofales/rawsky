@@ -16,7 +16,7 @@ from astropy.table import Table
 from numpy.polynomial.polynomial import polyval
 from scipy.spatial import cKDTree
 
-from rawsky.siril import world_to_pixel
+from rawsky.siril import plate_solution, world_to_pixel
 from rawsky.stars.psf import PsfSettings
 
 GAIA_EPOCH = 2016.0
@@ -82,9 +82,8 @@ def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: floa
     import astropy.units as u
     from astropy.coordinates import SkyCoord
     from astropy.time import Time
-    from astropy.wcs import WCS
 
-    wcs = WCS(header, naxis=2)  # the query box is symmetric, so the file's row order does not change it
+    wcs = plate_solution(header)  # the query box is symmetric, so the file's row order does not change it
     H, W = shape[:2]
     if cache is not None and Path(cache).exists():
         t = Table.read(cache)
