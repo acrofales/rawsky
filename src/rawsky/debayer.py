@@ -2,7 +2,17 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Debayering that keeps the colour of stars in data that is not white-balanced."""
+"""Debayering that keeps the colour of stars in data that is not white-balanced.
+
+Use it on calibrated CFA subs (Siril's ``preprocess`` without ``-debayer``), before registration, and hand Siril
+the debayered RGB frames to register and stack. See `bilinear` for why Siril's own debayer is not used for stars.
+
+Usage
+-----
+>>> cfa, hdr = siril.read_fits("pp_light_00001.fit")  # calibrated, still CFA
+>>> rgb = debayer.bilinear(cfa, hdr["BAYERPAT"])  # the header's pattern holds for the read_fits array
+>>> siril.write_fits("db_pp_light_00001.fit", rgb, hdr)  # BAYERPAT dropped: it is RGB now
+"""
 
 from enum import StrEnum
 

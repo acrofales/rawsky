@@ -3,6 +3,7 @@ message: "If you use this software, please cite it as below."
 title: "rawsky"
 version: 0.0.1.dev0
 license: MPL-2.0
+repository-code: "https://github.com/acrofales/rawsky"
 authors:
   - given-names: "Andrew"
     alias: "acrofales"

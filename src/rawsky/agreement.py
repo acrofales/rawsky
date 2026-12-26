@@ -88,8 +88,10 @@ Where it fails:
 
 Usage
 -----
->>> from rawsky import agreement
->>> ag = agreement.measure(night1, night2, mask)  # (H, W, 3) each, registered; mask: stars off, both covered
+>>> from rawsky import agreement, pattern
+>>> stars_on = pattern.bad_mask(night1[..., 1], lev=np.inf, star_band_px=(1.5, 8.0), star_sigma=5, grow_px=55)
+>>> mask = (stars_on == 0) & (night1 != 0).all(2) & (night2 != 0).all(2)  # stars off (grown 27 px), both covered
+>>> ag = agreement.measure(night1, night2, mask)  # (H, W, 3) each, registered
 >>> for row in ag.table():
 ...     print(f"{row.index} {row.level_lo:g}-{row.level_hi:g} sigma, {row.scale_lo:g}-{row.scale_hi:g} px: "
 ...           f"real {row.share:.2f}")
@@ -764,7 +766,7 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     at random positions whose rings are clear of every catalogued aperture is the null.
 
     a, b: (H, W, 3) linear, registered, independent stacks (as for `measure`); each one's sky plane is taken off
-    (`settings.sky`). x, y: (N,) 0-based pixel positions on the stacks' grid, e.g. ``wcs.world_to_pixel(coords)``
+    (`settings.sky`). x, y: (N,) 0-based pixel positions on the stacks' grid, e.g. `rawsky.siril.world_to_pixel`
     with the stacks' plate solution; non-finite ones are left out. radius: px, one value or (N,), finite and > 0 wherever the
     position is finite:
     the aperture, e.g. the catalogue's radius over the pixel scale, a few px more for seeing. mask: (H, W) bool,
@@ -793,10 +795,12 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     above 0, a stack clipped at black, or fewer than `MIN_REGIONS` measurable regions.
 
     >>> from astropy.coordinates import SkyCoord
+    >>> from rawsky import siril
+    >>> night1, hdr = siril.read_fits("night1.fit")
     >>> from astroquery.vizier import Vizier  # pip install rawsky[gaia]
     >>> cat = Vizier(columns=["RAJ2000", "DEJ2000", "Rad"], row_limit=-1).get_catalogs("J/A+A/552/A140")[0]
     >>> c = SkyCoord(cat["RAJ2000"], cat["DEJ2000"], unit=("hourangle", "deg"))  # this catalogue: h:m:s, d:m:s
-    >>> x, y = wcs.world_to_pixel(c)  # wcs: the stacks' plate solution (astropy.wcs.WCS)
+    >>> x, y = siril.world_to_pixel(hdr, c, night1.shape[0])  # hdr: a stack's header from siril.read_fits
     >>> p = at_positions(night1, night2, x, y, cat["Rad"] / pixel_scale_arcsec, mask)  # Rad: arcsec
     >>> p.excess[:, 1], p.sigma[:, 1], p.null_excess[:, 1]  # e (pink-green) in each stack, error, null
     """

@@ -9,13 +9,24 @@ import re
 import shutil
 import subprocess
 import warnings
+from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
 import numpy as np
 from astropy.io import fits
 
+from rawsky.debayer import BayerPattern
+
 _ACCESS_VIOLATION = 0xC0000005
+ZERO_WARN = 0.001
+"""`write_fits` warns when more than this share of pixels is exactly 0, unless told to expect zeros. A judgment: real
+float data has almost no exact zeros, while a mask or a clipped frame has many."""
+MIN_FREE_GB = 6.0
+"""`disk_guard` default. A judgment, not measured: room for a stack's temporary files with a margin."""
+MATCH_TOL = 0.05
+"""`wrong_matches` default. None of 192 real registrations of one M42 night (same optics) is flagged at it; a matrix
+that shrinks the frame or mirrors it is far outside it."""
 
 
 def find_siril() -> Path:
@@ -32,45 +43,158 @@ def find_siril() -> Path:
     return Path(found)
 
 
-def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
-    """Write float data (top-down (H,W) or (H,W,3)) as a Siril FITS: bottom-up, channels first."""
+def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None, expect_zeros=False) -> None:
+    """Write float data (top-down (H,W) or (H,W,3), as `read_fits` returns it) as a Siril FITS, channels first.
+
+    Rows are stored bottom-up, as Siril writes them; but a `header` whose ROWORDER says TOP-DOWN (a file from
+    capture software, read and processed) keeps its rows top-down, so its plate solution still fits.
+
+    bayer: the pattern of a CFA frame, for the top-down array as given. Siril reads BAYERPAT as describing the
+    top-down image (measured with Siril 1.4.5 and its default debayer settings, on a bottom-up file of even height:
+    tests/test_siril_integration). RGB data drops a BAYERPAT carried over in `header`. expect_zeros: no warning for
+    more than `ZERO_WARN` exact zeros (a masked frame).
+
+    >>> img, hdr = read_fits("db_pp_light_00001.fit")
+    >>> write_fits("m_db_pp_light_00001.fit", img * 1.04, hdr)  # the header, plate solution included, kept
+    """
     data = np.asarray(data)
     if data.dtype.kind != "f":
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
     if not np.isfinite(data).all():
         raise ValueError("NaN or inf in data: masks are exact zeros, a NaN turns a Siril stack to NaN")
-    if not expect_zeros and (data == 0).mean() > 0.001:
+    if not expect_zeros and (data == 0).mean() > ZERO_WARN:
         warnings.warn(
-            "more than 0.1 % exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
+            f"more than {ZERO_WARN:.1%} exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
         )
-    out = data[::-1].astype(np.float32)
+    hdr = fits.Header() if header is None else header.copy()
+    top_down = not flipped(hdr)  # a top-down file's header (and plate solution) stays top-down
+    out = (data if top_down else data[::-1]).astype(np.float32)
     if out.ndim == 3:
         out = out.transpose(2, 0, 1)
-    hdr = fits.Header() if header is None else header.copy()
-    hdr["ROWORDER"] = "BOTTOM-UP"
+    hdr["ROWORDER"] = "TOP-DOWN" if top_down else "BOTTOM-UP"
+    if out.ndim == 3:  # debayered: a CFA header's pattern no longer applies
+        if bayer:
+            raise ValueError("bayer is for CFA frames (H, W); this is RGB")
+        for k in ("BAYERPAT", "XBAYROFF", "YBAYROFF"):
+            hdr.remove(k, ignore_missing=True)
     if bayer:
-        hdr["BAYERPAT"] = bayer
+        try:
+            hdr["BAYERPAT"] = str(BayerPattern(bayer))
+        except ValueError:
+            raise ValueError(f"bayer must be one of {[p.value for p in BayerPattern]}, got {bayer!r}") from None
     fits.PrimaryHDU(np.ascontiguousarray(out), hdr).writeto(path, overwrite=True)
 
 
 def read_fits(path):
-    """Read a Siril FITS, plain or compressed (.fit.fz), as float32, top-down, channels last."""
+    """Read a Siril FITS, plain or compressed (.fit.fz), as float32, top-down, channels last. Returns (data, header).
+
+    Units are the file's: Siril's 32-bit float files (``set32bits``, and `write_fits`) hold 0-1; integer files
+    (Siril's 16-bit conversions of raws) come back in ADU, 0-65535. Thresholds written for one do not fit the other.
+
+    >>> img, hdr = read_fits("stack.fit")  # (H, W, 3) for colour, (H, W) for CFA or mono
+    """
     with fits.open(path) as h:
-        hdu = next(x for x in h if x.header.get("NAXIS", 0) >= 2)  # compressed: HDU 0 is empty
+        hdu = next((x for x in h if x.header.get("NAXIS", 0) >= 2), None)  # compressed: HDU 0 is empty
+        if hdu is None:
+            raise ValueError(f"no image in {path}: no HDU has 2 or more axes")
         data = hdu.data.astype(np.float32)
         hdr = hdu.header
     if data.ndim == 3:
         data = data.transpose(1, 2, 0)
-    if hdr.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN":
+    if flipped(hdr):
         data = data[::-1]
     return np.ascontiguousarray(data), hdr
 
 
-def stack_command(seq, out, weight: Literal["noise", "nbstack"] = "noise") -> str:
-    """Siril stack line for our masked, scaled frames (zeros ignored, add-normalised)."""
+def flipped(header) -> bool:
+    """True when `read_fits` turned this file's rows over: every file but one whose ROWORDER says TOP-DOWN.
+
+    >>> img, hdr = read_fits("light_00001.fit")
+    >>> flipped(hdr)  # False only for a file stored top-down (some capture software)
+    """
+    if not hasattr(header, "keys"):
+        raise TypeError(f"pass the FITS header (from read_fits), not a {type(header).__name__}")
+    return header.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN"
+
+
+def plate_solution(header):
+    """The header's plate solution as an astropy WCS; raises if it holds none.
+
+    >>> wcs = plate_solution(read_fits("stack.fit")[1])
+    """
+    from astropy.wcs import WCS
+
+    flipped(header)  # a WCS passed for the header: TypeError
+    w = WCS(header, naxis=2)
+    if not w.has_celestial:
+        raise ValueError("no plate solution in the header: plate-solve the image first (Siril: platesolve)")
+    return w
+
+
+def world_to_pixel(header, coords, height):
+    """0-based x, y of sky coordinates on a `read_fits` array (top-down), from the file's plate solution.
+
+    Siril stores FITS bottom-up and writes its plate solution in those pixels; `read_fits` turns the rows over, so
+    y is turned over too. A file whose ROWORDER says TOP-DOWN (some capture software) is read as it is, and so is
+    its y. Use this, not ``WCS.world_to_pixel`` alone, for anything placed on a `read_fits` array.
+
+    header: the file's header (`read_fits`), with its plate solution. height: the array's row count.
+
+    >>> img, hdr = read_fits("stack.fit")
+    >>> x, y = world_to_pixel(hdr, SkyCoord(ra, dec, unit="deg"), img.shape[0])
+    """
+    flip = flipped(header)
+    x, y = plate_solution(header).world_to_pixel(coords)
+    return x, (height - 1 - np.asarray(y)) if flip else np.asarray(y)
+
+
+class Rejection(StrEnum):
+    """Siril's ``stack`` rejection methods, by the letter Siril takes."""
+
+    NONE = "n"
+    PERCENTILE = "p"
+    SIGMA = "s"
+    MAD = "a"
+    MEDIAN = "m"
+    WINSORIZED = "w"
+    LINEAR = "l"
+    GESD = "g"  # generalized extreme Studentized deviate
+
+
+REJ_DEFAULTS = {Rejection.PERCENTILE: (0.2, 0.1), Rejection.GESD: (0.3, 0.05)}
+"""`stack_command`'s rej_params where Siril's range is 0-1: Siril 1.4.5's own defaults, as its error message gives
+them. Every other method: 3 3."""
+
+
+def stack_command(
+    seq, out, weight: Literal["noise", "nbstack"] = "noise", *, rejection: Rejection | str = Rejection.WINSORIZED, rej_params: tuple | None = None
+) -> str:
+    """Siril stack line for masked, scaled frames (zeros ignored, add-normalised, 32-bit out).
+
+    `rejection`: a `Rejection` (or its letter). `rej_params` (low, high): its two numbers, as Siril reads them: sigmas
+    for sigma, MAD, median, winsorized and linear fit; fractions for percentile; significance and outlier fraction
+    for generalized ESD, both of these strictly between 0 and 1 (Siril refuses others). Ignored for none. Default
+    `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated. `weight`: see
+    `rawsky.transparency.scales`.
+
+    >>> run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)
+    """
     if weight not in ("noise", "nbstack"):
         raise ValueError(f"weight must be 'noise' or 'nbstack', got {weight!r}")
-    return f"stack {seq} rej w 3 3 -norm=add -weight={weight} -32b -out={out}"
+    try:
+        rejection = Rejection(rejection)
+    except ValueError:
+        raise ValueError(f"rejection must be one of {[r.value for r in Rejection]}, got {rejection!r}") from None
+    if rejection is Rejection.NONE:
+        rej = "rej n"
+    else:
+        rej_params = REJ_DEFAULTS.get(rejection, (3, 3)) if rej_params is None else rej_params
+        if np.ndim(rej_params) != 1 or len(rej_params) != 2 or not all(np.isfinite(v) and v > 0 for v in rej_params):
+            raise ValueError(f"rej_params must be two positive numbers (low, high), got {rej_params!r}")
+        if rejection in (Rejection.PERCENTILE, Rejection.GESD) and not all(v < 1 for v in rej_params):
+            raise ValueError(f"rej_params for {rejection.name.lower()} must be between 0 and 1, got {rej_params!r}")
+        rej = f"rej {rejection.value} {rej_params[0]:g} {rej_params[1]:g}"
+    return f"stack {seq} {rej} -norm=add -weight={weight} -32b -out={out}"
 
 
 class SirilError(RuntimeError):
@@ -86,6 +210,13 @@ def run(
     retries=2,
 ) -> str:
     """Run a Siril script in workdir and return its log; raise SirilError on failure.
+
+    The script is written to ``workdir/rawsky.ssf`` (left there, to rerun by hand), after ``requires 1.4.0`` and
+    ``set32bits``. `raise_on`: phrases in a log line that mean Siril ignored a flag and carried on; such a line
+    raises unless it also holds one of the `allow` phrases (for a warning you expect). `siril`: the executable;
+    default `find_siril`.
+
+    >>> log = run("cd lights\nconvert light\n" + stack_command("light", "stack"), "C:/night")
 
     Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is
     retried, up to `retries` times, after deleting the new files the crash left in workdir
@@ -120,20 +251,25 @@ def run(
     return log
 
 
-def read_registration(seq_path, height: int, top_down_files=False, rebase=False) -> list[np.ndarray | None]:
+def read_registration(seq_path, height: int | None = None, top_down_files=False, rebase=False) -> list[np.ndarray | None]:
     """Per-image 3x3 image->reference matrices (float64) from a .seq, for arrays from `read_fits`.
 
-    Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, `write_fits`) the stored
-    H works on top-down arrays as it is. For frames whose header says ROWORDER = TOP-DOWN, as some
-    capture software writes, it is in flipped rows: pass `top_down_files=True` to convert it, with
-    `height` the rows of a frame. None marks an unregistered image.
+    Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, and `write_fits` of them) the
+    stored H works on top-down arrays as it is. For frames whose header says ROWORDER = TOP-DOWN (some
+    capture software; Siril and `write_fits` keep such files top-down) it is in flipped rows: pass
+    `top_down_files=True` to convert it, with `height` the rows of a frame (`flipped(header)` is False for
+    them). None marks an unregistered image.
     Colour sequences keep registration on layer 1 (`R1`), mono on `R0`: the first layer with
     any registration is used. Raises ValueError if there is none, or if the S-line reference
     image is not the identity (plain `register` auto-picks a reference but stores H relative
     to frame 1): use `setref` (1-based) before `register`, or `register -2pass`. With `setref`
     after `register -2pass`, the matrices stay relative to Siril's own choice of reference:
     `rebase=True` converts them to the new one, which is where `seqapplyreg` puts the frames.
+
+    >>> h = read_registration("db_pp_light_.seq", rebase=True)[i]  # after register -2pass, setref: sub i -> reference
     """
+    if top_down_files and height is None:
+        raise ValueError("top_down_files=True needs the frames' height (rows) to flip the matrices")
     text = Path(seq_path).read_text(encoding="utf-8", errors="replace").splitlines()
     layers: dict[str, list] = {}
     for line in text:
@@ -171,7 +307,7 @@ def read_registration(seq_path, height: int, top_down_files=False, rebase=False)
     return mats
 
 
-def wrong_matches(mats, shape, tol: float = 0.05) -> list[int]:
+def wrong_matches(mats, shape, tol: float = MATCH_TOL) -> list[int]:
     """Indices of matrices that cannot be a shifted and turned view of the reference by the same optics.
 
     mats: from `read_registration` (None = not registered, skipped). shape: (rows, columns) of a frame.
@@ -195,7 +331,7 @@ def wrong_matches(mats, shape, tol: float = 0.05) -> list[int]:
     return bad
 
 
-def disk_guard(path, min_free_gb: float = 6.0) -> None:
+def disk_guard(path, min_free_gb: float = MIN_FREE_GB) -> None:
     """Raise OSError if the drive holding path has less than min_free_gb free."""
     free = shutil.disk_usage(path)[2]
     if free < min_free_gb * 1e9:

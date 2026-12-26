@@ -52,20 +52,21 @@ def test_find_siril_nothing(monkeypatch):
 def test_fits_roundtrip(tmp_path):
     rng = np.random.default_rng(0)
     img = rng.random((6, 8, 3), dtype=np.float32) + 1
-    write_fits(tmp_path / "a.fit", img, header=fits.Header({"EXPTIME": 30.0}), bayer="RGGB")
+    write_fits(tmp_path / "a.fit", img, header=fits.Header({"EXPTIME": 30.0}))
     with fits.open(tmp_path / "a.fit") as h:
         raw, hdr = h[0].data, h[0].header
     assert raw.shape == (3, 6, 8)
     np.testing.assert_array_equal(raw[1], img[::-1, :, 1])  # rows reversed on disk
     assert hdr["ROWORDER"] == "BOTTOM-UP"
-    assert hdr["BAYERPAT"] == "RGGB"
     back, bh = read_fits(tmp_path / "a.fit")
     assert back.dtype == np.float32
     np.testing.assert_array_equal(back, img)
     assert bh["EXPTIME"] == 30.0
     mono = img[..., 0]
-    write_fits(tmp_path / "m.fit", mono)
-    np.testing.assert_array_equal(read_fits(tmp_path / "m.fit")[0], mono)
+    write_fits(tmp_path / "m.fit", mono, bayer="RGGB")
+    back, bh = read_fits(tmp_path / "m.fit")
+    np.testing.assert_array_equal(back, mono)
+    assert bh["BAYERPAT"] == "RGGB"
 
 
 def test_read_fits_row_order(tmp_path):
@@ -425,3 +426,120 @@ def test_run_rejects_negative_retries(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("Siril must not run"))
     with pytest.raises(ValueError, match="retries"):
         run("x\n", tmp_path, siril="siril", retries=-1)
+
+
+def test_write_fits_refuses_a_bayer_pattern_that_is_not_one(tmp_path):
+    from rawsky import siril
+
+    with pytest.raises(ValueError, match="RGB"):
+        siril.write_fits(tmp_path / "x.fit", np.ones((4, 4), np.float32), bayer="RGBG")
+
+
+def test_read_fits_on_a_file_with_no_image_says_so(tmp_path):
+    from astropy.io import fits
+
+    from rawsky import siril
+
+    fits.PrimaryHDU().writeto(tmp_path / "empty.fit")
+    with pytest.raises(ValueError, match="no image"):
+        siril.read_fits(tmp_path / "empty.fit")
+
+
+def test_read_registration_needs_the_height_only_for_top_down_files(tmp_path):
+    from rawsky import siril
+
+    seq = tmp_path / "r_.seq"
+    seq.write_text("S 'r_' 1 2 2 0 0 1 0 0\nL 1\nI 1 1\nR1 1 0 0 0 0 H 1 0 0 0 1 0 0 0 1\nI 2 1\n"
+                   "R1 1 0 0 0 0 H 1 0 5 0 1 3 0 0 1\n")
+    assert siril.read_registration(seq)[1][0, 2] == 5
+    with pytest.raises(ValueError, match="height"):
+        siril.read_registration(seq, top_down_files=True)
+
+
+def test_stack_command_takes_siril_rejection_and_its_two_parameters():
+    """Checked on Siril 1.4.5: every method but none needs its two numbers (`rej m` alone fails); percentile and
+    generalized ESD take fractions; none takes nothing."""
+    from rawsky import siril
+
+    assert siril.stack_command("r_", "out") == "stack r_ rej w 3 3 -norm=add -weight=noise -32b -out=out"
+    assert " rej s 2.5 4 " in siril.stack_command("r_", "out", rejection="s", rej_params=(2.5, 4))
+    assert " rej p 0.2 0.1 " in siril.stack_command("r_", "out", rejection="p", rej_params=(0.2, 0.1))
+    assert " rej n -norm" in siril.stack_command("r_", "out", rejection="n")
+    assert siril.stack_command("r_", "o", rejection=siril.Rejection.LINEAR) == siril.stack_command("r_", "o", rejection="l")
+    with pytest.raises(ValueError, match="rejection"):
+        siril.stack_command("r_", "out", rejection="x")
+    with pytest.raises(ValueError, match="rej_params"):
+        siril.stack_command("r_", "out", rej_params=(0, 3))
+    with pytest.raises(ValueError, match="rej_params"):
+        siril.stack_command("r_", "out", rej_params=(5,))
+    # Siril's own defaults where 3 3 is out of range (its message: "between 0 and 1, default is 0.2 and 0.1")
+    assert " rej p 0.2 0.1 " in siril.stack_command("r_", "out", rejection="p")
+    assert " rej g 0.3 0.05 " in siril.stack_command("r_", "out", rejection="g")
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        siril.stack_command("r_", "out", rejection="g", rej_params=(3, 3))
+
+
+@pytest.mark.parametrize("call", ["gaia", "ew", "w2p"])
+def test_a_wcs_or_a_header_without_plate_solution_is_refused_clearly(call, tmp_path):
+    from astropy.coordinates import SkyCoord
+    from astropy.wcs import WCS
+
+    from rawsky import siril, streaks
+    from rawsky.stars import gaia
+
+    f = {"gaia": lambda h: gaia.stars(h, (100, 100), g_max=12, epoch=2016.0, cache=tmp_path / "c.ecsv"),
+         "ew": lambda h: streaks.ew_angle(h, (100, 100)),
+         "w2p": lambda h: siril.world_to_pixel(h, SkyCoord(0, 0, unit="deg"), 100)}[call]
+    with pytest.raises(TypeError, match="header"):
+        f(WCS(naxis=2))
+    with pytest.raises(ValueError, match="plate solution"):
+        f(fits.Header({"EXPTIME": 30.0}))
+
+
+def test_write_fits_drops_the_bayer_pattern_from_rgb(tmp_path):
+    """An RGB frame written with its CFA's header must not say it is still a Bayer mosaic."""
+    from astropy.io import fits
+
+    from rawsky import siril
+
+    hdr = fits.Header({"BAYERPAT": "RGGB", "XBAYROFF": 0, "YBAYROFF": 0, "EXPTIME": 30.0})
+    siril.write_fits(tmp_path / "rgb.fit", np.ones((4, 4, 3), np.float32), hdr)
+    _, back = siril.read_fits(tmp_path / "rgb.fit")
+    assert "BAYERPAT" not in back and "XBAYROFF" not in back and back["EXPTIME"] == 30.0
+    with pytest.raises(ValueError, match="RGB"):
+        siril.write_fits(tmp_path / "x.fit", np.ones((4, 4, 3), np.float32), bayer="RGGB")
+
+
+def test_write_fits_keeps_a_top_down_files_row_order_and_plate_solution(tmp_path):
+    """Read, process, write: a file stored top-down stays top-down, so its plate solution still fits its rows."""
+    from astropy.wcs import WCS
+
+    from rawsky import siril
+
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.crval = [60.0, 20.0]
+    w.wcs.crpix = [100.5, 100.5]
+    w.wcs.cdelt = [-2 / 3600, 2 / 3600]
+    h = w.to_header()
+    h["ROWORDER"] = "TOP-DOWN"
+    img = np.full((200, 200), 0.1, np.float32)
+    img[30, 60] = 0.9
+    fits.PrimaryHDU(img, h).writeto(tmp_path / "td.fit")
+    data, hdr = siril.read_fits(tmp_path / "td.fit")
+    sky = WCS(hdr).pixel_to_world(60, 30)
+    siril.write_fits(tmp_path / "again.fit", data, hdr)
+    data2, hdr2 = siril.read_fits(tmp_path / "again.fit")
+    assert data2[30, 60] == np.float32(0.9)
+    x, y = siril.world_to_pixel(hdr2, sky, data2.shape[0])
+    assert x == pytest.approx(60) and y == pytest.approx(30)
+
+
+def test_world_to_pixel_wants_the_header_not_a_wcs():
+    from astropy.coordinates import SkyCoord
+    from astropy.wcs import WCS
+
+    from rawsky import siril
+
+    with pytest.raises(TypeError, match="header"):
+        siril.world_to_pixel(WCS(naxis=2), SkyCoord(0, 0, unit="deg"), 100)

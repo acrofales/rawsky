@@ -7,7 +7,20 @@
 Inputs are registered, linear, calibrated stacks of the same field at different exposures (any target: nebula, galaxy,
 star field). Checked on synthetic brackets cut from real stacks of M42, M31, the Double Cluster and the Hyades, with
 known truth: the fitted scale is within 2 % of the truth on all four, at up to
-20x the long layer's noise in the short one."""
+20x the long layer's noise in the short one.
+
+Failure cases: layers that are not registered to each other (`window` finds no common area); mono stacks (RGB
+only); a short layer with too few unclipped, well-exposed pixels to fit (`fit_scale` raises).
+
+Usage
+-----
+Register every stack to one reference (Siril ``register`` + ``seqapplyreg``), then:
+
+>>> layers = [(siril.read_fits(f)[0], exp_s, minutes) for f, exp_s, minutes in
+...           (("stack_2s.fit", 2.5, 20), ("stack_10s.fit", 10, 40), ("stack_30s.fit", 30, 120))]
+>>> img, source, fits = hdr.merge(layers, sat=0.95)  # sat: the long stack's clipping level, its units
+>>> img = img[hdr.window(np.logical_and.reduce([(im != 0).all(2) for im, _, _ in layers]))]
+"""
 
 import cv2
 import numpy as np
@@ -88,7 +101,10 @@ def window(cover):
     """Rectangle fully inside `cover` (a rotated layer leaves uncovered wedges): (rows, columns) slices."""
     h = cover.shape[0]
     xs = np.nonzero(cover[h // 4 : 3 * h // 4].all(0))[0]
-    ys = np.nonzero(cover[:, xs].all(1))[0]
+    ys = np.nonzero(cover[:, xs].all(1))[0] if len(xs) else xs
+    if not len(ys):
+        raise ValueError("no column is covered through the middle half of the rows: the layers do not overlap enough "
+                         "(check their registration)")
     win = (slice(int(ys.min()), int(ys.max()) + 1), slice(int(xs.min()), int(xs.max()) + 1))
     if not cover[win].all():
         raise ValueError("no rectangle of full cover: the cover has holes")
@@ -125,6 +141,8 @@ def merge(
     T = [float(m) for _, _, m in layers]
     sat = float(sat) if np.ndim(sat) == 0 else sat
     imgs = [im for im, _, _ in layers]
+    if any(np.ndim(im) != 3 or np.shape(im)[2] != 3 for im in imgs):
+        raise ValueError(f"layers must be RGB (H, W, 3) stacks, got shapes {[np.shape(im) for im in imgs]}")
     if cover is None:
         cover = np.logical_and.reduce([(im != 0).all(2) for im in imgs])
     long_s = max(secs) if long_s is None else long_s

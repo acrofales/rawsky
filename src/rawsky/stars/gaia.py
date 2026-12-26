@@ -16,6 +16,7 @@ from astropy.table import Table
 from numpy.polynomial.polynomial import polyval
 from scipy.spatial import cKDTree
 
+from rawsky.siril import plate_solution, world_to_pixel
 from rawsky.stars.psf import PsfSettings
 
 GAIA_EPOCH = 2016.0
@@ -45,13 +46,14 @@ BLEND_DMAG = 2.5
 """Default: a neighbour at most this much fainter (>= 10 % of the star's flux) mixes the star's colour."""
 
 
-def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float = PsfSettings().radius) -> Table:
+def stars(header, shape: tuple, *, g_max: float, epoch, cache=None, margin: float = PsfSettings().radius) -> Table:
     """Gaia DR3 stars on the image, moved from Gaia's epoch to the image's by their proper motion.
 
     Parameters
     ----------
-    wcs : astropy.wcs.WCS
-        The image's plate solution (Siril writes one into the FITS header).
+    header : astropy.io.fits.Header
+        The image's header from `rawsky.siril.read_fits`, with its plate solution (Siril writes one): x, y come out
+        in the pixels of the array `read_fits` returns, whichever way the file stores its rows.
     shape : (H, W, ...)
         Image shape.
     g_max : float
@@ -68,12 +70,12 @@ def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float =
 
     Returns
     -------
-    Table with ``x``, ``y`` (px, 0-based), ``g``, ``bp_rp`` (NaN when Gaia has none), ``excess``
+    Table with ``x``, ``y`` (px, 0-based, top-down as `rawsky.siril.read_fits` arrays), ``g``, ``bp_rp`` (NaN when Gaia has none), ``excess``
     (``phot_bp_rp_excess_factor``), plus the raw columns.
 
     Example
     -------
-    >>> s = stars(WCS(header), img.shape, g_max=16, epoch=Time(header["DATE-OBS"]), cache="gaia.ecsv")
+    >>> s = stars(header, img.shape, g_max=16, epoch=Time(header["DATE-OBS"]), cache="gaia.ecsv")
     """
     from pathlib import Path
 
@@ -81,13 +83,18 @@ def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float =
     from astropy.coordinates import SkyCoord
     from astropy.time import Time
 
+    wcs = plate_solution(header)  # the query box is symmetric, so the file's row order does not change it
     H, W = shape[:2]
     if cache is not None and Path(cache).exists():
         t = Table.read(cache)
         if t.meta.get("g_max", np.inf) < g_max:  # written by an earlier call, to a shallower depth
             raise ValueError(f"the cache {cache} holds G <= {t.meta['g_max']}, asked for G <= {g_max}: delete it or pass another path")
     else:
-        from astroquery.gaia import Gaia
+        try:
+            from astroquery.gaia import Gaia
+        except ImportError:
+            raise ImportError("querying the Gaia archive needs astroquery: pip install rawsky[gaia], or pass a cache "
+                              "file that already holds the stars") from None
 
         c0 = wcs.pixel_to_world((W - 1) / 2, (H - 1) / 2)  # 0-based pixel centres: the frame spans -0.5 to W - 0.5
         lo_x, hi_x, lo_y, hi_y = -0.5 - margin, W - 0.5 + margin, -0.5 - margin, H - 0.5 + margin
@@ -120,7 +127,7 @@ def stars(wcs, shape: tuple, *, g_max: float, epoch, cache=None, margin: float =
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ErfaWarning)  # no parallax given: ERFA assumes a distant star, as wanted
         c = c.apply_space_motion(new_obstime=when)
-    x, y = wcs.world_to_pixel(c)
+    x, y = world_to_pixel(header, c, H)
     on = (x > -margin) & (y > -margin) & (x < W + margin) & (y < H + margin)
     out = t[on]
     out["x"], out["y"] = x[on], y[on]

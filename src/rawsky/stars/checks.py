@@ -170,6 +170,9 @@ def _wrong(t, bp, sun, far, t_min):
     return judged & (np.sign(t) == np.sign(bp - sun)) & (np.abs(t) > t_min), judged
 
 
+_MIN_LINE_STARS = 3  # the white line through the Sun-like stars: 2 points fix a line, a third leaves one to clip
+
+
 def report_card(
     t: np.ndarray,
     bp_rp: np.ndarray,
@@ -211,6 +214,9 @@ def report_card(
     t, bp = t[ok] - white, bp[ok]
     w, judged = _wrong(t, bp, cs.sun, cs.far, cs.t_min)
     near = np.abs(bp - cs.sun) < cs.white_window
+    if near.sum() < _MIN_LINE_STARS:
+        raise ValueError(f"only {near.sum()} Sun-like stars (BP-RP within {cs.white_window} of {cs.sun}) with a colour:"
+                         " measure fainter stars (a deeper g_max) or widen CardSettings.white_window")
     p = np.polyfit(bp[near], t[near], 1)
     for _ in range(cs.clip_iterations):
         e = t[near] - np.polyval(p, bp[near])

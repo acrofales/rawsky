@@ -5,16 +5,32 @@ build-backend = "hatchling.build"
 [project]
 name = "rawsky"
 version = "0.0.1.dev0"
-description = "Measured corrections for astrophotography stacks: streak masks, walking noise, HDR, and a Siril bridge"
+description = "Measured corrections for deep-sky stacks with Siril: sub length, streak masks, walking noise, transparency, HDR, star colour and colour agreement"
 readme = "README.md"
 license = "MPL-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["numpy>=2", "astropy>=6", "opencv-python-headless", "scipy", "photutils>=2.2"]
+authors = [{ name = "Andrew (acrofales)" }]
+keywords = ["astrophotography", "astronomy", "siril", "image processing"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+# opencv-python-headless: with opencv-python also installed the two clash (same cv2 module); keep one. CI pins one
+# build because some test literals depend on it.
+# Lower bounds: the oldest versions the test suite passes on (CI, Python 3.11). photutils 2.2 fails the PSF tests.
+dependencies = ["numpy>=2", "astropy>=6.1", "opencv-python-headless", "scipy>=1.13", "photutils>=2.3"]
+
+[project.urls]
+Repository = "https://github.com/acrofales/rawsky"
+Issues = "https://github.com/acrofales/rawsky/issues"
 
 [project.optional-dependencies]
 gaia = ["astroquery"]  # rawsky.stars.gaia.stars without a cache file
-dev = ["pytest", "coverage", "ruff", "colour-demosaicing"]  # colour-demosaicing: reference bilinear for a cross-check test
+dev = ["rawsky[gaia]", "pytest", "coverage", "ruff", "colour-demosaicing"]  # colour-demosaicing: reference bilinear for a cross-check test
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rawsky"]

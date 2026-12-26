@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 import numpy as np
 import pytest
 
@@ -100,3 +104,15 @@ def test_sub_lengths_must_be_positive(frames):
     for args in ((0, 15, 30), (5, 0, 30), (5, 15, -30)):
         with pytest.raises(ValueError, match="positive"):
             subexp.penalty(*args)
+
+
+def test_a_frame_smaller_than_the_default_patch_says_to_pass_one():
+    with pytest.raises(ValueError, match="patch="):
+        subexp.green_sites(np.ones((400, 400), np.float32), "RGGB")
+
+
+def test_lights_no_noisier_than_darks_say_the_sky_is_not_measurable():
+    rng = np.random.default_rng(0)
+    f = [rng.normal(100, sd, (800, 800)).astype(np.float32) for sd in (1.9, 1.9, 2.0, 2.0)]  # lights, darks
+    with pytest.raises(ValueError, match="read noise"):
+        subexp.sky_read(*f, "RGGB", exposure=30)

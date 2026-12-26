@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 import numpy as np
 import pytest
 from astropy.table import Table
@@ -238,6 +242,41 @@ def test_sun_white_is_the_median_of_isolated_sun_like_stars():
 def test_sun_white_raises_with_too_few_stars():
     with pytest.raises(ValueError, match="19 isolated Sun-like stars"):
         SC.sun_white(np.zeros(19), np.full(19, 0.82), np.full(19, 100.0))
+
+
+def test_sun_gains_make_sun_like_stars_grey_with_the_same_white_as_sun_white():
+    """Gains (R, G, B) that turn the isolated Sun-like stars' median colour to R = G = B: the white the
+    Painter gives stars of t 0, so a starless layer multiplied by them matches its painted stars."""
+    rng = np.random.default_rng(1)
+    n = 60
+    sun = np.c_[np.full(n, 2.0), np.ones(n), np.full(n, 0.5)] * rng.uniform(50, 500, (n, 1))  # R 2x, B 0.5x green
+    other = rng.uniform(1, 100, (40, 3))
+    flux = np.r_[sun * np.exp(rng.normal(0, 0.01, (n, 3))), other]
+    bp = np.r_[np.full(n, 0.82), np.full(40, 2.0)]
+    nn = np.full(n + 40, 100.0)
+    g = SC.sun_gains(flux, bp, nn)
+    assert g.shape == (3,)
+    np.testing.assert_allclose(g / g[1], [0.5, 1.0, 2.0], rtol=0.01)  # ratios; the scale keeps luminance
+    balanced = SC.colour_t(flux * g)
+    assert SC.sun_white(balanced, bp, nn) == pytest.approx(0.0, abs=1e-12)  # B/R exactly as sun_white sees it
+
+
+def test_sun_gains_keep_the_luminance_painted_stars_keep():
+    """Painter keeps each star pixel's luminance (mean of R, G, B); the gains keep a Sun-like pixel's, so stars and
+    the starless layer stay on one brightness scale as well as one white."""
+    rng = np.random.default_rng(1)
+    n = 60
+    sun = np.c_[np.full(n, 0.5), np.ones(n), np.full(n, 0.6)] * rng.uniform(50, 500, (n, 1))
+    g = SC.sun_gains(sun, np.full(n, 0.82), np.full(n, 100.0))
+    pixel = np.array([0.5, 1.0, 0.6])
+    balanced = pixel * g
+    np.testing.assert_allclose(balanced, balanced.mean(), rtol=1e-9)  # grey
+    assert balanced.mean() == pytest.approx(pixel.mean(), rel=1e-9)  # same luminance
+
+
+def test_sun_gains_raise_with_too_few_stars():
+    with pytest.raises(ValueError, match="Sun-like"):
+        SC.sun_gains(np.ones((5, 3)), np.full(5, 0.82), np.full(5, 100.0))
 
 
 def test_shrink_matches_the_original_formula():
@@ -536,6 +575,7 @@ def test_colour_stars_runs_the_steps_in_order(lattice_field):
     t0 = SC.colour_t(f.flux)
     white = SC.sun_white(t0, np.asarray(stars["bp_rp"])[f.index], f.nn)
     assert res.white == white
+    np.testing.assert_array_equal(res.gains, SC.sun_gains(f.flux, np.asarray(stars["bp_rp"])[f.index], f.nn))
     assert np.array_equal(res.t, SC.shrink(t0 - white, f.flux, f.r, f.noise), equal_nan=True)
     x, y = np.rint(np.asarray(stars["x"])[f.index[0]]).astype(int), np.rint(np.asarray(stars["y"])[f.index[0]]).astype(int)
     assert res.t_map[y, x] == res.t[0]  # a star's own pixel has its colour

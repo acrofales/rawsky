@@ -418,3 +418,17 @@ def test_combine_no_shrink_with_empty_pixels():
     n[:2] = 0  # not covered by any sub
     use, _ = pattern.combine(one, one, n, n, shrink_subs=0)
     assert np.isfinite(use).all() and (use[:2] == 0).all() and use[4, 4] == pytest.approx(1)
+
+
+def test_sub_residual_takes_a_bayer_pattern_as_well_as_the_site_array():
+    rng = np.random.default_rng(2)
+    cfa = rng.normal(100, 3, (64, 64)).astype(np.float32)
+    back = np.dstack([np.full((64, 64), v, np.float32) for v in (10.0, 20.0, 30.0)])
+    ok = np.ones((64, 64), bool)
+    from rawsky.debayer import BayerPattern
+
+    want = pattern.sub_residual(cfa, [[2, 1], [1, 0]], back, ok)
+    for p in (BayerPattern.BGGR, "BGGR"):
+        got = pattern.sub_residual(cfa, p, back, ok)
+        np.testing.assert_array_equal(got[0], want[0])
+        assert got[1] == want[1]

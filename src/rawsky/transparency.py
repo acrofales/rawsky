@@ -5,9 +5,35 @@
 """Per-sub transparency from star photometry, and the scale each sub gets before Siril stacks it.
 
 Each sub's stars are measured at the reference stars' positions (mapped with Siril's registration) and
-compared with the same stars in a reference: the median flux ratio is the sub's transparency (haze, thin
-cloud, extinction). Multiplying the sub by exposure ratio / transparency puts every sub on one flux scale, so
-Siril's noise weights then weigh hazy subs down. Measure on the green channel of calibrated, debayered subs.
+compared with the same stars in the reference sub: the median flux ratio (`Transparency.rel`) holds both the
+exposure ratio and the transparency (haze, thin cloud, extinction). `scales` turns it into the factor that puts
+every sub on the flux of the longest exposure through clear sky, so Siril's noise weights then weigh hazy subs
+down. Measure on the green channel of calibrated, debayered subs.
+
+Photometry: `star_flux`, photutils' aperture photometry (aperture sum minus the background ring's mean). It costs
+about 0.16 s per sub for 1000 stars on a 20 Mpx frame (10x the earlier hand-rolled sum, same result to 1e-9).
+
+Assumptions: one transparency per sub (thin uniform haze; see `scales` for patchy cloud); the reference is a clear
+sub, ideally the sharpest; the stars are unsaturated (pass `sat`, or keep stars peaking under half the maximum).
+
+Usage
+-----
+Register the debayered subs with Siril (``register db_pp_light_ -2pass``, then ``setref db_pp_light_ 7``, the
+reference sub; no ``seqapplyreg`` needed), find reference stars on the reference sub with photutils' finder, then measure every sub against them:
+
+>>> from photutils.detection import DAOStarFinder
+>>> g = siril.read_fits("db_pp_light_00007.fit")[0][..., 1]  # the reference sub (Siril's setref), green
+>>> found = DAOStarFinder(fwhm=4.0, threshold=10 * mad_std(g))(g - np.median(g))
+>>> found = found[found["peak"] < 0.5 * g.max()]  # clear of saturation
+>>> ref_xy = np.c_[found["xcentroid"], found["ycentroid"]]
+>>> ref_flux = star_flux(g, ref_xy)
+>>> H = siril.read_registration("db_pp_light_.seq", rebase=True)  # sub -> reference, None if not registered
+>>> green = lambda n: siril.read_fits(f"db_pp_{n}.fit")[0][..., 1]  # n: "light_00001", ...
+>>> res = {n: measure(green(n), ref_xy, ref_flux, H[i]) for i, n in enumerate(names) if H[i] is not None}
+>>> factors, left_out = scales(res, exposures, reference=names[6])
+
+Then multiply each calibrated sub by its factor, write it with `rawsky.siril.write_fits`, and stack with
+``siril.stack_command(seq, out)`` (noise weights).
 """
 
 from dataclasses import dataclass
@@ -15,32 +41,37 @@ from dataclasses import dataclass
 import numpy as np
 
 R_AP = 10.0
-"""Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux."""
+"""Aperture radius, px. Wide enough to hold a soft (refocused, high-altitude-seeing) star's flux: the radius the M31
+transparency checks passed with at 1.9"/px, half-flux radii 2.7-2.9 px (20 px for a defocused set, radius 6 px)."""
 ANNULUS = (4.0, 10.0)
-"""Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky."""
+"""Background ring, from r + 4 to r + 10 px: clear of the star's wings, close enough to follow the sky. As in the
+scripts this was ported from, which the M31 checks compare against."""
+_ON_CIRCLE = 1e-9
+"""Radii are widened by this: photutils leaves out a pixel whose centre lies exactly on a circle, the validated runs
+counted it (12 pixels at r = 10)."""
 MIN_STARS = 20
-"""Fewer usable stars than this -> transparency unknown (NaN), the sub is left out."""
+"""Fewer usable stars than this -> transparency unknown (NaN), the sub is left out. A judgment, not a measurement:
+with 20 stars at the per-star scatter of a clear sub (median 0.032 over 294 M31 subs), the median is good to ~1 %."""
 
 
 @dataclass(frozen=True)
 class Transparency:
-    rel: float  # median star flux / reference flux (NaN when unknown)
-    scatter: float  # robust spread of the per-star ratios, relative
-    n: int  # stars used
+    """One sub's transparency, from `measure`."""
 
-
-def _offsets(r_in, r_out):
-    k = int(np.ceil(r_out))
-    dy, dx = np.mgrid[-k : k + 1, -k : k + 1]
-    rr = np.hypot(dy, dx)
-    m = (rr > r_in) & (rr <= r_out)
-    return dy[m], dx[m]
+    rel: float
+    """Median star flux / reference flux, exposure ratio included (NaN when unknown)."""
+    scatter: float
+    """Robust spread of the per-star ratios, relative to `rel` (1.4826 MAD / median); above ~0.1 the sub was cloudy."""
+    n: int
+    """Stars used."""
 
 
 def star_flux(
     img, xy, r=R_AP, *, annulus=ANNULUS, sat=None, mask_zeros=True
 ) -> np.ndarray:
-    """Aperture sum minus the background ring's mean, for each (x, y) (rounded to the nearest pixel).
+    """Aperture sum minus the background ring's mean, for each (x, y): photutils' aperture photometry with
+    ``method="center"`` (a pixel counts when its centre is inside), on positions rounded to the nearest pixel and with
+    pixels exactly on a circle counted, the pixel rule the transparency checks were validated with.
 
     NaN for a star whose ring leaves the frame, whose aperture has a pixel at or above `sat`, or (with
     `mask_zeros`) whose aperture or ring touches an exact zero: a Siril mask, in 32-bit calibrated data that
@@ -62,17 +93,24 @@ def star_flux(
     out = np.full(len(x), np.nan)
     if not ok.any():
         return out
-    x, y = x[ok], y[ok]
-    ady, adx = _offsets(-1, r)
-    bdy, bdx = _offsets(r + annulus[0], r + annulus[1])
-    a = img[y[:, None] + ady, x[:, None] + adx].astype(np.float64)
-    b = img[y[:, None] + bdy, x[:, None] + bdx].astype(np.float64)
-    f = a.sum(1) - a.shape[1] * b.mean(1)
+    from photutils.aperture import ApertureStats, CircularAnnulus, CircularAperture
+
+    pos = np.c_[x[ok], y[ok]].astype(np.float64)
+    ap = CircularAperture(pos, r + _ON_CIRCLE)
+    ring = CircularAnnulus(pos, r + annulus[0] + _ON_CIRCLE, r + annulus[1] + _ON_CIRCLE)
+    img = img.astype(np.float64)
+    a, b = ApertureStats(img, ap, sum_method="center"), ApertureStats(img, ring, sum_method="center")
+    f = a.sum - a.sum_aper_area.value * b.mean
     bad = np.zeros(len(f), bool)
     if mask_zeros:
-        bad |= (a == 0).any(1) | (b == 0).any(1)
+        z = (img == 0).astype(np.float64)
+        bad |= (ApertureStats(z, ap, sum_method="center").sum > 0) | (ApertureStats(z, ring, sum_method="center").sum > 0)
     if sat is not None:
-        bad |= (a >= sat).any(1)
+        bad |= a.max >= sat
+    nf = ~np.isfinite(img)
+    if nf.any():  # photutils would leave a NaN out silently; the validated rule gave the star NaN
+        nf = nf.astype(np.float64)
+        bad |= (ApertureStats(nf, ap, sum_method="center").sum > 0) | (ApertureStats(nf, ring, sum_method="center").sum > 0)
     out[ok] = np.where(bad, np.nan, f)
     return out
 
@@ -89,8 +127,18 @@ def measure(
     min_stars=MIN_STARS,
     mask_zeros=True,
 ):
-    """Transparency of one sub against the reference stars (`ref_xy`, `ref_flux` from `star_flux` on the
-    reference). `h_sub_to_ref`: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference."""
+    """Transparency of one sub against the reference stars.
+
+    sub: (H, W) the sub's green channel, in the sub's own pixels (calibrated, debayered, before registration is
+    applied). ref_xy, ref_flux: the reference stars' (x, y) on the reference and their `star_flux` there.
+    h_sub_to_ref: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference. r, annulus, sat,
+    mask_zeros: as for `star_flux`; use the same r as for `ref_flux`. min_stars: fewer usable stars gives NaN.
+
+    >>> t = measure(sub_g, ref_xy, ref_flux, H[i])
+    """
+    if h_sub_to_ref is None:
+        raise ValueError("no registration matrix for this sub (siril.read_registration gives None for a sub Siril did "
+                         "not register): leave the sub out")
     ref_xy = np.asarray(ref_xy, np.float64)
     p = np.c_[ref_xy, np.ones(len(ref_xy))] @ np.linalg.inv(h_sub_to_ref).T
     xy = p[:, :2] / p[:, 2:]
@@ -103,9 +151,14 @@ def measure(
     return Transparency(float(m), float(1.4826 * np.median(np.abs(f - m)) / m), len(f))
 
 
-def scales(results: dict, exposures: dict) -> tuple[dict, list]:
-    """Factor to multiply each sub by before Siril: to the longest exposure, then divided by its transparency.
-    Returns (factors, names left out because their transparency is unknown).
+def scales(results: dict, exposures: dict, reference: str) -> tuple[dict, list]:
+    """Factor to multiply each sub by before Siril: what that sub would hold at the longest exposure, as clear as
+    the reference. Returns (factors, names left out because their transparency is unknown).
+
+    `results` maps sub names to `measure` results, `exposures` maps every name (the reference's too) to seconds;
+    `reference` names the frame whose stars gave `ref_flux`. `measure`'s ratio is the sub's star flux over the
+    reference's, so it already holds the exposure ratio: the factor is longest exposure / (reference exposure x
+    ratio). A clear 20 s sub against a 30 s reference measures 0.667 and gets x1.5.
 
     Stack the scaled subs with Siril's own ``-weight=noise`` (its default). Measured on four M31 sets against the
     old stacker: noise weights pass on all four (8x8 noise -1.0 to -15 %, half-flux radius within 1.6 %); ``wfwhm``
@@ -114,11 +167,13 @@ def scales(results: dict, exposures: dict) -> tuple[dict, list]:
 
     One number per sub is ill-defined under patchy cloud (stars dimmed unevenly): there the result depends on
     which stars were measured. Check ``Transparency.scatter``; above ~0.1 the sub was cloudy."""
-    t_max = max(exposures.values())
+    if reference not in exposures:
+        raise ValueError(f"the reference {reference!r} needs its exposure in `exposures`")
+    t_max, t_ref = max(exposures.values()), exposures[reference]
     out, left = {}, []
     for name, res in results.items():
         if np.isfinite(res.rel) and res.rel > 0:
-            out[name] = t_max / (exposures[name] * res.rel)
+            out[name] = t_max / (t_ref * res.rel)
         else:
             left.append(name)
     return out, left
