@@ -15,6 +15,8 @@ from typing import Literal
 import numpy as np
 from astropy.io import fits
 
+from rawsky.debayer import BayerPattern
+
 _ACCESS_VIOLATION = 0xC0000005
 
 
@@ -32,8 +34,10 @@ def find_siril() -> Path:
     return Path(found)
 
 
-def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
-    """Write float data (top-down (H,W) or (H,W,3)) as a Siril FITS: bottom-up, channels first."""
+def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None, expect_zeros=False) -> None:
+    """Write float data (top-down (H,W) or (H,W,3)) as a Siril FITS: bottom-up, channels first. `bayer`: the
+    pattern of a CFA frame, for the top-down array as given (Siril's convention: BAYERPAT describes the top-down
+    image whatever the row order on disk)."""
     data = np.asarray(data)
     if data.dtype.kind != "f":
         raise TypeError(f"float data only (zeros are masks in Siril), got {data.dtype}")
@@ -49,7 +53,10 @@ def write_fits(path, data, header=None, bayer=None, expect_zeros=False) -> None:
     hdr = fits.Header() if header is None else header.copy()
     hdr["ROWORDER"] = "BOTTOM-UP"
     if bayer:
-        hdr["BAYERPAT"] = bayer
+        try:
+            hdr["BAYERPAT"] = str(BayerPattern(bayer))
+        except ValueError:
+            raise ValueError(f"bayer must be one of {[p.value for p in BayerPattern]}, got {bayer!r}") from None
     fits.PrimaryHDU(np.ascontiguousarray(out), hdr).writeto(path, overwrite=True)
 
 
@@ -64,6 +71,19 @@ def read_fits(path):
     if hdr.get("ROWORDER", "BOTTOM-UP") != "TOP-DOWN":
         data = data[::-1]
     return np.ascontiguousarray(data), hdr
+
+
+def world_to_pixel(wcs, coords, height):
+    """0-based x, y of sky coordinates on a `read_fits` array (top-down), from the file's plate solution.
+
+    Siril stores FITS bottom-up and writes its plate solution in those pixels; `read_fits` turns the rows over. Use
+    this, not ``wcs.world_to_pixel`` alone, for anything placed on a `read_fits` array (`height`: its row count).
+
+    >>> img, hdr = read_fits("stack.fit")
+    >>> x, y = world_to_pixel(WCS(hdr), SkyCoord(ra, dec, unit="deg"), img.shape[0])
+    """
+    x, y = wcs.world_to_pixel(coords)
+    return x, height - 1 - np.asarray(y)
 
 
 def stack_command(seq, out, weight: Literal["noise", "nbstack"] = "noise") -> str:

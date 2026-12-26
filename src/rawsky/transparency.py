@@ -24,7 +24,7 @@ MIN_STARS = 20
 
 @dataclass(frozen=True)
 class Transparency:
-    rel: float  # median star flux / reference flux (NaN when unknown)
+    rel: float  # median star flux / reference flux, exposure ratio included (NaN when unknown)
     scatter: float  # robust spread of the per-star ratios, relative
     n: int  # stars used
 
@@ -91,6 +91,9 @@ def measure(
 ):
     """Transparency of one sub against the reference stars (`ref_xy`, `ref_flux` from `star_flux` on the
     reference). `h_sub_to_ref`: Siril's 3x3 matrix for this sub (`siril.read_registration`), sub -> reference."""
+    if h_sub_to_ref is None:
+        raise ValueError("no registration matrix for this sub (siril.read_registration gives None for a sub Siril did "
+                         "not register): leave the sub out")
     ref_xy = np.asarray(ref_xy, np.float64)
     p = np.c_[ref_xy, np.ones(len(ref_xy))] @ np.linalg.inv(h_sub_to_ref).T
     xy = p[:, :2] / p[:, 2:]
@@ -103,9 +106,14 @@ def measure(
     return Transparency(float(m), float(1.4826 * np.median(np.abs(f - m)) / m), len(f))
 
 
-def scales(results: dict, exposures: dict) -> tuple[dict, list]:
-    """Factor to multiply each sub by before Siril: to the longest exposure, then divided by its transparency.
-    Returns (factors, names left out because their transparency is unknown).
+def scales(results: dict, exposures: dict, reference: str) -> tuple[dict, list]:
+    """Factor to multiply each sub by before Siril: what that sub would hold at the longest exposure, as clear as
+    the reference. Returns (factors, names left out because their transparency is unknown).
+
+    `results` maps sub names to `measure` results, `exposures` maps every name (the reference's too) to seconds;
+    `reference` names the frame whose stars gave `ref_flux`. `measure`'s ratio is the sub's star flux over the
+    reference's, so it already holds the exposure ratio: the factor is longest exposure / (reference exposure x
+    ratio). A clear 20 s sub against a 30 s reference measures 0.667 and gets x1.5.
 
     Stack the scaled subs with Siril's own ``-weight=noise`` (its default). Measured on four M31 sets against the
     old stacker: noise weights pass on all four (8x8 noise -1.0 to -15 %, half-flux radius within 1.6 %); ``wfwhm``
@@ -114,11 +122,13 @@ def scales(results: dict, exposures: dict) -> tuple[dict, list]:
 
     One number per sub is ill-defined under patchy cloud (stars dimmed unevenly): there the result depends on
     which stars were measured. Check ``Transparency.scatter``; above ~0.1 the sub was cloudy."""
-    t_max = max(exposures.values())
+    if reference not in exposures:
+        raise ValueError(f"the reference {reference!r} needs its exposure in `exposures`")
+    t_max, t_ref = max(exposures.values()), exposures[reference]
     out, left = {}, []
     for name, res in results.items():
         if np.isfinite(res.rel) and res.rel > 0:
-            out[name] = t_max / (exposures[name] * res.rel)
+            out[name] = t_max / (t_ref * res.rel)
         else:
             left.append(name)
     return out, left

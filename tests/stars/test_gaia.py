@@ -38,10 +38,39 @@ def test_stars_applies_proper_motion_from_the_cache(tmp_path, wcs):
     assert len(s26) == 3  # the star 15 degrees away is off the frame
     assert set(s26.colnames) >= {"x", "y", "g", "bp_rp", "excess"}
     dy = s26["y"][1] - s16["y"][1]
-    assert abs(dy - 0.5) < 0.01  # 100 mas/yr x 10 yr = 1 arcsec = 0.5 px north (+y here)
+    assert abs(dy + 0.5) < 0.01  # 100 mas/yr x 10 yr = 1 arcsec = 0.5 px north: up, -y in top-down pixels
     assert abs(s26["x"][1] - s16["x"][1]) < 0.01
     assert abs(s26["y"][2] - s16["y"][2]) < 1e-6  # no proper motion: does not move
     assert abs(s26["x"][0] - 499.5) < 1e-6 and abs(s26["y"][0] - 499.5) < 1e-6
+
+
+def test_stars_land_on_the_stars_of_a_frame_read_with_read_fits(tmp_path, wcs):
+    """Siril's FITS are stored bottom-up with a plate solution in those pixels; `read_fits` returns them top-down.
+    The catalogue's x, y must be the top-down array's, or every star step measures empty sky."""
+    from rawsky import siril
+
+    img = np.full((1000, 1000), 10.0, np.float32)
+    img[150, 300] = 1000.0  # a star near the top, in the top-down array
+    siril.write_fits(tmp_path / "solved.fit", img, header=wcs.to_header())
+    data, hdr = siril.read_fits(tmp_path / "solved.fit")
+    sky = WCS(hdr).pixel_to_world(300, 1000 - 1 - 150)  # the star in the file's own (bottom-up) pixels
+    cache = tmp_path / "gaia.ecsv"
+    Table({"ra": [sky.ra.deg], "dec": [sky.dec.deg], "pmra": [0.0], "pmdec": [0.0], "phot_g_mean_mag": [10.0],
+           "bp_rp": [0.8], "phot_bp_rp_excess_factor": [1.2]}).write(cache)
+    s = G.stars(WCS(hdr), data.shape, g_max=13, epoch=2016.0, cache=cache)
+    row, col = np.unravel_index(np.argmax(data), data.shape)
+    assert (row, col) == (150, 300)
+    assert s["x"][0] == pytest.approx(col, abs=1e-6) and s["y"][0] == pytest.approx(row, abs=1e-6)
+
+
+def test_world_to_pixel_gives_top_down_pixels(wcs):
+    from astropy.coordinates import SkyCoord
+
+    from rawsky import siril
+
+    c = SkyCoord(*wcs.wcs_pix2world([[300.0, 849.0]], 0)[0], unit="deg")  # bottom-up row 849 = top-down row 150
+    x, y = siril.world_to_pixel(wcs, c, 1000)
+    assert x == pytest.approx(300) and y == pytest.approx(150)
 
 
 def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
@@ -59,7 +88,7 @@ def test_stars_keeps_stars_just_off_the_edge_for_the_fit(tmp_path, wcs):
         }
     ).write(cache)
     s = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
-    assert len(s) == 1 and s["y"][0] > 1000
+    assert len(s) == 1 and s["y"][0] < 0  # above the top row of the top-down array
 
 
 
@@ -143,3 +172,18 @@ def test_stars_queries_the_archive_once_and_caches_what_it_got(tmp_path, wcs, mo
     assert Table.read(cache).meta["g_max"] == 13
     again = G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0, cache=cache)
     assert len(queries) == 1 and len(again) == 2
+
+
+def test_without_astroquery_or_a_cache_the_error_says_how_to_install(monkeypatch, wcs):
+    import builtins
+
+    real = builtins.__import__
+
+    def no_astroquery(name, *args, **kw):
+        if name.startswith("astroquery"):
+            raise ModuleNotFoundError("No module named 'astroquery'")
+        return real(name, *args, **kw)
+
+    monkeypatch.setattr(builtins, "__import__", no_astroquery)
+    with pytest.raises(ImportError, match=r"rawsky\[gaia\]"):
+        G.stars(wcs, (1000, 1000), g_max=13, epoch=2016.0)

@@ -127,16 +127,23 @@ def test_stars_near_the_edge_are_nan():
     assert np.isnan(f[0]) and np.isfinite(f[1])
 
 
-def test_scales_put_every_sub_on_the_longest_exposure():
-    res = {
-        "a": T.Transparency(1.0, 0.02, 100),
-        "b": T.Transparency(0.8, 0.02, 100),
-        "c": T.Transparency(np.nan, np.nan, 5),
-    }
-    s, out = T.scales(res, {"a": 30, "b": 20, "c": 30})
-    assert s["a"] == pytest.approx(1.0)
-    assert s["b"] == pytest.approx(1.5 / 0.8)
-    assert out == ["c"] and "c" not in s
+def test_scales_put_every_sub_on_the_longest_clear_exposure(ref_and_sub):
+    """A clear 20 s sub against a 30 s reference measures 2/3 of its flux: x1.5 brings it to 30 s. A 30 s sub
+    through thin cloud at 0.8: x1.25. Measured with `measure`, whose ratio already holds the exposure ratio."""
+    ref, short, xy, ref_flux, h = ref_and_sub(20 / 30)
+    _, hazy, _, _, _ = ref_and_sub(0.8)
+    res = {"ref": T.measure(ref, xy, ref_flux, np.eye(3)), "short": T.measure(short, xy, ref_flux, h),
+           "hazy": T.measure(hazy, xy, ref_flux, h), "lost": T.Transparency(np.nan, np.nan, 5)}
+    s, out = T.scales(res, {"ref": 30, "short": 20, "hazy": 30, "lost": 30}, reference="ref")
+    assert s["ref"] == pytest.approx(1.0, rel=1e-3)
+    assert s["short"] == pytest.approx(1.5, rel=0.01)
+    assert s["hazy"] == pytest.approx(1.25, rel=0.01)
+    assert out == ["lost"] and "lost" not in s
+
+
+def test_scales_need_the_reference_exposure():
+    with pytest.raises(ValueError, match="reference"):
+        T.scales({"a": T.Transparency(1.0, 0.0, 50)}, {"a": 30}, reference="b")
 
 
 def test_bad_parameters_raise():
@@ -150,3 +157,9 @@ def test_bad_parameters_raise():
 def test_all_stars_near_the_edge_give_all_nan():
     f = T.star_flux(np.ones((100, 100), np.float32), np.array([[5.0, 50.0], [95.0, 3.0]]), 10)
     assert f.shape == (2,) and np.isnan(f).all()
+
+
+def test_a_sub_siril_did_not_register_is_refused_clearly(ref_and_sub):
+    _, sub, xy, ref_flux, _ = ref_and_sub(0.7)
+    with pytest.raises(ValueError, match="registration"):
+        T.measure(sub, xy, ref_flux, None)

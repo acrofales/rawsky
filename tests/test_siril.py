@@ -425,3 +425,10 @@ def test_run_rejects_negative_retries(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("Siril must not run"))
     with pytest.raises(ValueError, match="retries"):
         run("x\n", tmp_path, siril="siril", retries=-1)
+
+
+def test_write_fits_refuses_a_bayer_pattern_that_is_not_one(tmp_path):
+    from rawsky import siril
+
+    with pytest.raises(ValueError, match="RGB"):
+        siril.write_fits(tmp_path / "x.fit", np.ones((4, 4), np.float32), bayer="RGBG")

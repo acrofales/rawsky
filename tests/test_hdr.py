@@ -247,3 +247,17 @@ def test_window_refuses_a_cover_without_a_full_rectangle():
     cover[0:2] = True
     with pytest.raises(ValueError, match="rectangle"):
         hdr.window(cover)
+
+
+def test_a_cover_with_no_common_column_says_the_layers_do_not_overlap():
+    cover = np.ones((100, 100), bool)
+    cover[:, ::2] = False
+    cover[::2, :] = False
+    with pytest.raises(ValueError, match="overlap"):
+        hdr.window(cover)
+
+
+def test_mono_layers_are_refused_with_a_clear_message():
+    img = np.ones((50, 50), np.float32)
+    with pytest.raises(ValueError, match="RGB"):
+        hdr.merge([(img, 1.0, 1.0), (img, 10.0, 1.0)], sat=0.9)

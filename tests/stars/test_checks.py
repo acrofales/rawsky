@@ -167,3 +167,9 @@ def test_glow_rings_are_a_setting(glow_image):
 def test_glow_settings_need_two_sectors():
     with pytest.raises(ValueError, match="sectors"):
         K.GlowSettings(sectors=1)
+
+
+def test_a_report_card_without_sun_like_stars_says_what_is_missing():
+    t, bp = np.array([0.5, 0.6, 0.7]), np.array([2.5, 2.6, 2.7])  # only red stars
+    with pytest.raises(ValueError, match="Sun-like"):
+        K.report_card(t, bp, white=0.0)

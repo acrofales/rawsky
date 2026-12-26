@@ -104,3 +104,19 @@ def test_matches_the_reference_bilinear(pattern, colour_demosaicing):
     cfa = np.random.default_rng(3).random((40, 50)).astype(np.float32) * 1000
     ref = cd.demosaicing_CFA_Bayer_bilinear(cfa.astype(np.float64), str(pattern))
     np.testing.assert_allclose(bilinear(cfa, pattern)[1:-1, 1:-1], ref[1:-1, 1:-1], rtol=1e-5, atol=1e-3)
+
+
+@pytest.mark.parametrize("height", [64, 63])
+def test_the_headers_pattern_holds_for_the_array_read_fits_returns(tmp_path, height):
+    """Siril stores CFA frames bottom-up but writes BAYERPAT for the top-down sensor image, which is what
+    `read_fits` returns (checked on G9 raws: Siril's converted CFA after read_fits equals rawpy's raw image). So the
+    header's pattern is passed as it is, for even and odd heights alike."""
+    from rawsky import siril
+
+    cfa = np.full((height, 64), 10.0, np.float32)
+    cfa[0::2, 0::2] = 100.0  # red sites of an RGGB sensor, top-down
+    siril.write_fits(tmp_path / "cfa.fit", cfa, bayer=debayer.BayerPattern.RGGB)
+    data, hdr = siril.read_fits(tmp_path / "cfa.fit")
+    rgb = debayer.bilinear(data, hdr["BAYERPAT"])
+    r, g, b = (rgb[2:-2, 2:-2, c].mean() for c in range(3))
+    assert r == pytest.approx(100.0) and g == pytest.approx(10.0) and b == pytest.approx(10.0)

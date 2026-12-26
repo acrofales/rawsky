@@ -756,7 +756,7 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     at random positions whose rings are clear of every catalogued aperture is the null.
 
     a, b: (H, W, 3) linear, registered, independent stacks (as for `measure`); each one's sky plane is taken off
-    (`settings.sky`). x, y: (N,) 0-based pixel positions on the stacks' grid, e.g. ``wcs.world_to_pixel(coords)``
+    (`settings.sky`). x, y: (N,) 0-based pixel positions on the stacks' grid, e.g. `rawsky.siril.world_to_pixel`
     with the stacks' plate solution; non-finite ones are left out. radius: px, one value or (N,), finite and > 0 wherever the
     position is finite:
     the aperture, e.g. the catalogue's radius over the pixel scale, a few px more for seeing. mask: (H, W) bool,
@@ -788,7 +788,7 @@ def at_positions(a, b, x, y, radius, mask=None, *, saturation=None,
     >>> from astroquery.vizier import Vizier  # pip install rawsky[gaia]
     >>> cat = Vizier(columns=["RAJ2000", "DEJ2000", "Rad"], row_limit=-1).get_catalogs("J/A+A/552/A140")[0]
     >>> c = SkyCoord(cat["RAJ2000"], cat["DEJ2000"], unit=("hourangle", "deg"))  # this catalogue: h:m:s, d:m:s
-    >>> x, y = wcs.world_to_pixel(c)  # wcs: the stacks' plate solution (astropy.wcs.WCS)
+    >>> x, y = siril.world_to_pixel(WCS(hdr), c, night1.shape[0])  # hdr: a stack's header from siril.read_fits
     >>> p = at_positions(night1, night2, x, y, cat["Rad"] / pixel_scale_arcsec, mask)  # Rad: arcsec
     >>> p.excess[:, 1], p.sigma[:, 1], p.null_excess[:, 1]  # e (pink-green) in each stack, error, null
     """
