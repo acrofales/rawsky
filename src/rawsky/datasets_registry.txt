@@ -1,0 +1,1 @@
+# Example datasets: <name>.zip <sha256>, one per line. The zips are release assets (DATA_URL).

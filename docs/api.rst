@@ -90,3 +90,9 @@ rawsky.siril
 
 .. automodule:: rawsky.siril
    :members:
+
+rawsky.datasets
+---------------
+
+.. automodule:: rawsky.datasets
+   :members:

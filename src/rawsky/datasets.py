@@ -1,0 +1,108 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""Small real datasets for the examples: raw subs or stacks from one night, fetched once and kept.
+
+Each dataset is one zip, a rawsky GitHub release asset, named in ``datasets_registry.txt`` with its sha256.
+`fetch` downloads it with pooch, checks the hash, unpacks it next to the zip and reads its ``manifest.json``, which
+lists every file by kind (light, dark, flat, bias, stack, catalogue, gaia) and says where and how the night was
+shot. A second `fetch` finds the files in the cache and downloads nothing.
+
+Assumes the release assets and the registry agree. Where it fails: a download cut off, or an asset changed after
+the registry was written, does not match the sha256 and raises, keeping nothing; with no network only datasets
+already in the cache can be fetched. Needs pooch (``pip install rawsky[examples]``).
+
+Usage:
+
+>>> from rawsky import datasets
+>>> datasets.names()
+>>> d = datasets.fetch("m42")
+>>> d.lights[:2], d.darks[:1], d.notes
+
+``RAWSKY_DATA_DIR`` moves the cache (default: the system's cache folder, under ``rawsky``); ``RAWSKY_DATA_URL``
+fetches from elsewhere, such as a local copy of the zips.
+"""
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+DATA_URL = "https://github.com/acrofales/rawsky/releases/download/data-v1/"
+"""Where the zips are: the rawsky release that holds the example data."""
+REGISTRY_FILE = Path(__file__).with_name("datasets_registry.txt")
+"""One line per dataset, ``<name>.zip <sha256>``; ``#`` starts a comment."""
+_KIND_FIELD = {"light": "lights", "dark": "darks", "flat": "flats", "bias": "biases", "stack": "stacks",
+               "catalogue": "catalogues", "gaia": "gaia"}
+
+
+@dataclass(frozen=True)
+class Dataset:
+    """A fetched dataset: its files by kind (empty tuples where it has none) and its notes."""
+
+    name: str
+    root: Path
+    """The unpacked folder, holding ``manifest.json``."""
+    lights: tuple = ()
+    darks: tuple = ()
+    flats: tuple = ()
+    biases: tuple = ()
+    stacks: tuple = ()
+    catalogues: tuple = ()
+    gaia: tuple = ()
+    site: str = ""
+    """Where it was shot: a dark site's name, or "near Barcelona" for home sessions (location stripped)."""
+    notes: str = ""
+    clock_note: str = ""
+    """How far to trust the frames' times (camera clocks are set by hand)."""
+
+
+def _registry():
+    rows = (ln.split("#")[0].split() for ln in REGISTRY_FILE.read_text(encoding="utf-8").splitlines())
+    return {r[0].removesuffix(".zip"): r[1] for r in rows if r}
+
+
+def names() -> tuple[str, ...]:
+    """The datasets `fetch` knows, in registry order."""
+    return tuple(_registry())
+
+
+def fetch(name: str) -> Dataset:
+    """Download (once), check and unpack dataset `name`; return its files and notes.
+
+    Parameters
+    ----------
+    name : str
+        One of `names`.
+
+    Raises ValueError for an unknown name, a download that does not match its sha256 (nothing is kept), or a
+    manifest with an unknown kind of file; ImportError without pooch.
+
+    >>> d = fetch("horsehead")
+    >>> len(d.lights), d.site
+    """
+    reg = _registry()
+    if name not in reg:
+        raise ValueError(f"no dataset {name!r}; known: {tuple(reg)}")
+    try:
+        import pooch
+    except ImportError:
+        raise ImportError("rawsky.datasets needs pooch: pip install rawsky[examples]") from None
+    cache = Path(os.environ.get("RAWSKY_DATA_DIR") or pooch.os_cache("rawsky"))
+    url = os.environ.get("RAWSKY_DATA_URL") or DATA_URL
+    try:
+        pooch.retrieve(f"{url}{name}.zip", f"sha256:{reg[name]}", fname=f"{name}.zip", path=cache,
+                       processor=pooch.Unzip(), progressbar=False)
+    except ValueError as e:
+        raise ValueError(f"dataset {name!r}: the download does not match its sha256 (cut off, or the file changed); "
+                         f"nothing was kept in {cache}. Fetch again; if it persists, update rawsky. ({e})") from None
+    root = cache / f"{name}.zip.unzip" / name
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    files = {f: [] for f in _KIND_FIELD.values()}
+    for f in manifest["files"]:
+        if f["kind"] not in _KIND_FIELD:
+            raise ValueError(f"dataset {name!r}: unknown kind {f['kind']!r} in its manifest; known: {tuple(_KIND_FIELD)}")
+        files[_KIND_FIELD[f["kind"]]].append(root / f["path"])
+    return Dataset(name, root, **{k: tuple(v) for k, v in files.items()}, site=manifest.get("site", ""),
+                   notes=manifest.get("notes", ""), clock_note=manifest.get("clock_note", ""))
