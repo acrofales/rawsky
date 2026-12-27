@@ -8,3 +8,5 @@ dist/
 # internal planning notes: kept out of the public repo
 docs/superpowers/
 docs/_build/
+docs/auto_examples/
+docs/sg_execution_times.rst

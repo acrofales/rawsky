@@ -1,0 +1,63 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""
+Rays round bright stars: the Pleiades
+=====================================
+
+Long exposures through a small refractor throw thin straight rays out of every bright star: they come from the
+optics, not the sky. The Merope nebula's striations look much like them, so a blur or a star mask that hides the
+rays hides the nebula too. `rawsky.stars.rays` unwraps the image round each star, takes out only what is thin in
+angle and long in radius, and leaves the nebula, field stars and trails.
+"""
+
+import matplotlib.pyplot as plt
+import numpy as np
+from astropy.time import Time
+
+from rawsky import datasets
+from rawsky.siril import read_fits
+from rawsky.stars import gaia, rays
+from rawsky.stars.psf import Psf, PsfSettings
+
+d = datasets.fetch("pleiades")
+img, header = read_fits(d.stacks[0])
+print(d.notes)
+
+# %%
+# Which stars have rays, and how far they reach: the saturation level and sky noise come from the PSF measurement,
+# as `rays.find_ray_stars` expects.
+
+stars = gaia.stars(header, img.shape, g_max=15, epoch=Time(header["DATE-OBS"]), cache=d.gaia[0])
+model = Psf.measure(img, stars[stars["g"] <= 13], PsfSettings())
+todo = rays.find_ray_stars(img, stars, sat=model.sat, noise=model.noise.mean())
+print(f"{len(todo)} stars with rays; brightest G {todo['g'][0]:.1f}, rays out to {todo['r_out'][0]:.0f} px")
+clean = rays.derays_stars(img, todo, stars)
+
+# %%
+# Before and after round the four brightest treated stars, and what was taken out. The nebula stays.
+
+
+def stretch(rgb, lo, hi):
+    x = np.arcsinh(np.clip((rgb - lo) / (hi - lo), 0, None) * 30) / np.arcsinh(30)
+    return np.clip(x, 0, 1)
+
+
+lo = np.median(img[::8, ::8], axis=(0, 1))
+hi = lo + 0.02 * (np.percentile(img[::8, ::8], 99.9, axis=(0, 1)) - lo)
+fig, axes = plt.subplots(4, 3, figsize=(9, 12))
+for row, s in zip(axes, todo[:4]):
+    r = int(min(s["r_out"], 300))
+    y0, x0 = int(s["y"]), int(s["x"])
+    box = np.s_[max(y0 - r, 0):y0 + r, max(x0 - r, 0):x0 + r]
+    removed = (img - clean)[box].mean(2)
+    row[0].imshow(stretch(img[box], lo, hi))
+    row[1].imshow(stretch(clean[box], lo, hi))
+    row[2].imshow(removed, cmap="gray", vmin=0, vmax=np.percentile(removed, 99.5) or 1)
+    row[0].set_ylabel(f"G {s['g']:.1f}")
+for ax, t in zip(axes[0], ("stack", "rays removed", "what was taken out")):
+    ax.set_title(t)
+for ax in axes.flat:
+    ax.set(xticks=[], yticks=[])
+fig.tight_layout()

@@ -8,4 +8,5 @@ what is in the frames and prepares what Siril consumes.
 .. toctree::
    :maxdepth: 2
 
+   auto_examples/index
    api

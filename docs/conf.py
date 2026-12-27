@@ -8,7 +8,18 @@ project = "rawsky"
 author = "Andrew (acrofales)"
 copyright = "2026, rawsky contributors"
 
-extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx.ext.viewcode"]
+import os
+
+extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx.ext.viewcode", "sphinx_gallery.gen_gallery"]
+_SIRIL_EXAMPLES = ("plot_m42", "plot_horsehead")  # start from raw subs: they need Siril
+sphinx_gallery_conf = {
+    "examples_dirs": "../examples",
+    "gallery_dirs": "auto_examples",
+    # executed: every plot_ example, or without Siril all but those (listed with their code, no figures)
+    "filename_pattern": "/plot_" if os.environ.get("RAWSKY_SIRIL") else rf"/(?!{'|'.join(_SIRIL_EXAMPLES)})plot_",
+}
+if not os.environ.get("RAWSKY_SIRIL"):
+    print(f"RAWSKY_SIRIL is not set: skipping the examples that need Siril ({', '.join(_SIRIL_EXAMPLES)})")
 napoleon_google_docstring = False
 napoleon_use_param = False  # types such as "(n,) array" read as text, not as links to some field called n
 napoleon_use_rtype = False
@@ -16,6 +27,6 @@ autodoc_member_order = "bysource"
 autodoc_typehints = "none"  # the docstrings' Parameters sections give types and units
 default_role = "code"  # `name` in a docstring is code (a parameter, field or call), shown as such
 
-exclude_patterns = ["_build", "superpowers"]
+exclude_patterns = ["_build", "superpowers", "auto_examples/*.ipynb", "auto_examples/*.py", "auto_examples/*.zip"]
 html_theme = "pydata_sphinx_theme"
 html_theme_options = {"github_url": "https://github.com/acrofales/rawsky"}
