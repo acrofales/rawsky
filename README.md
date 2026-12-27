@@ -91,7 +91,7 @@ problem, a glossary and the API reference. Until they are hosted, build them:
 
 ```
 .venv/Scripts/pip install -e ".[docs,examples]"
-.venv/Scripts/sphinx-build -W --keep-going -b html docs docs/_build/html
+.venv/Scripts/sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
 ```
 
 then open `docs/_build/html/index.html`. Set `RAWSKY_SIRIL` (below) to run the

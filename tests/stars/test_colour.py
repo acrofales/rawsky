@@ -2,6 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import warnings
+
 import numpy as np
 import pytest
 from astropy.table import Table
@@ -731,3 +733,18 @@ def test_colour_stars_keeps_real_zeros_in_every_step(lattice_field):
     np.testing.assert_allclose(kept.psf.noise, ref.psf.noise, rtol=1e-5)
     np.testing.assert_allclose(kept.fluxes.flux, ref.fluxes.flux, rtol=1e-5)
     assert not np.allclose(SC.colour_stars(img, stars, **kw).psf.noise, ref.psf.noise, rtol=1e-5)  # the default differs
+
+
+def test_position_check_is_quiet_when_a_centroid_box_peaks_at_its_edge():
+    """A brighter neighbour at the edge of a star's centroid box makes photutils warn (with its own file path) and
+    return the peak; the median of the offsets is the check, so that one star's warning is noise."""
+    from rawsky.stars.photometry import _CHECK_BOX
+
+    yy, xx = np.mgrid[:200, :200]
+    xy = np.array([[40.0 + 25 * i, 100.0] for i in range(6)])
+    img = sum(np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / 4.0) for x, y in xy)
+    img = img + 5 * np.exp(-((xx - xy[0, 0] - _CHECK_BOX // 2) ** 2 + (yy - 100) ** 2) / 4.0)  # edge of star 0's box
+    fit = StarFit(None, FitSettings())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        fit._check_positions(img, xy, np.ones((6, 3)) * 1e6, np.ones(3), np.ones(6, bool))

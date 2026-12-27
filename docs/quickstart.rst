@@ -101,6 +101,6 @@ Building these pages
 .. code-block:: text
 
    pip install -e ".[docs,examples]"
-   sphinx-build -W --keep-going -b html docs docs/_build/html
+   sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
 
 Without ``RAWSKY_SIRIL`` the examples that need Siril are listed but not run.

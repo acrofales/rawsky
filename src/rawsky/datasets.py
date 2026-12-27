@@ -31,8 +31,9 @@ from pathlib import Path
 
 DATA_URL = "https://github.com/acrofales/rawsky/releases/download/data-v1/"
 """Where the zips are: the rawsky release that holds the example data."""
+# One line per dataset, ``<name>.zip <sha256>``; ``#`` starts a comment. A comment, not a docstring: autodoc would
+# print the installed path on the docs site.
 REGISTRY_FILE = Path(__file__).with_name("datasets_registry.txt")
-"""One line per dataset, ``<name>.zip <sha256>``; ``#`` starts a comment."""
 _KIND_FIELD = {"light": "lights", "dark": "darks", "flat": "flats", "bias": "biases", "stack": "stacks",
                "catalogue": "catalogues", "gaia": "gaia", "mask": "masks"}
 
