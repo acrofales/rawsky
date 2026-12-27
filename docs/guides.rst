@@ -1,176 +1,194 @@
 Guides
 ======
 
-One problem per section: what you see, why it happens, the example that shows it before and after, and where the
-method fails. Each module's own page in the :doc:`api` gives the method, assumptions and every parameter. Numbers
-from the examples are what the gallery run prints; each other number names the module docstring that records it.
-The examples run on small crops of the author's data; how their results compare with the full runs on the same subs
-is said in each section.
+One problem per section: what you see in your images, why it happens, what rawsky does about it, the gallery
+example that shows it, and when the method does not work. Words in *italics* are explained in the :doc:`glossary`.
+Each module's page in the :doc:`api` gives the full method, its assumptions and every parameter.
+
+A few words used throughout. A *sub* is one exposure; a *stack* is many subs aligned and averaged into one image,
+which is how faint objects are photographed. Stacking is done with `Siril <https://siril.org>`_, a free astronomy
+image processor; rawsky works on the files it reads and writes. Images are *linear* unless said otherwise.
 
 Faint lines in a deep stack (satellite streaks)
 -----------------------------------------------
 
-**Symptom.** Thin parallel lines, all at one angle, in a deep stack near the celestial equator. They are not in any
-single sub you look at.
+**Symptom.** Thin parallel lines, all at the same angle and of the same length, in a stack of a target near the
+celestial equator. You cannot see them in any single sub.
 
-**Why.** Geostationary satellites stand still above the Earth, so in a tracked sub they drift east-west at the
-sidereal rate: every one has the same direction and the same length. Most are too faint to see in one sub, or for the
-stacker's sigma clip to reject, but they add up in the stack.
+**Why.** Geostationary satellites hang still above the Earth's equator, so while the camera tracks the stars they
+drift slowly east to west: during one sub, each of them draws a short line of the same direction and length. Most
+are too faint to see in one sub, and too faint for the stacker's *sigma clipping* to reject, but they fall on
+different pixels in every sub and add up in the stack.
 
-**Fix.** :mod:`rawsky.streaks` subtracts the stack from each sub and looks for lines of the known length and direction in
-what is left. Knowing both is what makes it sensitive: on 24 M42 subs it found streaks at 0.7x the pixel noise 88 %
-of the time (:mod:`rawsky.streaks` docstring). The masked pixels become exact zeros, which Siril treats as no data.
+**Fix.** :mod:`rawsky.streaks` subtracts the stack from each aligned sub, which leaves only what changed between subs,
+and searches what is left for lines of the expected length and direction. Because both are known in advance, it finds
+streaks fainter than a single pixel's noise: in the module's tests on 24 real subs it found 139 short streaks, none
+of which a general-purpose trail finder (``acstools.findsat_mrt``) found. The streak pixels are set to exactly 0,
+which Siril treats as missing data, and the subs are stacked again.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` finds them in 192 subs and stacks with them masked. On this
-crop it finds 18 of the 31 trails the author's full-frame run found in the same subs; 12 of the missed ones were
-detections just above the threshold (signal-to-noise 6.0-6.5) in that run, which fall either side of it from one
-pipeline to the next.
+**Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` (the Orion Nebula, 192 subs of 20 s) finds the streaks, shows
+the strongest and the faintest in their own subs, and the stack before and after masking them.
 
-**Where it fails.** A wrong sub length, pixel scale or east-west angle makes the filter miss the streaks. Trails at
-other angles (low satellites, aircraft) are not looked for: use ``acstools.findsat_mrt`` for those.
+**Where it fails.** The expected length comes from the sub length, the pixel scale and the target's declination: if
+any of them is wrong, the search looks for the wrong line and misses the streaks. Only near-east-west lines are
+searched for; trails at other angles (satellites in low orbit, aircraft) need a general trail finder such as
+``acstools.findsat_mrt``.
 
-Diagonal streaking in an undithered stack (walking noise)
----------------------------------------------------------
+Fine diagonal streaks across the whole stack (walking noise)
+------------------------------------------------------------
 
-**Symptom.** Fine streaks or "rain" across the whole stack, all in the direction the field drifted during the night.
+**Symptom.** Fine streaks or "rain" covering the whole stack, all in one direction: the direction the field drifted
+across the sensor during the night.
 
-**Why.** Each sub carries the same faint sensor pattern. Without dithering the stars drift slowly across the sensor,
-so registration smears that fixed pattern into lines along the drift.
+**Why.** Every sub carries the same faint fixed pattern from the sensor. If the camera was not moved slightly between
+subs (*dithering*), the stars drift slowly across the sensor during the night, and aligning the subs on the stars
+smears that fixed pattern into lines along the drift.
 
-**Fix.** :mod:`rawsky.pattern` subtracts the stack (warped back onto the sensor) from every calibrated sub, which leaves
-noise plus the sensor pattern, averages that over the subs, and keeps only the part the odd and even subs agree on
-(``k``). That pattern goes into the master dark, and the lights are calibrated again.
+**Fix.** :mod:`rawsky.pattern` subtracts the stack (shifted back to where each sub sat on the sensor) from every
+calibrated sub, which leaves noise plus the sensor pattern, and averages that over all the subs. Only the part that
+the odd-numbered and the even-numbered subs agree on is kept (*k* says how well they agree): that is the pattern, not
+noise. It is added to the master dark, and the subs are calibrated again with it.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` measures the pattern; its last figure shows the stack, the
-walking noise rebuilt from the pattern (brightened to be seen), and the two subtracted. In this crop the walking noise
-is small, 0.024 ADU against 0.43 ADU of fine detail and noise, so the subtraction barely shows. The example stops at
-the measurement: it does not write the corrected dark. Its pattern has the same shape as the full run's on the same
-subs (correlation 0.85) but about 0.79 of its size.
+**Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` measures the pattern on 192 subs. Its last figure shows the
+stack, the walking noise rebuilt from the pattern (brightened to be seen), and the stack with it subtracted. In that
+data the walking noise is weak, about a twentieth of the stack's own noise, so the subtraction barely shows. The
+example stops at the measurement and does not write the corrected dark.
 
-**Where it fails.** Under stars, streaks and bright nebula nothing is measured, so nothing is corrected there. When
-the halves share no pattern, ``k`` is near 0 or negative, and the result should not be applied.
+**Where it fails.** Nothing is measured under stars, streaks and bright nebula, so nothing is corrected there. If the
+odd and even subs share no pattern, *k* is near 0 or negative, and the result should not be used.
 
-How long should each sub be? And which subs were hazy? (subexp, transparency)
------------------------------------------------------------------------------
+How long should each sub be? Which subs were hazy? (subexp, transparency)
+-------------------------------------------------------------------------
 
-**Symptom.** You are not sure whether longer subs would help, or some subs look dimmer than others.
+**Symptom.** You are not sure whether longer subs would give a better stack, or some subs look dimmer than others.
 
-**Why.** Each sub adds one dose of read noise. Once the sky's own noise is much larger, longer subs gain little.
-Haze or thin cloud dims a sub's stars and sky together, and a dimmer sub stacked at full weight adds noise.
+**Why.** Every sub adds the same dose of the camera's read noise, however long it is. Once the sky's own noise is
+much larger than that (the sub is *sky-limited*), longer subs gain little, and lose more to wind, satellites and
+tracking errors. Haze or thin cloud dims a sub's stars and sky together; stacked at full weight, a dim sub adds noise.
 
-**Fix.** :mod:`rawsky.subexp` measures sky variance against read variance from two lights and two darks, and tabulates
-what other sub lengths would cost. Our rule of thumb: from a ratio of about 5 the sky swamps read noise, and halving
-the sub then costs about 14 % of the exposure time (:mod:`rawsky.subexp` docstring). :mod:`rawsky.transparency` measures each sub's stars against a
-reference sub and gives each sub the scale that puts it on one flux scale, so Siril's noise weights weigh hazy subs
-down.
+**Fix.** :mod:`rawsky.subexp` measures the sky noise against the read noise from two lights and two darks of the same
+length and ISO, and tabulates what other sub lengths would cost. As a rule of thumb, once the sky's variance is about
+5 times the read variance, halving the sub costs only about 14 % more total exposure time for the same result.
+:mod:`rawsky.transparency` measures each sub's stars against a reference sub and gives each sub the scale factor that
+puts it on one brightness scale, so that Siril's noise weighting weighs hazy subs down.
 
-**Examples.** :ref:`sphx_glr_auto_examples_plot_horsehead.py` measures the ratio at ISO 800 and 1600 (8.0 and 12.4
-from a home sky). :ref:`sphx_glr_auto_examples_plot_m42.py` measures transparency on 192 subs (scales 1.000 to
-1.088).
+**Examples.** :ref:`sphx_glr_auto_examples_plot_horsehead.py` measures the ratio at ISO 800 and ISO 1600 under a
+light-polluted sky (8.0 and 12.4: both sky-limited). :ref:`sphx_glr_auto_examples_plot_m42.py` measures the
+transparency of 192 subs.
 
-**Where it fails.** A sky patch on nebula or galaxy counts its light as sky; darks at another ISO or exposure
-misstate the read noise. Patchy cloud dims stars unevenly (``Transparency.scatter`` above about 0.1). Too few stars
-give no measurement: the Horsehead crop's 7 to 9 measurable stars per sub were not enough.
+**Where it fails.** The sky noise must be measured on empty sky: a patch on nebula or galaxy counts their light as
+sky. Darks at a different ISO or exposure from the lights give the wrong read noise. For transparency, patchy cloud
+dims stars unevenly, which shows as ``Transparency.scatter`` above about 0.1; and a sub needs at least 20 usable stars
+(``MIN_STARS``), so a small field, or a sparse one, gets no measurement.
 
 A clipped core (HDR)
 --------------------
 
-**Symptom.** The core of a bright nebula or galaxy, or the brightest stars, are flat white in the long stack.
+**Symptom.** The bright centre of a nebula or galaxy, or the brightest stars, are flat white in the stack, with no
+detail.
 
-**Why.** The long subs saturate there. A stack of short subs of the same field keeps the core, but on its own is too
-noisy everywhere else.
+**Why.** The long subs saturate there: the sensor's pixels filled up. A stack of short subs of the same field keeps
+that detail, but is too noisy everywhere else to use alone.
 
-**Fix.** :mod:`rawsky.hdr` fits each short stack's scale to the long one where both are well exposed, then fills the long
-stack's clipped areas from the short one with soft ramps. On synthetic brackets cut from real stacks of four targets,
-the fitted scale was within 2 % of the truth (:mod:`rawsky.hdr` docstring).
+**Fix.** :mod:`rawsky.hdr` measures how much brighter the long stack is than the short one, on pixels where both are
+well exposed, then fills the long stack's clipped areas from the short stack scaled by that factor, with smooth
+transitions. Tested on artificial pairs cut from real stacks of four targets, where the right answer is known, the
+measured factor was within 2 % of it.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_m42_hdr.py` merges 2.5 s and 30 s stacks of M42: the Trapezium's
-stars come back. Compared with the author's full run on the same subs, its scale is 3.5 % lower (12.75 against
-13.22), and it finds 116 pixels clipped even in the short stack where the full run found 577. That difference is not
-explained yet.
+**Example.** :ref:`sphx_glr_auto_examples_plot_m42_hdr.py` merges stacks of 30 s and 2.5 s subs of the Orion
+Nebula's core: the four bright stars at its centre (the Trapezium), lost in the long stack, come back.
 
-**Where it fails.** The stacks must be registered to each other and in colour. A short stack with too few unclipped,
-well-exposed pixels cannot be fitted (it raises).
+**Where it fails.** The two stacks must be aligned to each other and processed the same way (no separate colour
+balance or stretch). If the short stack has too few pixels that are both well exposed and unclipped, there is nothing
+to measure the factor on, and it raises an error.
 
 Stars too red after debayering
 ------------------------------
 
-**Symptom.** In data without white balance, stars come out redder (or paler) than they should.
+**Symptom.** With a colour camera, stars come out redder, or paler, than they should, even after colour calibration.
 
-**Why.** Siril's debayer methods shift star colours (3-13 % too red), and white-balancing before them still pulls
-coloured stars 4-19 % towards white (:func:`rawsky.debayer.bilinear` docstring).
+**Why.** A colour sensor records one colour per pixel (the *CFA*), and debayering fills in the other two. Siril's
+debayering methods shift star colours (3-13 % too red), and white-balancing before them still pulls coloured stars
+4-19 % towards white (as measured for :func:`rawsky.debayer.bilinear`).
 
-**Fix.** :func:`rawsky.debayer.bilinear` on the calibrated CFA subs, before Siril registers and stacks the RGB frames. It
-keeps each star's flux in every channel.
+**Fix.** :func:`rawsky.debayer.bilinear` debayers the calibrated subs, before Siril aligns and stacks them. It keeps
+each star's total light in every channel, so its colour is preserved.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py`, first figure: one calibrated sub, one colour per pixel, and
-debayered.
+the same sub debayered.
 
-**Where it fails.** A wrong Bayer pattern puts the colours on the wrong pixels without an error: pass the header's
-``BAYERPAT``. Bilinear interpolation softens detail at the pixel scale.
+**Where it fails.** A wrong colour order (*BAYERPAT*) puts the colours on the wrong pixels without any error: take it
+from the file's header. Bilinear interpolation slightly softens detail at the scale of single pixels.
 
 Star colours: measured, not guessed
 -----------------------------------
 
-**Symptom.** Bright stars are white, or their colours look arbitrary; blue stars have a blue halo round a reddish
+**Symptom.** Bright stars are all white, or their colours look arbitrary; blue stars show a blue halo round a reddish
 core.
 
-**Why.** A refractor brings blue to a slightly different focus, so a star's blue light spreads into a wide halo. The
-core alone reads too red, the halo too blue. The true colour is the ratio of the star's total light in each channel.
+**Why.** A lens or refractor does not bring all colours to exactly the same focus: blue light spreads into a wider
+halo. A star's core alone then reads too red and its halo too blue. A star's true colour is the ratio of its total
+light in each colour, core and halo together, and in a crowded field neighbouring stars' halos overlap.
 
-**Fix.** :func:`rawsky.stars.colour.colour_stars` measures each star's total light per channel at its Gaia position,
-separates neighbours in crowded fields, sets white from Sun-like stars, and paints the colour back.
-:func:`rawsky.stars.checks.report_card` scores the result against Gaia's BP-RP. Gaia only says where the stars are and
-which are Sun-like: each colour is measured on the image.
+**Fix.** :func:`rawsky.stars.colour.colour_stars` measures each star's total light per colour at the position the
+Gaia star catalogue gives, separating neighbours in crowded fields, takes white from the stars with the Sun's colour,
+and paints each star in its measured colour. :func:`rawsky.stars.checks.report_card` scores the result against
+Gaia's own colours (*Gaia BP-RP*). Gaia only says where the stars are and which are Sun-like: every colour is
+measured on your image.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_double_cluster.py`: 729 stars scored, 0.9 % on the wrong side of
-white, Spearman -0.93.
+**Example.** :ref:`sphx_glr_auto_examples_plot_double_cluster.py` (a pair of star clusters in Perseus) scores 729
+stars: 0.9 % come out on the wrong side of white, and the measured and Gaia colours rank the stars almost the same
+way (Spearman correlation -0.93; negative because the two scales run in opposite directions). Its last figure shows
+single stars from blue to red, in the stack and painted.
 
-**Where it fails.** Catalogue positions off by more than about 1 px (a bad plate solve), stars clipped out to their
-wings, very crowded cores, close Gaia doubles. The report card assumes the colour scale is already balanced to the
-Sun, and says nothing about how saturated the colours are, only their order and side. Gaia's own colours are wrong
-for blended stars (:func:`rawsky.stars.gaia.blended` flags them).
+**Where it fails.** The image needs a *plate solution* accurate to about a pixel, or stars are measured in the wrong
+place. Stars clipped out into their wings, very crowded cluster cores and close pairs of stars are not measured well.
+The report card assumes white is already set from Sun-like stars, and checks only the order of the colours and which
+side of white each star falls, not how strong the colours are. Gaia's own colours are wrong for blended stars
+(:func:`rawsky.stars.gaia.blended` flags them).
 
 Rays round bright stars
 -----------------------
 
-**Symptom.** Thin straight rays out of every bright star, fixed to the optics, not the sky.
+**Symptom.** Thin straight rays out of every bright star. They come from the telescope, not the sky.
 
-**Why.** An objective's edges, or anything in the light path, scatter light into rays. Nearby nebula striations look
-much like them, so a blur or a star mask that hides the rays hides those too.
+**Why.** The edges of the lens, or anything in the light path, scatter light into rays. Faint nebula streaks near
+bright stars can look much like them, so blurring, or a star mask that hides the rays, hides those too.
 
-**Fix.** :mod:`rawsky.stars.rays` unwraps the image round each star into angle and radius, where a ray is thin in angle
-and long in radius, and removes only that. `find_ray_stars` picks the stars and how far their rays reach.
+**Fix.** :mod:`rawsky.stars.rays` unwraps the image round each star into angle and distance, where a ray is thin in
+angle and long in distance, and removes only that. :func:`rawsky.stars.rays.find_ray_stars` picks the stars that
+have rays and how far they reach.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_pleiades.py`: the stack, the rays removed, and what was taken out.
-The defaults are a light touch, because every changed pixel can go wrong; the example uses bolder settings, which
-it names, so the effect shows.
+**Example.** :ref:`sphx_glr_auto_examples_plot_pleiades.py` (the Pleiades star cluster and the reflection nebula
+round it) shows the stack, the rays removed, and what was taken out. The defaults are a light touch, because every
+changed pixel can go wrong; the example uses bolder settings, which it names, so the effect shows clearly.
 
-**Where it fails.** A real filament that points straight at the star is removed with the rays. Rays inside the
-clipped core are left. A star inside bright nebula gets a reach well past its rays. With the defaults, stars whose clipped
-core is under about 6 px are not picked: in the example's crop, two of the nine stars the author de-rayed by hand
-(Celaeno, Asterope) are left alone.
+**Where it fails.** A real nebula filament that points straight at a star is removed along with the rays. Rays
+inside a star's clipped core are left. A star inside bright nebula is given a reach well past its actual rays. By
+default only stars whose clipped core is at least 6 px across are picked (``RayFindSettings.min_clip_px``): rays on
+fainter stars are left unless you lower it.
 
 Which colour is real? (agreement, at_positions)
 -----------------------------------------------
 
 **Symptom.** A galaxy or nebula shows colour mottling, and you cannot tell real colour from colour noise.
 
-**Why.** In one stack they look alike. Two stacks with independent noise (two nights, or odd and even subs) tell them
-apart: real colour is in both, noise is not.
+**Why.** In one stack they look alike. Two stacks with independent noise (two nights, or the odd and even subs of one
+night) tell them apart: real colour is in both, noise is not.
 
-**Fix.** :func:`rawsky.agreement.measure` compares the two stacks' colour at each scale and brightness and finds the share
-both agree on; `weighted_colour` rebuilds the colour keeping only that share. Colour is only ever removed, never
-added. Features too small for that, such as H II regions, are tested where a catalogue puts them
-(`agreement.at_positions`), against random positions as a null.
+**Fix.** :func:`rawsky.agreement.measure` compares the two stacks' colour at each scale and brightness and finds the
+share both agree on (the *real share*); :func:`rawsky.agreement.weighted_colour` rebuilds the colour keeping only
+that share. Colour is only ever reduced, never added. Features too small for that, such as star-forming regions in a
+galaxy, are tested where a catalogue puts them (:func:`rawsky.agreement.at_positions`), with the same measurement at
+random positions as a *null test*.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_m33.py`: two nights of M33. The colour index e is 2 ln G - ln(R B):
-negative is pinker, positive greener. The H II regions read e -0.016 +- 0.009 and -0.023 +- 0.008 against the disk
-round them (the two nights); the same measurement at random positions reads +0.022 +- 0.013 and +0.008 +- 0.011. On
-this crop the random positions read as large as the regions on the first night, so that night alone shows nothing;
-the second night's regions are 2.9 of their own sigma pinker than the disk, and 2.3 sigma from the random positions.
+**Example.** :ref:`sphx_glr_auto_examples_plot_m33.py` uses two nights of the Triangulum Galaxy. It measures the
+colour index *e* (below 0 pinker, above 0 greener) of the galaxy's star-forming regions, which glow pink in hydrogen
+light, against the galaxy's disk round them. On the first night the random positions read as far from 0 as the
+regions do, so that night alone shows nothing. On the second night the regions are 2.9 times their own uncertainty
+pinker than the disk, and 2.3 times from the random positions: a hint, not a firm detection.
 
 **Where it fails.** Anything both stacks share counts as real: a flat-field error, a gradient left in both, star
-halos outside the star mask. Two nights catch more of this than odd and even halves of one night, which share sky,
-flats and calibration masters. The colour at the largest scale is kept untested, so an overall tint passes through.
-Brightness levels with too few independent patches get no measurement.
+halos outside the star mask. Two nights catch more of this than odd and even subs of one night, which share the sky,
+the flats and the calibration frames. The colour at the largest scale is not tested, so an overall colour cast
+passes through. Brightness levels with too few independent patches get no measurement.

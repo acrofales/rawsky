@@ -3,6 +3,22 @@ Glossary
 
 .. glossary::
 
+   sub, stack
+      A sub is one exposure. A stack is many subs of the same field, aligned on the stars and averaged: the noise
+      falls as the square root of the number of subs, so faint objects appear that no single sub shows.
+
+   sigma clipping
+      How a stacker rejects outliers: at each pixel, values far (some number of sigma) from the others are left out
+      of the average. Bright satellite and aircraft trails are removed this way; faint ones are not.
+
+   dithering
+      Moving the telescope by a few pixels between subs, so that a fixed pattern on the sensor lands on different
+      parts of the sky in every sub and averages away in the stack.
+
+   plate solution
+      The mapping from pixel positions to sky coordinates, written into the image's header by a plate solver
+      (Siril, ASTAP, astrometry.net). rawsky uses it to find where catalogue stars fall on the image.
+
    sky sigma
       How much the empty sky's brightness jumps from pixel to pixel: its noise, measured robustly so stars do not
       count. "5 sigma" means five times that noise above the sky, which is how bright something has to be before

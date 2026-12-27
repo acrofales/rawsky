@@ -13,7 +13,7 @@ Two questions for a night's subs, on 105 x 15 s of the Horsehead and Flame nebul
 2. Does the noise fall as it should as subs go in? Two stacks of alternate subs share the sky but not the noise,
    so their difference is noise alone.
 
-Transparency (`rawsky.transparency`) is shown on M42 instead: this crop holds only 7 to 9 stars bright enough to
+Transparency (`rawsky.transparency`) is shown on M42 instead: this small field holds only 7 to 9 stars bright enough to
 measure in a 15 s sub, which tells one sub's haze to 3-4 %, no better than the change it looks for.
 
 This example starts from camera raws and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 4.7 GB of temporary

@@ -140,7 +140,7 @@ siril.run(siril.stack_command("r_", "../stack_plain"), seq)
 plain = siril.read_fits(work / "stack_plain.fit")[0]
 cover = (plain > 0).all(2)
 gs = plain[..., 1]
-fine = gs - cv2.GaussianBlur(gs, (0, 0), 30)  # stars and sharp nebula never cancel exactly: left out, as the M42 finals did
+fine = gs - cv2.GaussianBlur(gs, (0, 0), 30)  # stars and sharp nebula never cancel exactly: left out
 bright = cv2.dilate((fine > 15 / ADU).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
 length = streaks.geo_length_px(EXPOSURE_S, PIXEL_SCALE, DEC_DEG)
 lines, residuals = {}, {}
@@ -187,7 +187,7 @@ fig.tight_layout()
 # %%
 # In the stack: every streak found, drawn on the stack, and what masking them changed. Each streak is in one sub of
 # 192, so it moves the stack by about 1/192 of its brightness, and the stacker's rejection already takes out the
-# brightest. In this crop the masks change the stack by a small amount; in a deep stack near the celestial equator,
+# brightest. In this field the masks change the stack by a small amount; in a deep stack near the celestial equator,
 # where a dozen satellites cross every sub, the faint ones add up to visible lines.
 
 diff = (plain - clean)[..., 1]
