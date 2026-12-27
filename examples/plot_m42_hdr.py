@@ -94,14 +94,13 @@ sky = np.array([np.percentile(img[..., c][cover], 1) for c in range(3)])  # the 
 sat_short = np.array([np.percentile(short[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction
 
 
-top = ((sat_short * scale - sky) * DAYLIGHT).max()  # the brightest the merge can hold
-
-
 def show(ax, im, title, clip_level):
-    x = np.clip((im - sky) * DAYLIGHT, 0, None) / top
-    rgb = np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1)
-    rgb[(im >= clip_level).any(2)] = 1  # clipped: no colour left, shown flat white as a stretched stack shows it
-    ax.imshow(rgb)
+    """Each panel stretched to its own clip level, as each stack would be on its own: the 30 s stack's halo then
+    rises into its clipped core, and the merge has room above it. The top is the lowest channel's clip level after
+    white balance, so a pixel clipped in every channel shows white, not pink."""
+    top = ((clip_level - sky) * DAYLIGHT).min()
+    x = np.clip((im - sky) * DAYLIGHT, 0, top) / top
+    ax.imshow(np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1))
     ax.set(title=title, xticks=[], yticks=[])
 
 
