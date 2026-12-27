@@ -416,3 +416,42 @@ def measure_transparency(reference: FrameStats, frame: FrameStats, *, match_px: 
     ratio = frame.flux[j[hit]] / reference.flux[hit]
     ratio = ratio[np.isfinite(ratio) & (reference.flux[hit] > 0)]
     return float(np.median(ratio)) if len(ratio) >= min_stars else np.nan
+
+
+def smear(fwhm, elong, hfr=None, *, baseline=None, n_best: int = 10) -> tuple[np.ndarray, float]:
+    """Each sub's trail length beyond the optics' own, px, and that baseline.
+
+    The apparent trail is sqrt(major^2 - minor^2) of the stars' median Gaussian (minor = fwhm / sqrt(elong), major =
+    minor x elong); the baseline is the median trail of the `n_best` subs with the lowest HFR (sharp stars still show
+    the optics' elongation), or `baseline` from another night of the same framing. The extra smear is
+    sqrt(trail^2 - baseline^2), 0 below the baseline.
+
+    >>> extra, base = smear(fwhm, elong, hfr)
+    """
+    fwhm, elong = (np.asarray(a, float) for a in (fwhm, elong))
+    _check.one_length(fwhm=fwhm, elong=elong)
+    trail = fwhm / np.sqrt(elong) * np.sqrt(np.maximum(elong ** 2 - 1, 0))
+    if baseline is None:
+        if hfr is None:
+            raise ValueError("smear needs hfr (to find the sharpest subs) or a baseline")
+        hfr = np.asarray(hfr, float)
+        _check.one_length(fwhm=fwhm, hfr=hfr)
+        baseline = float(np.median(trail[np.argsort(hfr, kind="stable")[:n_best]]))
+    return np.sqrt(np.maximum(trail ** 2 - baseline ** 2, 0)), float(baseline)
+
+
+def layer(hfr, extra_smear, nstars, *, max_hfr: float, max_smear: float, min_stars: float) -> np.ndarray:
+    """Which subs go into a stack with absolute cuts, True = in: HFR at most `max_hfr` px, extra smear (`smear`) at
+    most `max_smear` px, more than `min_stars` stars.
+
+    One night can feed several stacks: a sharp stack for fine detail and, for a target with faint extended light, a
+    looser deep stack for its exposure. The cuts are per target and framing (HFR is not comparable between targets;
+    see the module docstring). For M33 on 8 Dec 2026 the sharp layer was max_hfr 2.8, max_smear 3, min_stars 400 (69 of
+    168 subs) and the deep layer max_hfr 3.4, max_smear 4, min_stars 400.
+
+    >>> extra, _ = smear(fwhm, elong, hfr)
+    >>> sharp = layer(hfr, extra, nstars, max_hfr=2.8, max_smear=3, min_stars=400)
+    """
+    hfr, extra_smear, nstars = (np.asarray(a, float) for a in (hfr, extra_smear, nstars))
+    _check.one_length(hfr=hfr, extra_smear=extra_smear, nstars=nstars)
+    return (hfr <= max_hfr) & (extra_smear <= max_smear) & (nstars > min_stars)

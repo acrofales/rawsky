@@ -241,3 +241,21 @@ def test_read_raw_green(monkeypatch, tmp_path):
     assert green[2, 2] == pytest.approx((500 + 500 + 500 + 3995) / 4)  # red site: mean of its four greens
     assert green[1, 1] == pytest.approx(500)  # blue site (pattern index 2 at [1, 1]) filled from greens alike
     assert green[0, 1] == 500 and sat[2, 3] and sat.sum() == 1
+
+
+def test_layer_rebuilds_the_m33_sharp_layer():
+    rows = groups("m33_2026-12-08.csv")["m33"]
+    hfr, nstars, elong, _ = arrays(rows)
+    fwhm = np.array([float(r["fwhm_all"]) for r in rows])
+    extra, base = grade.smear(fwhm, elong, hfr)
+    assert base == pytest.approx(1.83, abs=0.005)  # the baseline the layer files record
+    want = [int(x) for x in (DATA / "m33_2026-12-08_sharp.txt").read_text().split("\n")[1:] if x]
+    assert np.flatnonzero(grade.layer(hfr, extra, nstars, max_hfr=2.8, max_smear=3, min_stars=400)).tolist() == want
+
+
+def test_smear_with_another_nights_baseline():
+    extra, base = grade.smear([4.0, 4.0], [1.0, 1.5], baseline=1.0)
+    trail = 4.0 / np.sqrt(1.5) * np.sqrt(1.5 ** 2 - 1)
+    assert base == 1.0 and extra[0] == 0 and extra[1] == pytest.approx(np.sqrt(trail ** 2 - 1))
+    with pytest.raises(ValueError, match="baseline"):
+        grade.smear([4.0], [1.2])
