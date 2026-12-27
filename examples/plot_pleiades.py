@@ -28,12 +28,19 @@ print(d.notes)
 # %%
 # Which stars have rays, and how far they reach: the saturation level and sky noise come from the PSF measurement,
 # as `rays.find_ray_stars` expects.
+#
+# The defaults are a light touch: they take out only rays well above the noise, near the brightest stars, because
+# every pixel changed is a pixel that can go wrong. To show the method clearly this example is bolder: rays are
+# followed down to 0.3 sky sigma instead of 1, stars with a clipped core of 3 px are treated instead of 6, every
+# positive ray is taken out (``ray_sigma=0``), and the median over angle is wider (10 px of arc instead of 6). Wider
+# still, and the median over angle starts taking the nebula's striations with the rays.
 
 stars = gaia.stars(header, img.shape, g_max=15, epoch=Time(header["DATE-OBS"]), cache=d.gaia[0])
 model = Psf.measure(img, stars[stars["g"] <= 13], PsfSettings())
-todo = rays.find_ray_stars(img, stars, sat=model.sat, noise=model.noise.mean())
+find = rays.RayFindSettings(extent_sigma=0.3, min_clip_px=3.0, max_r=400)
+todo = rays.find_ray_stars(img, stars, sat=model.sat, noise=model.noise.mean(), settings=find)
 print(f"{len(todo)} stars with rays; brightest G {todo['g'][0]:.1f}, rays out to {todo['r_out'][0]:.0f} px")
-clean = rays.derays_stars(img, todo, stars)
+clean = rays.derays_stars(img, todo, stars, settings=rays.DeraySettings(ray_sigma=0.0, arc_px=10.0))
 
 # %%
 # Before and after round the four brightest treated stars, and what was taken out. The nebula stays.
@@ -45,10 +52,10 @@ def stretch(rgb, lo, hi):
 
 
 lo = np.median(img[::8, ::8], axis=(0, 1))
-hi = lo + 0.02 * (np.percentile(img[::8, ::8], 99.9, axis=(0, 1)) - lo)
+hi = lo + 0.01 * (np.percentile(img[::8, ::8], 99.9, axis=(0, 1)) - lo)  # bright: the rays are faint
 fig, axes = plt.subplots(4, 3, figsize=(9, 12))
 for row, s in zip(axes, todo[:4]):
-    r = int(min(s["r_out"], 300))
+    r = int(min(s["r_out"], 250))
     y0, x0 = int(s["y"]), int(s["x"])
     box = np.s_[max(y0 - r, 0):y0 + r, max(x0 - r, 0):x0 + r]
     removed = (img - clean)[box].mean(2)

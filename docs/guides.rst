@@ -143,11 +143,13 @@ much like them, so a blur or a star mask that hides the rays hides those too.
 and long in radius, and removes only that. `find_ray_stars` picks the stars and how far their rays reach.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_pleiades.py`: the stack, the rays removed, and what was taken out.
+The defaults are a light touch, because every changed pixel can go wrong; the example uses bolder settings, which
+it names, so the effect shows.
 
 **Where it fails.** A real filament that points straight at the star is removed with the rays. Rays inside the
-clipped core are left. A star inside bright nebula gets a reach well past its rays. Stars whose clipped core is under
-about 6 px are not picked: in the example's crop, two of the nine stars the author de-rayed by hand (Celaeno,
-Asterope) are left alone.
+clipped core are left. A star inside bright nebula gets a reach well past its rays. With the defaults, stars whose clipped
+core is under about 6 px are not picked: in the example's crop, two of the nine stars the author de-rayed by hand
+(Celaeno, Asterope) are left alone.
 
 Which colour is real? (agreement, at_positions)
 -----------------------------------------------

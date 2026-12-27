@@ -26,6 +26,11 @@ from rawsky import datasets, hdr, siril
 from rawsky.debayer import bilinear
 from rawsky.stars.psf import PsfSettings
 
+# The camera's daylight white (R, G, B), normalised to green: LibRaw's colour data for the Panasonic G9, as rawpy
+# reports it (``daylight_whitebalance`` of the G9's RW2 files: 2.359, 0.939, 1.562). The stacks are raw camera
+# colour, in which green is much the most sensitive: without this they come out green.
+DAYLIGHT = np.array([2.359, 0.939, 1.562]) / 0.939
+
 work = Path(tempfile.mkdtemp(prefix="rawsky_m42_hdr_"))
 siril.disk_guard(work)
 
@@ -85,11 +90,13 @@ print(f"2.5 s stack x {scale:.3f} matches the 30 s one ({t_long / t_short:.0f}x 
 glow = cv2.GaussianBlur(np.where(cover, long_[..., 1], 0), (0, 0), 25)  # the brightest nebula, not one star
 core = np.unravel_index(np.argmax(glow), cover.shape)
 box = np.s_[max(core[0] - 150, 0):core[0] + 150, max(core[1] - 150, 0):core[1] + 150]
-top = img[box].max()
+sky = np.array([np.percentile(img[..., c][cover], 1) for c in range(3)])  # the faintest glow: light pollution
+top = ((img[box] - sky) * DAYLIGHT).max()
 
 
 def show(ax, im, title):
-    ax.imshow(np.clip(np.arcsinh(np.clip(im, 0, None) / top * 1000) / np.arcsinh(1000), 0, 1))
+    x = np.clip((im - sky) * DAYLIGHT, 0, None) / top
+    ax.imshow(np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1))
     ax.set(title=title, xticks=[], yticks=[])
 
 

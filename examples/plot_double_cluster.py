@@ -37,18 +37,6 @@ card = checks.report_card(result.t, stars["bp_rp"][result.fluxes.index], white=0
 print(f"{card.n} stars scored: {100 * card.wrong:.1f} % on the wrong side of white, Spearman {card.spearman:.2f}")
 
 # %%
-# Each star's measured colour ``t`` = ln(B/R) relative to white (bluer above 0, redder below) against its Gaia
-# BP-RP, where larger is redder: the falling line is the right way round. ``card.spearman`` measures how well the
-# order holds; the scatter is the measurement's own.
-
-scored = stars[result.fluxes.index]
-fig, ax = plt.subplots(figsize=(6, 4))
-ax.scatter(scored["bp_rp"], result.t, s=4, alpha=0.5)
-ax.axhline(0, color="0.5", lw=0.8)
-ax.set(xlabel="Gaia BP-RP (mag)", ylabel="measured colour t", title="Double Cluster: colour on the image vs Gaia")
-fig.tight_layout()
-
-# %%
 # Before and after on the cluster core: the linear stack with the white from the Sun-like stars, and the stars
 # painted in their measured colours. Most of the deep blue round the bright stars in the stack is the refractor's
 # blue halo (it brings blue to a slightly different focus), not their colour: measured as each star's total light,
@@ -69,4 +57,39 @@ panels = ((img, result.gains, "stack, Sun-like stars white"),
 for ax, (im, gains, title) in zip(axes, panels):
     ax.imshow(stretch(im[box], gains))
     ax.set(title=title, xticks=[], yticks=[])
+fig.tight_layout()
+
+# %%
+# Single stars from blue to red, as Gaia orders them (BP-RP under each). In the stack the hot stars sit in a blue halo
+# and every core reads warm; painted, each star has one colour, and the order runs from blue through white to orange.
+# ``card.spearman`` above says how well that order holds over all the scored stars.
+
+scored = stars[result.fluxes.index]
+h, w = img.shape[:2]
+ok = ((scored["g"] < 10) & (result.fluxes.nn > 25) & np.isfinite(scored["bp_rp"])
+      & (scored["x"] > 30) & (scored["y"] > 30) & (scored["x"] < w - 30) & (scored["y"] < h - 30))
+cand = np.flatnonzero(ok)
+pick = []
+for target in (0.0, 0.3, 0.6, 0.82, 1.2, 1.8, 2.6):  # blue to red; 0.82 is the Sun
+    k = cand[np.argmin(np.abs(scored["bp_rp"][cand] - target))]
+    if k not in pick:
+        pick.append(k)
+
+
+def stamp(im, gains, x, y):
+    x = np.asarray(im[int(y) - 20:int(y) + 21, int(x) - 20:int(x) + 21], np.float32) * np.asarray(gains, np.float32)
+    x = np.clip(x - np.median(np.r_[x[0], x[-1], x[:, 0], x[:, -1]], axis=0), 0, None)
+    return np.sqrt(np.clip(x / x.max(), 0, 1))  # each star to its own peak: its colour, not its brightness
+
+
+fig, axes = plt.subplots(2, len(pick), figsize=(1.6 * len(pick), 3.6))
+for k, i in enumerate(pick):
+    s = scored[i]
+    axes[0, k].imshow(stamp(img, result.gains, s["x"], s["y"]))
+    axes[1, k].imshow(stamp(result.image, (1, 1, 1), s["x"], s["y"]))
+    axes[1, k].set_xlabel(f"BP-RP {s['bp_rp']:.2f}")
+axes[0, 0].set_ylabel("stack")
+axes[1, 0].set_ylabel("painted")
+for ax in axes.flat:
+    ax.set(xticks=[], yticks=[])
 fig.tight_layout()

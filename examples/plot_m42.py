@@ -143,12 +143,14 @@ gs = plain[..., 1]
 fine = gs - cv2.GaussianBlur(gs, (0, 0), 30)  # stars and sharp nebula never cancel exactly: left out, as the M42 finals did
 bright = cv2.dilate((fine > 15 / ADU).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
 length = streaks.geo_length_px(EXPOSURE_S, PIXEL_SCALE, DEC_DEG)
-lines = {}
+lines, residuals = {}, {}
 for k, i in enumerate(used):
     f = seq / f"r_{k + 1:05d}.fit"
     sub, h = siril.read_fits(f)
-    lines[names[i]] = streaks.find(streaks.residual(sub[..., 1], gs, bright), EW_DEG, length)
+    r = streaks.residual(sub[..., 1], gs, bright)
+    lines[names[i]] = streaks.find(r, EW_DEG, length)
     if len(lines[names[i]]):
+        residuals[names[i]] = r  # kept for the figure
         siril.write_fits(f, streaks.apply_zero(sub, lines[names[i]]), header=h, expect_zeros=True)
 (seq / "r_.seq").unlink()  # Siril measures the masked frames afresh
 siril.run(siril.stack_command("r_", "../stack_clean"), seq)
@@ -163,16 +165,47 @@ def hp(img):  # fine detail of the green channel: what streaks and walking noise
     return x - cv2.GaussianBlur(x, (0, 0), 4)
 
 
-every = np.vstack([v for v in lines.values() if len(v)])
-cx, cy = np.median((every[:, 0] + every[:, 2]) / 2), np.median((every[:, 1] + every[:, 3]) / 2)  # where most streaks run
-y0, x0 = int(np.clip(cy - 250, 0, shape[0] - 500)), int(np.clip(cx - 250, 0, shape[1] - 500))
-box = np.s_[y0:y0 + 500, x0:x0 + 500]
+# %%
+# In one sub: the residual (sub minus stack, in units of local noise, stars left out), smoothed a little, with the
+# streak the finder reported marked on either side. The strongest streak of the run is plain to see; the faintest
+# found is barely there to the eye, which is why a filter that knows the direction and length is needed.
+
+found = [(n, row) for n, v in lines.items() for row in v]
+found.sort(key=lambda nr: nr[1][5])
+inner = [(n, r) for n, r in found if 150 < (r[0] + r[2]) / 2 < shape[1] - 150 and 150 < (r[1] + r[3]) / 2 < shape[0] - 150]
+fig, axes = plt.subplots(1, 2, figsize=(9, 4.8))
+for ax, (n, (xa, ya, xb, yb, hw, snr)) in zip(axes, (found[-1], inner[0])):
+    cx, cy = (xa + xb) / 2, (ya + yb) / 2
+    y1, x1 = int(np.clip(cy - 150, 0, shape[0] - 300)), int(np.clip(cx - 150, 0, shape[1] - 300))
+    ax.imshow(cv2.GaussianBlur(residuals[n], (0, 0), 1.5)[y1:y1 + 300, x1:x1 + 300], cmap="gray", vmin=-1, vmax=1.5)
+    u = np.array([yb - ya, -(xb - xa)]) / np.hypot(xb - xa, yb - ya) * (hw + 8)  # across the streak, clear of it
+    for side in (-1, 1):
+        ax.plot([xa - x1 + side * u[0], xb - x1 + side * u[0]], [ya - y1 + side * u[1], yb - y1 + side * u[1]], "r-", lw=0.8)
+    ax.set(title=f"sub {n}: signal-to-noise {snr:.0f}", xticks=[], yticks=[])
+fig.tight_layout()
+
+# %%
+# In the stack: every streak found, drawn on the stack, and what masking them changed. Each streak is in one sub of
+# 192, so it moves the stack by about 1/192 of its brightness, and the stacker's rejection already takes out the
+# brightest. In this crop the masks change the stack by a small amount; in a deep stack near the celestial equator,
+# where a dozen satellites cross every sub, the faint ones add up to visible lines.
+
+diff = (plain - clean)[..., 1]
+diff -= np.median(diff[cover])  # Siril normalises the two stacks a hair differently
+print(f"masking changed the stack by up to {ADU * np.abs(diff[cover]).max():.2f} ADU "
+      f"(stack noise {ADU * mad_std(hp(clean)[cover]):.2f} ADU)")
 lim = 3 * mad_std(hp(plain)[cover])
-fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
-for ax, im, t in zip(axes, (plain, clean, plain - clean + clean.mean((0, 1))),
-                     ("stack, fine detail", "streaks masked in every sub", "what the masks took out")):
-    ax.imshow(hp(im)[box], cmap="gray", vmin=-lim, vmax=lim)
-    ax.set(title=t, xticks=[], yticks=[])
+changed = np.abs(diff[cover]) > 1e-3 / ADU
+lim_diff = np.percentile(np.abs(diff[cover][changed]), 90) if changed.any() else lim  # the changed pixels
+fig, axes = plt.subplots(1, 2, figsize=(11, 5.6))
+axes[0].imshow(hp(plain), cmap="gray", vmin=-lim, vmax=lim)
+for n, (xa, ya, xb, yb, *_) in found:
+    axes[0].plot([xa, xb], [ya, yb], "r-", lw=0.8)
+axes[0].set_title(f"stack, fine detail, with the {len(found)} streaks found")
+axes[1].imshow(diff, cmap="gray", vmin=-lim_diff, vmax=lim_diff)
+axes[1].set_title(f"what the masks changed, {lim / lim_diff:.0f}x brighter")
+for ax in axes:
+    ax.set(xticks=[], yticks=[])
 fig.tight_layout()
 
 # %%
