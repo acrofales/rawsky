@@ -22,6 +22,11 @@ Assumptions: one group of subs of one target, exposure and ISO (grade each group
 and in focus, so that its best subs are a fair reference (otherwise pass `reference_hfr` from a good night).
 
 Where it fails: a night with no good subs grades its least bad as keepers, unless `reference_hfr` is given.
+HFR is comparable between subs of one target, not between targets: it is measured on the brightest unclipped stars,
+which are bright in a cluster and faint in a galaxy field, and a faint star's HFR reads larger. On one night (9 Dec
+2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33 (Gaussian FWHM 3.11 and 4.51 px, so
+part of that was seeing or focus, which these numbers cannot separate). So pass `reference_hfr` only from another
+night of the same target and framing.
 
 `measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`): the sky with
 photutils' `Background2D`, stars with photutils' `find_peaks`, a 2D Gaussian fitted to each isolated unclipped star
