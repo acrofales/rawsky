@@ -46,21 +46,28 @@ clean = rays.derays_stars(img, todo, stars, settings=rays.DeraySettings(ray_sigm
 # Before and after round the four brightest treated stars, and what was taken out. The nebula stays.
 
 
-def stretch(rgb, lo, hi):
-    x = np.arcsinh(np.clip((rgb - lo) / (hi - lo), 0, None) * 30) / np.arcsinh(30)
-    return np.clip(x, 0, 1)
+# The camera's daylight white (R, G, B), normalised to green: LibRaw's colour data for the Panasonic G9, as rawpy
+# reports it (``daylight_whitebalance`` of the G9's RW2 files: 2.359, 0.939, 1.562). The stack is raw camera colour,
+# in which green is much the most sensitive: without this it comes out green.
+DAYLIGHT = np.array([2.359, 0.939, 1.562]) / 0.939
+sky = np.median(img[::8, ::8], axis=(0, 1))
+scale = 0.01 * (np.percentile(img[::8, ::8, 1], 99.9) - sky[1])  # bright: the rays are faint
+cap = ((model.sat - sky) * DAYLIGHT).min()  # clipped in every channel: white after the white balance, not pink
 
 
-lo = np.median(img[::8, ::8], axis=(0, 1))
-hi = lo + 0.01 * (np.percentile(img[::8, ::8], 99.9, axis=(0, 1)) - lo)  # bright: the rays are faint
+def stretch(rgb):
+    x = np.clip((rgb - sky) * DAYLIGHT, 0, cap) / scale
+    return np.clip(np.arcsinh(x * 30) / np.arcsinh(30), 0, 1)
+
+
 fig, axes = plt.subplots(4, 3, figsize=(9, 12))
 for row, s in zip(axes, todo[:4]):
     r = int(min(s["r_out"], 250))
     y0, x0 = int(s["y"]), int(s["x"])
     box = np.s_[max(y0 - r, 0):y0 + r, max(x0 - r, 0):x0 + r]
     removed = (img - clean)[box].mean(2)
-    row[0].imshow(stretch(img[box], lo, hi))
-    row[1].imshow(stretch(clean[box], lo, hi))
+    row[0].imshow(stretch(img[box]))
+    row[1].imshow(stretch(clean[box]))
     row[2].imshow(removed, cmap="gray", vmin=0, vmax=np.percentile(removed, 99.5) or 1)
     row[0].set_ylabel(f"G {s['g']:.1f}")
 for ax, t in zip(axes[0], ("stack", "rays removed", "what was taken out")):

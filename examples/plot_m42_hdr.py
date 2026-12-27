@@ -94,23 +94,19 @@ sky = np.array([np.percentile(img[..., c][cover], 1) for c in range(3)])  # the 
 sat_short = np.array([np.percentile(short[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction
 
 
-def white(level):
-    """Where a clipped pixel lands after white balance: clipped in every channel, it must show white, not pink."""
-    return ((level - sky) * DAYLIGHT).min()
+top = ((sat_short * scale - sky) * DAYLIGHT).max()  # the brightest the merge can hold
 
 
-white_long, white_short = white(sat), white(sat_short * scale)
-top = white_short
-
-
-def show(ax, im, title, cap):
-    x = np.clip((im - sky) * DAYLIGHT, 0, cap) / top
-    ax.imshow(np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1))
+def show(ax, im, title, clip_level):
+    x = np.clip((im - sky) * DAYLIGHT, 0, None) / top
+    rgb = np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1)
+    rgb[(im >= clip_level).any(2)] = 1  # clipped: no colour left, shown flat white as a stretched stack shows it
+    ax.imshow(rgb)
     ax.set(title=title, xticks=[], yticks=[])
 
 
 fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
-show(axes[0], long_[box], "30 s stack (core clipped)", white_long)
-show(axes[1], short[box] * scale, "2.5 s stack, scaled", white_short)
-show(axes[2], img[box], "merged", white_short)
+show(axes[0], long_[box], "30 s stack (core clipped)", sat)
+show(axes[1], short[box] * scale, "2.5 s stack, scaled", sat_short * scale)
+show(axes[2], img[box], "merged", sat_short * scale)
 fig.tight_layout()
