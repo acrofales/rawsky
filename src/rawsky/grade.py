@@ -56,6 +56,7 @@ only 5 % higher; an earlier night (M31, 30 s subs, dark site) used 1.15. The oth
 night in ``tests/data/grade`` was graded with, which `judge` reproduces exactly.
 """
 
+import csv
 import warnings
 from dataclasses import dataclass
 from enum import StrEnum
@@ -455,3 +456,32 @@ def layer(hfr, extra_smear, nstars, *, max_hfr: float, max_smear: float, min_sta
     hfr, extra_smear, nstars = (np.asarray(a, float) for a in (hfr, extra_smear, nstars))
     _check.one_length(hfr=hfr, extra_smear=extra_smear, nstars=nstars)
     return (hfr <= max_hfr) & (extra_smear <= max_smear) & (nstars > min_stars)
+
+
+CSV_COLUMNS = ("file", "time", "exp", "iso", "group", "nstars", "sigma", "fwhm_all", "elong_all", "frac_elong", "angle",
+               "n_hfr", "hfr", "verdict", "why")  # the sorting scripts' assess.csv, so their readers keep working
+_META = ("time", "exp", "iso", "group")
+
+
+def write_csv(path, files, stats, verdicts=None, *, meta=None, transparency=None) -> None:
+    """Write one row per sub with the sorting scripts' columns (`CSV_COLUMNS`) and rounding, plus a `transparency`
+    column when given.
+
+    `stats` are `measure` results, `verdicts` `judge` results (blank verdict and why without them), `meta` one dict per
+    sub with any of time, exp, iso and group (blank when missing; the time is written as given).
+
+    >>> write_csv("assess.csv", names, stats, judge(...), meta=[{"exp": 30, "iso": 1600, "group": "m42"}] * len(names))
+    """
+    n = len(files)
+    verdicts = [None] * n if verdicts is None else verdicts
+    meta = [{}] * n if meta is None else meta
+    extra = {} if transparency is None else {"transparency": transparency}
+    _check.one_length(files=files, stats=stats, verdicts=verdicts, meta=meta, **extra)
+    with open(path, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow([*CSV_COLUMNS, *extra])
+        for i, (f, s, v, m) in enumerate(zip(files, stats, verdicts, meta, strict=True)):
+            w.writerow([f, *(m.get(k, "") for k in _META), s.nstars, round(s.sigma, 2), round(s.fwhm, 2),
+                        round(s.elong, 3), round(s.frac_elong, 3), round(s.angle, 1), s.n_hfr, round(s.hfr, 2),
+                        "" if v is None else ("keep" if v.keep else "reject"), "" if v is None else v.why,
+                        *(round(float(t[i]), 3) for t in extra.values())])

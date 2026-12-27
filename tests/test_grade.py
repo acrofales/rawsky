@@ -259,3 +259,28 @@ def test_smear_with_another_nights_baseline():
     assert base == 1.0 and extra[0] == 0 and extra[1] == pytest.approx(np.sqrt(trail ** 2 - 1))
     with pytest.raises(ValueError, match="baseline"):
         grade.smear([4.0], [1.2])
+
+
+def test_write_csv_has_the_sorting_scripts_columns(tmp_path):
+    st = [stats(np.zeros((2, 2)), np.ones(2)), stats(np.zeros((3, 2)), np.ones(3))]
+    v = [grade.Verdict(True, ()), grade.Verdict(False, (grade.Reason.SOFT, grade.Reason.TRAILED))]
+    meta = [{"time": "2026:12:08 19:15:01", "exp": 30, "iso": 1600, "group": "m33"}, {"group": "m33"}]
+    p = tmp_path / "assess.csv"
+    grade.write_csv(p, ["a.RW2", "b.RW2"], st, v, meta=meta, transparency=[1.0, 0.8123])
+    with open(p, newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert list(rows[0]) == [*grade.CSV_COLUMNS, "transparency"]
+    assert rows[0]["file"] == "a.RW2" and rows[0]["time"] == "2026:12:08 19:15:01" and rows[0]["verdict"] == "keep"
+    assert rows[1]["exp"] == "" and rows[1]["verdict"] == "reject" and rows[1]["why"] == "soft+trailed"
+    assert rows[1]["nstars"] == "3" and rows[1]["hfr"] == "2.0" and rows[1]["elong_all"] == "1.1"
+    assert rows[1]["transparency"] == "0.812"
+
+
+def test_write_csv_without_verdicts(tmp_path):
+    p = tmp_path / "stats.csv"
+    grade.write_csv(p, ["a.RW2"], [stats(np.zeros((2, 2)), np.ones(2))])
+    with open(p, newline="") as f:
+        row = next(csv.DictReader(f))
+    assert row["verdict"] == "" and row["why"] == "" and "transparency" not in row
+    with pytest.raises(ValueError):
+        grade.write_csv(p, ["a.RW2", "b.RW2"], [stats(np.zeros((2, 2)), np.ones(2))])
