@@ -61,6 +61,7 @@ _NOISE_SMOOTH_BLOCKS = 5  # the block noise map is median-smoothed over this man
 _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown by this square: their edges are unreliable
 # find (half-resolution pixels, where noted)
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
+_FULL_SUPPORT = 0.99  # share of a pixel's filter line that must be data for it to enter the noise estimate
 _SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
 #                                             within its length x this, is the same streak
 _HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]. Checked on
@@ -121,6 +122,7 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
     q = cv2.resize(r, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     h, w = q.shape
     half = length_px / 2
+    data = (q != 0).astype(np.float32)
     q = cv2.GaussianBlur(q, (0, 0), width_px / 2.355 / 2) - cv2.GaussianBlur(q, (0, 0), background_px / 2)  # band-pass; /2: half resolution
     D = int(np.hypot(w, h)) + 2
     cand = []
@@ -129,7 +131,10 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
         A[:, 2] += [D / 2 - w / 2, D / 2 - h / 2]
         k = int(half) | 1
         t = cv2.blur(cv2.warpAffine(q, A, (D, D)), (k, 1))
-        s = mad0(t[t != 0])
+        # noise from pixels whose filter line lies on data: where it runs off the frame or into a no-data area, the
+        # filter averages in zeros and reads low, which shrinks the noise and turns noise into "streaks"
+        full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > _FULL_SUPPORT
+        s = mad0(t[full]) if full.any() else mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
         ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((_PEAK_ACROSS_PX, _PEAK_ALONG_PX), np.uint8))) & (t > z))
@@ -188,6 +193,9 @@ def find(
         detection threshold in sigma of the filtered image. On the M42 subs, searching where no geostationary streak
         runs gave false streaks per sub of 2.7 at z 6, 1.1 at 6.5 and 0.3 at 7 (6.1 and 0.7 at tilt_deg 18). A false
         streak only blanks ~0.004 % of a sub; a missed one leaves a line in the stack, so 6 errs on the masking side.
+        Those rates were measured with an earlier noise estimate that also counted filter lines running off the frame
+        or into no-data areas: on a full G9 frame it read snr 3-4 % high (z 6 then is about z 5.8 now), on a 1200 px
+        crop 12-17 %, and with a third of a crop masked (bright nebula) it found about 45 false streaks a sub.
     tilt_deg, tilt_step_deg
         angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
         satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;
