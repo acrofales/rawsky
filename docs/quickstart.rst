@@ -6,31 +6,66 @@ Install
 
 rawsky is not on PyPI yet. Install it from a clone, with the extras you need:
 
-.. code-block:: text
+Linux and macOS:
+
+.. code-block:: bash
+
+   git clone https://github.com/acrofales/rawsky
+   cd rawsky
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -e ".[examples]"
+
+Windows (PowerShell):
+
+.. code-block:: powershell
 
    git clone https://github.com/acrofales/rawsky
    cd rawsky
    python -m venv .venv
-   .venv\Scripts\pip install -e ".[examples]"      (Linux/macOS: .venv/bin/pip)
+   .venv\Scripts\Activate.ps1
+   pip install -e ".[examples]"
 
 Extras: ``examples`` (pooch and matplotlib: the datasets and the gallery), ``gaia`` (astroquery, to query the Gaia
 archive when you have no cache file), ``docs`` (to build these pages), ``dev`` (tests and linting).
 
-On Windows, folder names with spaces or non-ASCII characters are fine: the gallery is built with its data cache and
+Folder names with spaces or non-ASCII characters are fine: the gallery is built on Windows with its data cache and
 temporary files in such a folder.
 
 **Siril.** The examples that start from raw subs, and ``rawsky.siril.run``, call Siril 1.4's command-line program.
-Install `Siril <https://siril.org>`_ and point ``RAWSKY_SIRIL`` at it. On Windows, in PowerShell:
+Install `Siril <https://siril.org>`_ and point ``RAWSKY_SIRIL`` at its ``siril-cli``, or put it on your ``PATH``.
 
-.. code-block:: text
+Linux and macOS (add the line to your shell's startup file, such as ``~/.bashrc`` or ``~/.zshrc``, to keep it):
 
-   $env:RAWSKY_SIRIL = "C:\Program Files\Siril\bin\siril-cli.exe"      (this window only)
-   setx RAWSKY_SIRIL "C:\Program Files\Siril\bin\siril-cli.exe"        (new windows from now on)
+.. code-block:: bash
+
+   export RAWSKY_SIRIL="$(command -v siril-cli)"
+
+Windows (PowerShell):
+
+.. code-block:: powershell
+
+   $env:RAWSKY_SIRIL = "C:\Program Files\Siril\bin\siril-cli.exe"   # this window only
+   setx RAWSKY_SIRIL "C:\Program Files\Siril\bin\siril-cli.exe"     # new windows from now on
 
 Those examples write 1 to 5 GB of temporary files, removed when they finish.
 
-**StarNet** is not needed: rawsky never runs it. Functions that take a star layer (``star_layer`` in
-:func:`rawsky.stars.colour.colour_stars`) take one you made yourself, with StarNet or anything else.
+**StarNet.** rawsky doesn't depend on StarNet and never runs it, but a star layer and a starless layer from
+StarNet (or any star remover) are strongly recommended: stars and nebula are then coloured on their own and put back
+together with one white. The functions that take them:
+
+- :func:`rawsky.stars.colour.colour_stars` (``star_layer``) and :meth:`rawsky.stars.colour.Painter.apply` /
+  :meth:`~rawsky.stars.colour.Painter.paint` (``star_layer``) paint the stars' measured colours onto the star layer.
+- :func:`rawsky.stars.colour.sun_gains` (and ``colour_stars``' ``result.gains``) gives the white balance to multiply
+  the starless layer by, so ``starless * result.gains + result.image`` puts the two back together.
+- :func:`rawsky.agreement.weighted_colour` takes a starless image, and :func:`rawsky.agreement.measure` takes a
+  smoothed starless stack as its ``reference``.
+
+Both layers are what StarNet gives when run on the linear stack: (H, W, 3) float arrays, linear (not stretched),
+on the same pixel grid and in the same flux units as the stack. The star layer is stars only, its sky 0 (the
+stack minus the starless layer); the starless layer keeps the sky. The star colours themselves are measured on the
+stack before star removal (``img``), never on the star layer: StarNet redraws stars, and on M33 its star layer
+doubled the measurement's scatter.
 
 **Data.** :func:`rawsky.datasets.fetch` downloads each example dataset once (a zip of a few tens to a few hundred MB),
 checks its hash and keeps it. The datasets are not published yet: until they are, ``fetch`` fails with a download
