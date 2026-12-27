@@ -72,8 +72,8 @@ length and ISO, and tabulates what other sub lengths would cost. As a rule of th
 :mod:`rawsky.transparency` measures each sub's stars against a reference sub and gives each sub the scale factor that
 puts it on one brightness scale, so that Siril's noise weighting weighs hazy subs down.
 
-**Examples.** :ref:`sphx_glr_auto_examples_plot_horsehead.py` measures the ratio at ISO 800 and ISO 1600 under a
-light-polluted sky (8.0 and 12.4: both sky-limited). :ref:`sphx_glr_auto_examples_plot_m42.py` measures the
+**Examples.** :ref:`sphx_glr_auto_examples_plot_horsehead.py` measures, under a light-polluted sky, a sky variance
+8.0 times the read variance at ISO 800 and 12.4 times at ISO 1600: both sky-limited. :ref:`sphx_glr_auto_examples_plot_m42.py` measures the
 transparency of 192 subs.
 
 **Where it fails.** The sky noise must be measured on empty sky: a patch on nebula or galaxy counts their light as
