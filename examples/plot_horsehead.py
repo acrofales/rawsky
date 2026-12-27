@@ -145,7 +145,7 @@ fig, ax = plt.subplots(figsize=(5.5, 3.8))
 n = np.array(checkpoints)
 ax.loglog(n, noise, "o", label="measured (A - B)")
 ax.loglog(n, noise[0] / np.sqrt(n), "-", color="0.5", label="1 / sqrt(n)")
-ax.set(xlabel="subs per half", ylabel="noise per pixel (green)", title="Noise falls as subs go in")
+ax.set(xlabel="subs per half", ylabel="noise per pixel (green, 0-1 scale)", title="Noise falls as subs go in")
 ax.legend()
 fig.tight_layout()
 

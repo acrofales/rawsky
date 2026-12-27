@@ -11,7 +11,7 @@ shot. A second `fetch` finds the files in the cache and downloads nothing.
 
 Assumes the release assets and the registry agree. Where it fails: a download cut off, or an asset changed after
 the registry was written, does not match the sha256 and raises, keeping nothing; with no network only datasets
-already in the cache can be fetched. Needs pooch (``pip install rawsky[examples]``).
+already in the cache can be fetched. Needs pooch (``pip install "rawsky[examples]"``).
 
 Usage:
 
@@ -90,7 +90,7 @@ def fetch(name: str) -> Dataset:
     try:
         import pooch
     except ImportError:
-        raise ImportError("rawsky.datasets needs pooch: pip install rawsky[examples]") from None
+        raise ImportError('rawsky.datasets needs pooch: pip install "rawsky[examples]"') from None
     cache = Path(os.environ.get("RAWSKY_DATA_DIR") or pooch.os_cache("rawsky"))
     url = os.environ.get("RAWSKY_DATA_URL") or DATA_URL
     try:

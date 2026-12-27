@@ -4,11 +4,14 @@
 
 """Sphinx configuration. Build: sphinx-build -W --keep-going -b html docs docs/_build/html"""
 
-project = "rawsky"
-author = "Andrew (acrofales)"
-copyright = "2026, rawsky contributors"
-
 import os
+
+import pooch
+
+project = "rawsky"
+author = "acrofales"
+copyright = "2026, rawsky contributors"
+pooch.get_logger().setLevel("WARNING")  # the examples' download messages name local folders
 
 extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx.ext.viewcode", "sphinx_gallery.gen_gallery"]
 _SIRIL_EXAMPLES = ("plot_m42", "plot_m42_hdr", "plot_horsehead")  # start from raw subs: they need Siril

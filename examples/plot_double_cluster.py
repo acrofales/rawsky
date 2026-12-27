@@ -50,7 +50,9 @@ fig.tight_layout()
 
 # %%
 # Before and after on the cluster core: the linear stack with the white from the Sun-like stars, and the stars
-# painted in their measured colours.
+# painted in their measured colours. Most of the deep blue round the bright stars in the stack is the refractor's
+# blue halo (it brings blue to a slightly different focus), not their colour: measured as each star's total light,
+# the hot stars come out pale blue, and the red giants stay orange.
 
 
 def stretch(rgb, gains=(1, 1, 1)):
@@ -62,7 +64,9 @@ def stretch(rgb, gains=(1, 1, 1)):
 
 box = np.s_[350:850, 650:1150]
 fig, axes = plt.subplots(1, 2, figsize=(9, 4.6))
-for ax, im, title in zip(axes, (img, result.image), ("stack, Sun-like stars white", "stars painted in their measured colour")):
-    ax.imshow(stretch(im[box], result.gains))
+panels = ((img, result.gains, "stack, Sun-like stars white"),
+          (result.image, (1, 1, 1), "stars painted in their measured colour"))  # result.image is on that white already
+for ax, (im, gains, title) in zip(axes, panels):
+    ax.imshow(stretch(im[box], gains))
     ax.set(title=title, xticks=[], yticks=[])
 fig.tight_layout()

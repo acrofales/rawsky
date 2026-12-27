@@ -34,7 +34,8 @@ print(d.notes)
 
 ag = agreement.measure(a, b, mask, settings=agreement.AgreementSettings(min_patches=14))
 for row in ag.table():
-    print(f"{row.level_lo:5g}-{row.level_hi:<5g} sigma  {row.scale_lo:4g}-{row.scale_hi:<4g} px  real share {row.share:.2f}")
+    share = "n/a (too few patches)" if np.isnan(row.r) else f"{row.share:.2f}"
+    print(f"{row.index}  {row.level_lo:5g}-{row.level_hi:<5g} sigma  {row.scale_lo:4g}-{row.scale_hi:<4g} px  real share {share}")
 
 # %%
 # The two nights' average, and its colour rebuilt from only what both nights agree on: brightness kept, colour

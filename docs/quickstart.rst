@@ -20,14 +20,21 @@ On Windows, folder names with spaces or non-ASCII characters are fine: the galle
 temporary files in such a folder.
 
 **Siril.** The examples that start from raw subs, and ``rawsky.siril.run``, call Siril 1.4's command-line program.
-Install `Siril <https://siril.org>`_ and point ``RAWSKY_SIRIL`` at it, for example
-``C:\Program Files\Siril\bin\siril-cli.exe``.
+Install `Siril <https://siril.org>`_ and point ``RAWSKY_SIRIL`` at it. On Windows, in PowerShell:
+
+.. code-block:: text
+
+   $env:RAWSKY_SIRIL = "C:\Program Files\Siril\bin\siril-cli.exe"      (this window only)
+   setx RAWSKY_SIRIL "C:\Program Files\Siril\bin\siril-cli.exe"        (new windows from now on)
+
+Those examples write 1 to 5 GB of temporary files, removed when they finish.
 
 **StarNet** is not needed: rawsky never runs it. Functions that take a star layer (``star_layer`` in
 :func:`rawsky.stars.colour.colour_stars`) take one you made yourself, with StarNet or anything else.
 
 **Data.** :func:`rawsky.datasets.fetch` downloads each example dataset once (a zip of a few tens to a few hundred MB),
-checks its hash and keeps it. ``RAWSKY_DATA_DIR`` moves the cache; ``RAWSKY_DATA_URL`` fetches from elsewhere, such as
+checks its hash and keeps it. The datasets are not published yet: until they are, ``fetch`` fails with a download
+error. ``RAWSKY_DATA_DIR`` moves the cache; ``RAWSKY_DATA_URL`` fetches from elsewhere, such as
 a local copy of the zips.
 
 A first measurement

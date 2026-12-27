@@ -60,13 +60,16 @@ for f in lights.glob("light_0*.fit"):
 cfa, h = siril.read_fits(lights / "pp_light_00001.fit")
 bayer = h["BAYERPAT"]
 rgb = bilinear(cfa, bayer)
-blur = cv2.GaussianBlur(cfa, (0, 0), 2)
-y, x = np.unravel_index(np.argmax(np.where(blur < 0.3 * blur.max(), blur, 0)), blur.shape)  # a star, unsaturated
+blur = cv2.GaussianBlur(cfa, (0, 0), 2) - cv2.GaussianBlur(cfa, (0, 0), 10)  # stars stand out of the nebula
+peak = blur == cv2.dilate(blur, np.ones((9, 9), np.uint8))
+near_clipped = cv2.dilate((cfa > 0.5 * cfa.max()).astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
+y, x = np.unravel_index(np.argmax(np.where(peak & ~near_clipped, blur, 0)), blur.shape)  # brightest star clear of clipping
 zoom = np.s_[max(y - 20, 0):y + 20, max(x - 20, 0):x + 20]
-sky = np.median(rgb[::4, ::4], axis=(0, 1))
+sky = np.median(rgb[zoom], axis=(0, 1))  # the nebula round the star
 fig, axes = plt.subplots(1, 2, figsize=(8, 4))
 axes[0].imshow(cfa[zoom], cmap="gray")
-axes[1].imshow(np.clip((rgb[zoom] - sky) / sky / np.percentile((rgb[zoom] - sky) / sky, 99.5), 0, 1))  # channels balanced on the sky
+star = (rgb[zoom] - sky) / sky  # channels balanced on the sky round the star
+axes[1].imshow(np.clip(star / star.max(), 0, 1))
 for ax, t in zip(axes, (f"calibrated sub, one colour per pixel ({bayer})", "debayered")):
     ax.set(title=t, xticks=[], yticks=[])
 fig.tight_layout()
@@ -224,9 +227,14 @@ def smooth(img):  # walking noise is fine diagonal streaking a few pixels wide: 
 
 box = np.s_[100:700, 600:1200]
 lim = 3 * mad_std(smooth(clean)[cover])
+lim_model = 3 * mad_std(smooth(model)[cover])
+print(f"walking noise in the stack: {ADU * mad_std(model[cover]):.3f} ADU rms, "
+      f"against {ADU * mad_std(hp(clean)[cover]):.3f} ADU of fine detail and noise")
 fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
-for ax, im, t in zip(axes, (clean, model, clean - model), ("stack", "walking noise (from the pattern)", "stack minus walking noise")):
-    ax.imshow(smooth(im)[box], cmap="gray", vmin=-lim, vmax=lim)
+panels = ((clean, lim, "stack"), (model, lim_model, f"walking noise, {lim / lim_model:.0f}x brighter"),
+          (clean - model, lim, "stack minus walking noise"))
+for ax, (im, v, t) in zip(axes, panels):
+    ax.imshow(smooth(im)[box], cmap="gray", vmin=-v, vmax=v)
     ax.set(title=t, xticks=[], yticks=[])
 fig.tight_layout()
 shutil.rmtree(work)
