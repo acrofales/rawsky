@@ -153,12 +153,20 @@ fig.tight_layout()
 # One sub against the stack of all 105, with the same stretch: Alnitak, the Flame below it, and at the upper right
 # the Horsehead, barely there against the faint glow of IC 434 from a city sky.
 
+# The camera's daylight white (R, G, B), normalised to green: LibRaw's colour data for the Panasonic G9, as rawpy
+# reports it (``daylight_whitebalance`` of the G9's RW2 files: 2.359, 0.939, 1.562). The subs are raw camera colour,
+# in which green is much the most sensitive: without this they come out green.
+DAYLIGHT = np.array([2.359, 0.939, 1.562]) / 0.939
+
 full = (stack["A"] + stack["B"]) / 2
-sky = np.median(full[cover], axis=0)  # per channel: the sky goes to black, and each channel is scaled by its own
-spread = mad_std(full[cover], axis=0)  # sky noise in the full stack, so the city sky's colour cast goes too
+sky = np.median(full[cover], axis=0)  # per channel: the city sky's glow goes to black
+spread = mad_std(full[cover][:, 1]) * DAYLIGHT[1]  # one scale for all channels: the green sky noise
 fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 for ax, im, t in zip(axes, (one, full), (f"one 15 s sub ({names[ref]})", f"all {len(order)} subs")):
-    ax.imshow(np.clip(np.arcsinh(np.clip(im - sky, 0, None) / spread / 2) / np.arcsinh(400), 0, 1))
+    top = np.array([np.percentile(im[..., c][cover], 99.999) for c in range(3)])  # Alnitak clips
+    cap = ((0.98 * top - sky) * DAYLIGHT).min()  # clipped in every channel: white after the white balance, not pink
+    x = np.clip((im - sky) * DAYLIGHT, 0, cap) / spread
+    ax.imshow(np.clip(np.arcsinh(x / 2) / np.arcsinh(400), 0, 1))
     ax.set(title=t, xticks=[], yticks=[])
 fig.tight_layout()
 shutil.rmtree(work)

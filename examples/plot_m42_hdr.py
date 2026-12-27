@@ -91,17 +91,26 @@ glow = cv2.GaussianBlur(np.where(cover, long_[..., 1], 0), (0, 0), 25)  # the br
 core = np.unravel_index(np.argmax(glow), cover.shape)
 box = np.s_[max(core[0] - 150, 0):core[0] + 150, max(core[1] - 150, 0):core[1] + 150]
 sky = np.array([np.percentile(img[..., c][cover], 1) for c in range(3)])  # the faintest glow: light pollution
-top = ((img[box] - sky) * DAYLIGHT).max()
+sat_short = np.array([np.percentile(short[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction
 
 
-def show(ax, im, title):
-    x = np.clip((im - sky) * DAYLIGHT, 0, None) / top
+def white(level):
+    """Where a clipped pixel lands after white balance: clipped in every channel, it must show white, not pink."""
+    return ((level - sky) * DAYLIGHT).min()
+
+
+white_long, white_short = white(sat), white(sat_short * scale)
+top = white_short
+
+
+def show(ax, im, title, cap):
+    x = np.clip((im - sky) * DAYLIGHT, 0, cap) / top
     ax.imshow(np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1))
     ax.set(title=title, xticks=[], yticks=[])
 
 
 fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
-show(axes[0], long_[box], "30 s stack (core clipped)")
-show(axes[1], short[box] * scale, "2.5 s stack, scaled")
-show(axes[2], img[box], "merged")
+show(axes[0], long_[box], "30 s stack (core clipped)", white_long)
+show(axes[1], short[box] * scale, "2.5 s stack, scaled", white_short)
+show(axes[2], img[box], "merged", white_short)
 fig.tight_layout()
