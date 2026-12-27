@@ -11,12 +11,13 @@ copyright = "2026, rawsky contributors"
 import os
 
 extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx.ext.viewcode", "sphinx_gallery.gen_gallery"]
-_SIRIL_EXAMPLES = ("plot_m42", "plot_horsehead")  # start from raw subs: they need Siril
+_SIRIL_EXAMPLES = ("plot_m42", "plot_m42_hdr", "plot_horsehead")  # start from raw subs: they need Siril
 sphinx_gallery_conf = {
     "examples_dirs": "../examples",
     "gallery_dirs": "auto_examples",
     # executed: every plot_ example, or without Siril all but those (listed with their code, no figures)
-    "filename_pattern": "/plot_" if os.environ.get("RAWSKY_SIRIL") else rf"/(?!{'|'.join(_SIRIL_EXAMPLES)})plot_",
+    # matched against the path: either separator, for Windows
+    "filename_pattern": r"[\\/]plot_" if os.environ.get("RAWSKY_SIRIL") else rf"[\\/](?!{'|'.join(_SIRIL_EXAMPLES)})plot_",
 }
 if not os.environ.get("RAWSKY_SIRIL"):
     print(f"RAWSKY_SIRIL is not set: skipping the examples that need Siril ({', '.join(_SIRIL_EXAMPLES)})")
