@@ -202,13 +202,33 @@ def test_transparency_matches_shifted_stars():
     assert grade.measure_transparency(ref, stats(xy2, flux2)) == pytest.approx(0.8)
 
 
+@pytest.mark.parametrize("degrees", [0.5, -3.0, 180.0])  # field rotation over a night; a meridian flip
+def test_transparency_matches_rotated_stars(degrees):
+    """M31, 10 Dec 2026: 40 min apart, two subs differed by 0.5 deg and (52, 40) px, which moves a star at the frame's
+    edge by about 23 px: a shift alone matched nothing."""
+    rng = np.random.default_rng(5)
+    xy = rng.uniform(0, (5200, 3900), (300, 2))
+    flux = rng.uniform(1e3, 1e5, 300)
+    a = np.radians(degrees)
+    rot = (xy - (1000, 3000)) @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]) + (1052, 3040)
+    rot += rng.normal(0, 0.2, rot.shape)
+    assert grade.measure_transparency(stats(xy, flux), stats(rot, 0.7 * flux)) == pytest.approx(0.7)
+
+
+def test_transparency_skips_unmeasured_fluxes():
+    rng = np.random.default_rng(6)
+    xy = rng.uniform(0, 5000, (300, 2))
+    flux = rng.uniform(1e3, 1e5, 300)
+    junk = rng.uniform(0, 5000, (60, 2))  # detections with no flux (clipped, at the edge): NaN must not sort as brightest
+    frame = stats(np.vstack([xy + (3.3, -8.1), junk]), np.r_[0.9 * flux, np.full(60, np.nan)])
+    assert grade.measure_transparency(stats(xy, flux), frame) == pytest.approx(0.9)
+
+
 def test_transparency_needs_enough_matched_stars():
     rng = np.random.default_rng(4)
     xy = rng.uniform(0, 5000, (300, 2))
     ref = stats(xy, np.ones(300))
-    a = np.radians(5)  # field rotation: a shift matches almost nothing
-    rot = (xy - 2500) @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]) + 2500
-    assert np.isnan(grade.measure_transparency(ref, stats(rot, np.ones(300))))
+    assert np.isnan(grade.measure_transparency(ref, stats(rng.uniform(0, 5000, (300, 2)), np.ones(300))))  # other field
     assert np.isnan(grade.measure_transparency(ref, stats(xy[:10], np.ones(10))))
 
 

@@ -38,9 +38,12 @@ rules, 5 of 118 verdicts changed, all at the softness cut: 3 soft+trailed became
 became keepers, their HFR within 0.02 px of the limit either way. About 15 s per 20 Mpx sub on one core, as the
 scripts took; run subs in parallel for a night's worth.
 
-`measure_transparency` compares each sub's star fluxes with a reference sub's, matching the stars by the shift
-between the two subs, so cloud can be judged by lost light rather than lost stars, at the field, before any
-registration.
+`measure_transparency` compares each sub's star fluxes with a reference sub's, matching the stars by the rotation and
+shift between the two subs, so cloud can be judged by lost light rather than lost stars, at the field, before any
+registration. Against the frozen per-sub transparency (measured on registered, calibrated subs) of two M31 sets: 137
+subs of a clear night (10 Dec 2026, 0.87 to 1.00), the ratio of the two within 0.8 % (robust spread 0.26 %); 35 subs
+of a cloudy one (Ager, Nov 2026, 0.28 to 1.00), correlation 0.9997, robust spread 0.36 %, one sub 8.8 % high. The one
+sub the frozen measure left out matched nothing here either (NaN).
 
 Usage
 -----
@@ -70,8 +73,9 @@ from rawsky import _check, transparency
 SAT_FRACTION = 0.95
 # Stars a sub must share with the reference for its transparency: `transparency.MIN_STARS`, for the same reason
 # (the median ratio of 20 stars is good to about 1 % at a clear sub's scatter).
-MATCH_PX = 2.0  # a star matches when within this of the shifted reference star, px: well inside `isolation_px`
-N_SHIFT = 50  # the brightest this many stars of each sub find the shift between them
+MATCH_PX = 2.0  # a star matches when within this of the moved reference star, px: well inside `isolation_px`
+N_MATCH = 50  # the brightest this many stars of each sub find the rotation and shift between them
+SCAN_PX = 8.0  # the rotation search bins star offsets this coarsely, px; its angle step moves the outermost star by half
 
 
 class Reason(StrEnum):
@@ -389,34 +393,62 @@ def _hfrs(g, sat, exclude, st):
 
 
 def measure_transparency(reference: FrameStats, frame: FrameStats, *, match_px: float = MATCH_PX,
-                         n_shift: int = N_SHIFT, min_stars: int = transparency.MIN_STARS) -> float:
+                         n_match: int = N_MATCH, min_stars: int = transparency.MIN_STARS) -> float:
     """The sub's star flux against the reference sub's, the same stars in both: the median flux ratio. NaN with
     fewer than `min_stars` stars matched.
 
-    The shift between the two subs comes from their brightest `n_shift` stars: the most common offset between them.
-    Each reference star then matches the sub's star within `match_px` of its shifted position. No registration and
-    no Siril: subs straight off the card can be compared at the field.
-
-    Assumes the subs differ by a shift (a tracked mount); field rotation or a meridian flip leaves too few stars
-    matched (NaN).
+    The two subs differ by a rotation and a shift (field rotation over a night, a meridian flip, dithering). Every
+    rotation is tried on the brightest `n_match` stars of each, keeping the one where most star offsets agree; a
+    least-squares fit to the stars that then match refines it, and each reference star matches the sub's star within
+    `match_px` of where the fit puts it. No registration and no Siril: subs straight off the card can be compared at
+    the field. On M31 (10 Dec 2026) two subs 40 min apart differed by 0.5 deg and (52, 40) px, which moves a star at
+    the frame's edge by about 23 px: a shift alone matched nothing.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     """
     from scipy.spatial import cKDTree
 
-    if len(reference.xy) < min_stars or len(frame.xy) < min_stars:
+    def usable(st):
+        k = np.isfinite(st.flux) & (st.flux > 0)
+        return st.xy[k], st.flux[k]
+
+    (xa, fa), (xb, fb) = usable(reference), usable(frame)
+    if len(xa) < min_stars or len(xb) < min_stars:
         return np.nan
-    a = reference.xy[np.argsort(reference.flux)[::-1][:n_shift]]
-    b = frame.xy[np.argsort(frame.flux)[::-1][:n_shift]]
-    offsets = (b[None, :, :] - a[:, None, :]).reshape(-1, 2)
-    cells, counts = np.unique(np.round(offsets / match_px), axis=0, return_counts=True)
-    near = np.all(np.abs(offsets / match_px - cells[np.argmax(counts)]) <= 1, axis=1)
-    shift = np.median(offsets[near], axis=0)
-    d, j = cKDTree(frame.xy).query(reference.xy + shift, distance_upper_bound=match_px)
+    a, b = xa[np.argsort(fa)[::-1][:n_match]], xb[np.argsort(fb)[::-1][:n_match]]
+    c0 = a.mean(0)
+    step = np.degrees(SCAN_PX / 2 / max(np.hypot(*(a - c0).T).max(), SCAN_PX))
+    best = (0, 0.0, None)
+    for ang in np.radians(np.arange(-180, 180, step)):
+        r = (a - c0) @ _rotation(ang).T + c0
+        keys = np.round((b[None] - r[:, None]).reshape(-1, 2) / SCAN_PX).astype(np.int64)
+        cells, counts = np.unique(keys[:, 0] * 1_000_003 + keys[:, 1], return_counts=True)
+        if counts.max() > best[0]:
+            best = (counts.max(), ang, cells[np.argmax(counts)])
+    _, ang, key = best
+    shift = np.array([np.round(key / 1_000_003), key - np.round(key / 1_000_003) * 1_000_003]) * SCAN_PX
+    rot, off = _rotation(ang), c0 + shift - c0 @ _rotation(ang).T
+    tree = cKDTree(xb)
+    for tol in (SCAN_PX, match_px):  # coarse match, fit, then the fine match
+        d, j = tree.query(xa @ rot.T + off, distance_upper_bound=tol)
+        hit = np.isfinite(d)
+        if hit.sum() < min_stars:
+            return np.nan
+        rot, off = _fit_rotation(xa[hit], xb[j[hit]])
+    d, j = tree.query(xa @ rot.T + off, distance_upper_bound=match_px)
     hit = np.isfinite(d)
-    ratio = frame.flux[j[hit]] / reference.flux[hit]
-    ratio = ratio[np.isfinite(ratio) & (reference.flux[hit] > 0)]
-    return float(np.median(ratio)) if len(ratio) >= min_stars else np.nan
+    return float(np.median(fb[j[hit]] / fa[hit])) if hit.sum() >= min_stars else np.nan
+
+
+def _rotation(ang):
+    return np.array([[np.cos(ang), -np.sin(ang)], [np.sin(ang), np.cos(ang)]])
+
+
+def _fit_rotation(p, q):
+    """Least-squares rotation and shift taking points p onto q (2D Procrustes without scale)."""
+    pc, qc = p - p.mean(0), q - q.mean(0)
+    rot = _rotation(np.arctan2(np.sum(pc[:, 0] * qc[:, 1] - pc[:, 1] * qc[:, 0]), np.sum(pc * qc)))
+    return rot, q.mean(0) - p.mean(0) @ rot.T
 
 
 def smear(fwhm, elong, hfr=None, *, baseline=None, n_best: int = 10) -> tuple[np.ndarray, float]:
