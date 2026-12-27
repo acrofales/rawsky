@@ -6,7 +6,7 @@
 
 Each dataset is one zip, a rawsky GitHub release asset, named in ``datasets_registry.txt`` with its sha256.
 `fetch` downloads it with pooch, checks the hash, unpacks it next to the zip and reads its ``manifest.json``, which
-lists every file by kind (light, dark, flat, bias, stack, catalogue, gaia) and says where and how the night was
+lists every file by kind (light, dark, flat, bias, stack, catalogue, gaia, mask) and says where and how the night was
 shot. A second `fetch` finds the files in the cache and downloads nothing.
 
 Assumes the release assets and the registry agree. Where it fails: a download cut off, or an asset changed after
@@ -34,7 +34,7 @@ DATA_URL = "https://github.com/acrofales/rawsky/releases/download/data-v1/"
 REGISTRY_FILE = Path(__file__).with_name("datasets_registry.txt")
 """One line per dataset, ``<name>.zip <sha256>``; ``#`` starts a comment."""
 _KIND_FIELD = {"light": "lights", "dark": "darks", "flat": "flats", "bias": "biases", "stack": "stacks",
-               "catalogue": "catalogues", "gaia": "gaia"}
+               "catalogue": "catalogues", "gaia": "gaia", "mask": "masks"}
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,8 @@ class Dataset:
     stacks: tuple = ()
     catalogues: tuple = ()
     gaia: tuple = ()
+    masks: tuple = ()
+    """Pixels to use (1) and leave out (0), as the measurement the dataset reproduces made them."""
     site: str = ""
     """Where it was shot: a dark site's name, or "near Barcelona" for home sessions (location stripped)."""
     notes: str = ""

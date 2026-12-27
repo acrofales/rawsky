@@ -22,7 +22,8 @@ MANIFEST = {"name": "tiny", "object": "test field", "camera": "G9", "lens": "62 
             "files": [{"path": "lights/l1.fit", "kind": "light", "sha256": "0"},
                       {"path": "lights/l2.fit", "kind": "light", "sha256": "0"},
                       {"path": "darks/d1.fit", "kind": "dark", "sha256": "0"},
-                      {"path": "stacks/s.fit", "kind": "stack", "sha256": "0"}]}
+                      {"path": "stacks/s.fit", "kind": "stack", "sha256": "0"},
+                      {"path": "masks/m.fit", "kind": "mask", "sha256": "0"}]}
 
 
 def build_zip(folder, manifest=MANIFEST, extra=b""):
@@ -63,6 +64,7 @@ def test_fetch_returns_the_manifests_files_by_kind(server):
     assert [p.name for p in d.lights] == ["l1.fit", "l2.fit"]
     assert [p.name for p in d.darks] == ["d1.fit"] and [p.name for p in d.stacks] == ["s.fit"]
     assert d.flats == d.biases == d.catalogues == d.gaia == ()
+    assert [p.name for p in d.masks] == ["m.fit"]
     assert all(p.read_bytes() == b"data" for p in d.lights + d.darks + d.stacks)
     assert (d.name, d.site, d.notes, d.clock_note) == ("tiny", "near Barcelona", MANIFEST["notes"], MANIFEST["clock_note"])
 
