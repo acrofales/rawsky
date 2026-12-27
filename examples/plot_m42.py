@@ -1,0 +1,232 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""
+Satellites, haze and walking noise: 192 subs of M42
+===================================================
+
+One run of 192 x 20 s subs of the Orion Nebula's core, from calibration to a clean stack:
+
+1. debayer the calibrated subs (`rawsky.debayer`);
+2. measure each sub's transparency against a reference sub (`rawsky.transparency`);
+3. find the faint geostationary-satellite streaks in every sub and mask them (`rawsky.streaks`);
+4. measure the sensor pattern that an undithered, drifting run smears into "walking noise" (`rawsky.pattern`).
+
+This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 4 GB of temporary files,
+removed at the end.
+"""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+import cv2
+import matplotlib.pyplot as plt
+import numpy as np
+from astropy.stats import mad_std
+from photutils.detection import DAOStarFinder
+
+from rawsky import datasets, pattern, siril, streaks, transparency
+from rawsky.debayer import bilinear
+
+ADU = 65535  # Siril's 32-bit files hold 0-1, its 16-bit files ADU
+EXPOSURE_S = 20.0
+PIXEL_SCALE = 1.896  # arcsec per pixel, from the full frame's plate solution
+DEC_DEG = -5.4  # M42
+EW_DEG = 84.8  # east-west on the sensor that night, degrees from +x: the full frame's plate solution (streaks.ew_angle)
+
+work = Path(tempfile.mkdtemp(prefix="rawsky_m42_"))
+siril.disk_guard(work)
+d = datasets.fetch("m42")
+names = [p.name.split(".")[0] for p in d.lights]
+lights = work / "lights"
+lights.mkdir()
+for p in d.lights:
+    shutil.copy(p, lights)
+for p in (*d.darks, *d.flats):
+    shutil.copy(p, work)
+CALIBRATE = "convert light\ncalibrate light_ -dark=../master_dark -flat=../master_flat -cfa -equalize_cfa\n"
+siril.run(CALIBRATE, lights)
+for f in lights.glob("light_0*.fit"):
+    f.unlink()
+
+# %%
+# Debayer
+# -------
+# Siril calibrates; rawsky debayers. Each pixel of the sensor sees one colour through its filter; bilinear
+# interpolation fills in the other two from the neighbours, without the sharpening that turns star edges red.
+
+cfa, h = siril.read_fits(lights / "pp_light_00001.fit")
+bayer = h["BAYERPAT"]
+rgb = bilinear(cfa, bayer)
+blur = cv2.GaussianBlur(cfa, (0, 0), 2)
+y, x = np.unravel_index(np.argmax(np.where(blur < 0.3 * blur.max(), blur, 0)), blur.shape)  # a star, unsaturated
+zoom = np.s_[max(y - 20, 0):y + 20, max(x - 20, 0):x + 20]
+sky = np.median(rgb[::4, ::4], axis=(0, 1))
+fig, axes = plt.subplots(1, 2, figsize=(8, 4))
+axes[0].imshow(cfa[zoom], cmap="gray")
+axes[1].imshow(np.clip((rgb[zoom] - sky) / sky / np.percentile((rgb[zoom] - sky) / sky, 99.5), 0, 1))  # channels balanced on the sky
+for ax, t in zip(axes, (f"calibrated sub, one colour per pixel ({bayer})", "debayered")):
+    ax.set(title=t, xticks=[], yticks=[])
+fig.tight_layout()
+
+# Siril registers the subs on their green channel (a third of the disk of full colour) and gives each sub's
+# transformation onto the reference sub.
+
+grn = work / "g"
+grn.mkdir()
+for i in range(len(names)):
+    img, h = siril.read_fits(lights / f"pp_light_{i + 1:05d}.fit")
+    siril.write_fits(grn / f"g_{i + 1:05d}.fit", bilinear(img, h.pop("BAYERPAT"))[..., 1], header=h)
+siril.run("register g_ -2pass\n", grn)
+H = siril.read_registration(grn / "g_.seq")
+ref = next(i for i, m in enumerate(H) if m is not None and np.allclose(m, np.eye(3)))
+used = [i for i, m in enumerate(H) if m is not None]
+print(f"{len(used)} of {len(names)} subs registered; reference {names[ref]}")
+
+# %%
+# Transparency
+# ------------
+# Stars bright enough to measure well (aperture signal-to-noise 20 or more) are found on the reference sub's green
+# channel and measured in every sub where Siril's registration puts them. The factor puts each sub back on the
+# reference's flux; Siril's noise weights then weigh the hazy subs down.
+
+g = siril.read_fits(grn / f"g_{ref + 1:05d}.fit")[0]
+bg = cv2.GaussianBlur(g, (0, 0), 10)  # the nebula, so that its structure is not taken for stars or noise
+sky_noise = mad_std(g - bg)
+found = DAOStarFinder(fwhm=4.0, threshold=5 * sky_noise)(g - bg)
+xcol, ycol = ("x_centroid", "y_centroid") if "x_centroid" in found.colnames else ("xcentroid", "ycentroid")
+xy = np.c_[found[xcol], found[ycol]]
+sat = 0.5 * g.max()
+flux = transparency.star_flux(g, xy, sat=sat)
+keep = flux / (sky_noise * np.sqrt(np.pi * transparency.R_AP**2)) >= 20
+ref_xy, ref_flux = xy[keep], flux[keep]
+res = {names[i]: transparency.measure(siril.read_fits(grn / f"g_{i + 1:05d}.fit")[0], ref_xy, ref_flux, H[i], sat=sat)
+       for i in used}
+shutil.rmtree(grn)
+factors, left_out = transparency.scales(res, dict.fromkeys(names, EXPOSURE_S), reference=names[ref])
+for n in left_out:
+    factors[n] = 1.0  # too few stars: left as it is, Siril's noise weights still apply
+print(f"{len(ref_xy)} reference stars; factors {min(factors.values()):.3f} to {max(factors.values()):.3f}; "
+      f"left at 1: {left_out or 'none'}")
+
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.plot([factors[n] for n in names], ".-")
+ax.set(xlabel="sub (time order)", ylabel="scale factor", title="Transparency over the run (1 = as clear as the reference)")
+fig.tight_layout()
+
+# %%
+# Satellite streaks
+# -----------------
+# Each sub is aligned onto the reference (OpenCV, with Siril's transformation) and Siril stacks them. Geostationary satellites hang above
+# the equator, so at M42's declination a 20 s sub holds several, each a short east-west line of a known length.
+# Most are too faint to see in a sub and too faint for the stacker's rejection, yet they add up in the stack. Each
+# registered sub minus the stack leaves only what changed; a filter matched to that length and direction finds them.
+
+seq = work / "r"
+seq.mkdir()
+shape = cfa.shape  # (rows, columns) of every sub
+for k, i in enumerate(used):  # each sub debayered, aligned onto the reference and scaled by its factor
+    f = lights / f"pp_light_{i + 1:05d}.fit"
+    img, h = siril.read_fits(f)
+    rgb = cv2.warpPerspective(bilinear(img, h.pop("BAYERPAT")), H[i], shape[::-1], flags=cv2.INTER_LANCZOS4)
+    siril.write_fits(seq / f"r_{k + 1:05d}.fit", rgb * factors[names[i]], header=h, expect_zeros=True)
+    f.unlink()
+siril.run(siril.stack_command("r_", "../stack_plain"), seq)
+plain = siril.read_fits(work / "stack_plain.fit")[0]
+cover = (plain > 0).all(2)
+gs = plain[..., 1]
+fine = gs - cv2.GaussianBlur(gs, (0, 0), 30)  # stars and sharp nebula never cancel exactly: left out, as the M42 finals did
+bright = cv2.dilate((fine > 15 / ADU).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+length = streaks.geo_length_px(EXPOSURE_S, PIXEL_SCALE, DEC_DEG)
+lines = {}
+for k, i in enumerate(used):
+    f = seq / f"r_{k + 1:05d}.fit"
+    sub, h = siril.read_fits(f)
+    lines[names[i]] = streaks.find(streaks.residual(sub[..., 1], gs, bright), EW_DEG, length)
+    if len(lines[names[i]]):
+        siril.write_fits(f, streaks.apply_zero(sub, lines[names[i]]), header=h, expect_zeros=True)
+(seq / "r_.seq").unlink()  # Siril measures the masked frames afresh
+siril.run(siril.stack_command("r_", "../stack_clean"), seq)
+shutil.rmtree(seq)
+clean = siril.read_fits(work / "stack_clean.fit")[0]
+n_lines = sum(len(v) for v in lines.values())
+print(f"{n_lines} streaks in {sum(len(v) > 0 for v in lines.values())} of {len(used)} subs ({length:.0f} px long)")
+
+
+def hp(img):  # fine detail of the green channel: what streaks and walking noise live in
+    x = img[..., 1]
+    return x - cv2.GaussianBlur(x, (0, 0), 4)
+
+
+every = np.vstack([v for v in lines.values() if len(v)])
+cx, cy = np.median((every[:, 0] + every[:, 2]) / 2), np.median((every[:, 1] + every[:, 3]) / 2)  # where most streaks run
+y0, x0 = int(np.clip(cy - 250, 0, shape[0] - 500)), int(np.clip(cx - 250, 0, shape[1] - 500))
+box = np.s_[y0:y0 + 500, x0:x0 + 500]
+lim = 3 * mad_std(hp(plain)[cover])
+fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
+for ax, im, t in zip(axes, (plain, clean, plain - clean + clean.mean((0, 1))),
+                     ("stack, fine detail", "streaks masked in every sub", "what the masks took out")):
+    ax.imshow(hp(im)[box], cmap="gray", vmin=-lim, vmax=lim)
+    ax.set(title=t, xticks=[], yticks=[])
+fig.tight_layout()
+
+# %%
+# Walking noise
+# -------------
+# The mount drifted slowly through the run and the subs were not dithered, so the sensor's faint fixed pattern
+# lands on the sky a little further along in each sub and the stack shows it as fine diagonal streaking. Each
+# calibrated sub minus the stack (warped back onto the sensor) is noise plus that pattern; averaged over the subs,
+# the noise falls away. ``k`` is the share of the average that the odd and even subs agree on: the real pattern.
+
+for f in lights.glob("*.seq"):
+    f.unlink()
+siril.run(CALIBRATE, lights)
+S = clean * ADU
+S -= np.median(S[cover], axis=0)
+bad = pattern.bad_mask(np.where(cover, S[..., 1], 0), 12.0)
+bad[~cover] = 1
+
+
+def to_sensor(rows, m):  # streak rows found on the stack, carried back to the sub's own pixels
+    rows = np.array(rows, float).reshape(-1, 6)[:, :5]
+    for a in (0, 2):
+        p = np.c_[rows[:, a:a + 2], np.ones(len(rows))] @ np.linalg.inv(m).T
+        rows[:, a:a + 2] = p[:, :2] / p[:, 2:]
+    return rows
+
+
+def residuals():
+    for i in used:
+        cfa = siril.read_fits(lights / f"pp_light_{i + 1:05d}.fit")[0] * ADU
+        ok = pattern.ok_mask(bad, H[i], cfa.shape, to_sensor(lines[names[i]], H[i]))
+        back = pattern.stack_to_sensor(S / factors[names[i]], H[i], cfa.shape)  # at this sub's own scale
+        yield i, pattern.sub_residual(cfa, bayer, back, ok)[0]
+
+
+A, B, na, nb = pattern.measure(*pattern.accumulate(residuals()))
+fix, k = pattern.combine(A, B, na, nb)
+shutil.rmtree(lights)
+print(f"pattern strength k {k:.3f}; pattern {mad_std(fix[fix != 0]):.3f} ADU rms where measured")
+
+# %%
+# Recalibrating with a dark that also holds this pattern (`pattern.corrected_dark`) takes it out of every sub. The
+# same correction, carried onto the stack along each sub's own registration, is the walking noise itself:
+
+model = np.zeros_like(clean)
+for i in used:
+    model += factors[names[i]] * cv2.warpPerspective(bilinear(fix, bayer), H[i], clean.shape[1::-1])
+model /= len(used) * ADU
+def smooth(img):  # walking noise is fine diagonal streaking a few pixels wide: smoothed a little, it stands out
+    return cv2.GaussianBlur(hp(img), (0, 0), 1.5)
+
+
+box = np.s_[100:700, 600:1200]
+lim = 3 * mad_std(smooth(clean)[cover])
+fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
+for ax, im, t in zip(axes, (clean, model, clean - model), ("stack", "walking noise (from the pattern)", "stack minus walking noise")):
+    ax.imshow(smooth(im)[box], cmap="gray", vmin=-lim, vmax=lim)
+    ax.set(title=t, xticks=[], yticks=[])
+fig.tight_layout()
+shutil.rmtree(work)
