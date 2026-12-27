@@ -75,6 +75,15 @@ def test_a_second_fetch_does_not_download(server):
     assert len(server) == 1
 
 
+@pytest.mark.parametrize("lost", ["manifest.json", "lights/l2.fit"])
+def test_an_interrupted_unzip_is_redone_from_the_kept_zip(server, lost):
+    d = datasets.fetch("tiny")
+    (d.root / lost).unlink()  # what an unzip cut off part way leaves behind
+    d = datasets.fetch("tiny")
+    assert all(p.read_bytes() == b"data" for p in d.lights + d.darks + d.stacks + d.masks)
+    assert len(server) == 1  # the zip was kept: no second download
+
+
 def test_a_changed_zip_raises_naming_the_dataset_and_keeps_nothing(server, tmp_path):
     build_zip(tmp_path / "served", extra=b"changed")
     with pytest.raises(ValueError, match=r"'tiny'.*sha256") as e:
