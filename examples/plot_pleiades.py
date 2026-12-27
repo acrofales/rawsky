@@ -18,7 +18,8 @@ from astropy.time import Time
 
 from rawsky import datasets
 from rawsky.siril import read_fits
-from rawsky.stars import gaia, rays
+from rawsky.stars import colour, gaia, rays
+from rawsky.stars.photometry import FitSettings, StarFit
 from rawsky.stars.psf import Psf, PsfSettings
 
 d = datasets.fetch("pleiades")
@@ -46,17 +47,16 @@ clean = rays.derays_stars(img, todo, stars, settings=rays.DeraySettings(ray_sigm
 # Before and after round the four brightest treated stars, and what was taken out. The nebula stays.
 
 
-# The camera's daylight white (R, G, B), normalised to green: LibRaw's colour data for the Panasonic G9, as rawpy
-# reports it (``daylight_whitebalance`` of the G9's RW2 files: 2.359, 0.939, 1.562). The stack is raw camera colour,
-# in which green is much the most sensitive: without this it comes out green.
-DAYLIGHT = np.array([2.359, 0.939, 1.562]) / 0.939
+# The white comes from the image's own Sun-like stars (Gaia BP-RP near the Sun's), as in the Double Cluster example.
+fluxes = StarFit(model, FitSettings()).measure(img, stars, score_g_max=13)
+gains = colour.sun_gains(fluxes.flux, stars["bp_rp"][fluxes.index], fluxes.nn)
 sky = np.median(img[::8, ::8], axis=(0, 1))
-scale = 0.01 * (np.percentile(img[::8, ::8, 1], 99.9) - sky[1])  # bright: the rays are faint
-cap = ((model.sat - sky) * DAYLIGHT).min()  # clipped in every channel: white after the white balance, not pink
+scale = 0.01 * (np.percentile(img[::8, ::8, 1], 99.9) - sky[1]) * gains[1]  # bright: the rays are faint
+cap = ((model.sat - sky) * gains).min()  # clipped in every channel: white after the white balance, not pink
 
 
 def stretch(rgb):
-    x = np.clip((rgb - sky) * DAYLIGHT, 0, cap) / scale
+    x = np.clip((rgb - sky) * gains, 0, cap) / scale
     return np.clip(np.arcsinh(x * 30) / np.arcsinh(30), 0, 1)
 
 
