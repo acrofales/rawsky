@@ -23,6 +23,20 @@ and in focus, so that its best subs are a fair reference (otherwise pass `refere
 
 Where it fails: a night with no good subs grades its least bad as keepers, unless `reference_hfr` is given.
 
+`measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`): the sky with
+photutils' `Background2D`, stars with photutils' `find_peaks`, a 2D Gaussian fitted to each isolated unclipped star
+(FWHM, elongation, direction), and the half-flux radius of the brightest stars with photutils' `CurveOfGrowth`.
+Against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on disk, about 1000 stars each: HFR
+1.0 % higher (median; -1.3 to +4.2 %: the curve of growth against the scripts' pixel-by-pixel sum), star count the
+same (median; within 1.4 %), elongation within 0.4 %, share of elongated stars within 0.016. Judged with the same
+rules, 5 of 118 verdicts changed, all at the softness cut: 3 soft+trailed became trailed (still rejected), 2 soft
+became keepers, their HFR within 0.02 px of the limit either way. About 15 s per 20 Mpx sub on one core, as the
+scripts took; run subs in parallel for a night's worth.
+
+`measure_transparency` compares each sub's star fluxes with a reference sub's, matching the stars by the shift
+between the two subs, so cloud can be judged by lost light rather than lost stars, at the field, before any
+registration.
+
 Usage
 -----
 >>> rules = GradeRules(soft=1.30, defocused=1.6, cloud_hfr=3.0, cloud_stars=0.05, thin_stars=0.35,
@@ -37,12 +51,21 @@ only 5 % higher; an earlier night (M31, 30 s subs, dark site) used 1.15. The oth
 night in ``tests/data/grade`` was graded with, which `judge` reproduces exactly.
 """
 
+import warnings
 from dataclasses import dataclass
 from enum import StrEnum
 
 import numpy as np
 
-from rawsky import _check
+from rawsky import _check, transparency
+
+# Saturation in a raw file: this share of the range above black. The frozen scripts cut at 3900 raw ADU on the
+# Panasonic G9 (white level 4095, black 148): 0.95 of its range.
+SAT_FRACTION = 0.95
+# Stars a sub must share with the reference for its transparency: `transparency.MIN_STARS`, for the same reason
+# (the median ratio of 20 stars is good to about 1 % at a clear sub's scatter).
+MATCH_PX = 2.0  # a star matches when within this of the shifted reference star, px: well inside `isolation_px`
+N_SHIFT = 50  # the brightest this many stars of each sub find the shift between them
 
 
 class Reason(StrEnum):
@@ -147,3 +170,244 @@ def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=Non
             why.append(Reason.TRAILED)
         out.append(Verdict(not why, tuple(why)))
     return out
+
+
+# --- Measuring each sub -------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class MeasureSettings:
+    """How `measure` finds and measures stars. Defaults are the frozen sorting scripts' values (stars.py, hfr.py),
+    which graded every night in ``tests/data/grade``.
+
+    background_box, background_filter: sky map from medians of box x box px tiles, median-filtered over filter tiles.
+    detect_sigma: stars peak at least this many sky sigma above the sky (after a 1 px Gaussian smooth); peak_box: a
+    peak is the maximum of its box. isolation_px: a star with a neighbour closer than this is left out. stamp_px:
+    half-size of the cutout a 2D Gaussian is fitted to. min_sigma_px: fits narrower than this on either axis are hot
+    pixels or cosmic rays. elongated: a star more elongated than this counts in `frac_elong`; angle_elong: stars
+    more elongated than this set the trail angle. hfr_radius: half-size of the cutout HFR is measured in; hfr_stars:
+    the brightest this many unclipped stars give the median HFR.
+    """
+
+    background_box: int = 16
+    background_filter: int = 9
+    detect_sigma: float = 15.0
+    peak_box: int = 11
+    isolation_px: float = 16.0
+    stamp_px: int = 8
+    min_sigma_px: float = 0.6
+    elongated: float = 1.3
+    angle_elong: float = 1.15
+    hfr_radius: int = 30
+    hfr_stars: int = 60
+
+
+@dataclass(frozen=True, eq=False)
+class FrameStats:
+    """One sub's numbers. Arrays are per measured star (fitted, unclipped, isolated).
+
+    hfr (px) and n_hfr: median half-flux radius of the brightest unclipped stars and how many gave it. fwhm (px),
+    elong: median 2D Gaussian FWHM and elongation. frac_elong: share of stars more elongated than
+    `MeasureSettings.elongated`. HFR has no detection threshold, as in the frozen scripts: on a clouded-out sub the
+    brightest peaks are noise and its HFR comes out huge, which `judge` calls cloud. angle: trail direction, deg (0 along rows, 90 along columns), NaN with five or fewer
+    elongated stars. nstars: stars fitted. sky, sigma: median sky level and sky noise (same units as the image).
+    xy, flux: the fitted stars' positions and aperture fluxes, which `transparency` matches between subs.
+    """
+
+    hfr: float
+    n_hfr: int
+    fwhm: float
+    elong: float
+    frac_elong: float
+    angle: float
+    nstars: int
+    sky: float
+    sigma: float
+    xy: np.ndarray
+    flux: np.ndarray
+
+
+def read_raw_green(path, *, sat_fraction: float = SAT_FRACTION):
+    """The green channel of a raw file (rawpy), in ADU above black, with the red and blue sites filled from their four
+    green neighbours, and the mask of saturated pixels (any channel at or above `sat_fraction` of the range above
+    black). Needs the ``raw`` extra (``pip install "rawsky[raw]"``).
+
+    >>> green, saturated = read_raw_green("P1066292.RW2")
+    """
+    try:
+        import rawpy
+    except ImportError as e:  # pragma: no cover - depends on the environment
+        raise ImportError('read_raw_green needs rawpy: pip install "rawsky[raw]"') from e
+    from scipy import ndimage as ndi
+
+    with rawpy.imread(str(path)) as r:
+        black = float(np.mean(r.black_level_per_channel))
+        v = r.raw_image_visible.astype(np.float32) - black
+        sat = sat_fraction * (r.white_level - black)
+        green_sites = np.zeros(v.shape, bool)
+        for i in range(2):
+            for j in range(2):
+                if r.color_desc[r.raw_pattern[i, j]] == ord("G"):
+                    green_sites[i::2, j::2] = True
+    cross = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.float32) / 4  # the four green neighbours of a red/blue site
+    filled = ndi.convolve(np.where(green_sites, v, 0), cross, mode="nearest")
+    return np.where(green_sites, v, filled), v >= sat
+
+
+def _fit_star(stamp, half):
+    """2D Gaussian plus a constant on one cutout: amplitude, offset x, y, sigma x, y, theta; None if it fails.
+
+    astropy's `Gaussian2D.evaluate` with scipy's least squares called directly: on 118 subs of M33 (about 1000 stars
+    each) astropy's TRFLSQFitter, which wraps the same solver, gave the same fits but took 1.4x as long, its model
+    bookkeeping repeated on every star and every iteration.
+    """
+    from astropy.modeling.models import Gaussian2D
+    from scipy.optimize import least_squares
+
+    yy, xx = np.mgrid[-half:half + 1, -half:half + 1].astype(float)
+    p0 = [stamp[half, half], 0, 0, 1.5, 1.5, 0, 0]
+    lo, hi = [0, -3, -3, 0.4, 0.4, -np.pi, -np.inf], [np.inf, 3, 3, 8, 8, np.pi, np.inf]
+    try:
+        f = least_squares(lambda p: (Gaussian2D.evaluate(xx, yy, *p[:6]) + p[6] - stamp).ravel(), p0, bounds=(lo, hi))
+    except ValueError:  # pragma: no cover - a non-finite cutout
+        return None
+    return tuple(f.x[:6]) if f.success else None
+
+
+def _hfr_of(stamp, half):
+    """Half-flux radius of one star, px: photutils' curve of growth round the light's centroid, after the cutout's
+    edge (its median beyond half - 4 px) is taken off and negative pixels set to 0."""
+    from photutils.centroids import centroid_com
+    from photutils.profiles import CurveOfGrowth
+
+    yy, xx = np.mgrid[-half:half + 1, -half:half + 1]
+    rr = np.hypot(yy, xx)
+    c = stamp - np.median(stamp[rr > half - 4])
+    c = np.where(rr <= half - 4, np.clip(c, 0, None), 0)
+    if c.sum() <= 0:
+        return np.nan
+    cg = CurveOfGrowth(c, centroid_com(c), np.arange(0.5, half - 4, 0.25))
+    cg.normalize()
+    return float(cg.calc_radius_at_ee(0.5))
+
+
+def measure(image, *, saturated=None, dark=None, exclude=None, settings: MeasureSettings = MeasureSettings()) -> FrameStats:
+    """Star size, elongation and count of one sub, for `judge`.
+
+    image: (H, W) one channel, linear (the green channel of a raw file, `read_raw_green`, or of a calibrated FITS).
+    saturated: (H, W) bool, True where a pixel is clipped; stars touching it are left out. dark: (H, W) master dark
+    of the same exposure and ISO, subtracted first (none for a calibrated frame). exclude: (H, W) bool, True where no
+    star is used for HFR (a galaxy's core reads as one huge star).
+
+    >>> green, saturated = read_raw_green("P1066292.RW2")
+    >>> stats = measure(green, saturated=saturated, dark=master_dark)
+    >>> stats.hfr, stats.nstars
+    """
+    from astropy.stats import mad_std
+    from photutils.background import Background2D, MedianBackground
+    from photutils.detection import find_peaks
+    from photutils.utils.exceptions import NoDetectionsWarning
+    from scipy import ndimage as ndi
+    from scipy.spatial import cKDTree
+
+    _check.plane("image", image)
+    st = settings
+    g = np.asarray(image, np.float32)
+    if dark is not None:
+        _check.one_shape(image=image, dark=dark)
+        g = g - np.asarray(dark, np.float32)
+    sat = np.zeros(g.shape, bool) if saturated is None else np.asarray(saturated, bool)
+    bg = Background2D(g, st.background_box, filter_size=st.background_filter, bkg_estimator=MedianBackground()).background
+    s = g - bg
+    sigma = float(mad_std(s[::3, ::3]))
+    half = st.stamp_px
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", NoDetectionsWarning)  # a frame without stars: nstars 0, not a warning
+        peaks = find_peaks(ndi.gaussian_filter(s, 1.0), st.detect_sigma * sigma, box_size=st.peak_box,
+                           border_width=half + 1)
+    xs = np.asarray(peaks["x_peak"]) if peaks is not None else np.zeros(0, int)
+    ys = np.asarray(peaks["y_peak"]) if peaks is not None else np.zeros(0, int)
+    if len(xs) > 1:
+        d, _ = cKDTree(np.c_[xs, ys]).query(np.c_[xs, ys], k=2)
+        xs, ys = xs[d[:, 1] > st.isolation_px], ys[d[:, 1] > st.isolation_px]
+    stars = []
+    for x, y in zip(xs, ys):
+        if sat[y - 3:y + 4, x - 3:x + 4].any():
+            continue
+        f = _fit_star(s[y - half:y + half + 1, x - half:x + half + 1], half)
+        if f is None:
+            continue
+        a, dx, dy, sx, sy, th = f
+        if a < st.detect_sigma * sigma or min(sx, sy) < st.min_sigma_px:  # too faint, or a hot pixel or cosmic ray
+            continue
+        long_axis = th if sx >= sy else th + np.pi / 2
+        stars.append((x + dx, y + dy, 2 * np.sqrt(2 * np.log(2)) * np.sqrt(sx * sy), max(sx, sy) / min(sx, sy),
+                      np.degrees(long_axis) % 180))
+    a = np.array(stars, float).reshape(-1, 5)
+    e = a[:, 3]
+    trail = a[e > st.angle_elong, 4]
+    angle = float(np.degrees(np.angle(np.mean(np.exp(2j * np.radians(trail))))) / 2 % 180) if len(trail) > 5 else np.nan
+
+    hfrs = _hfrs(g, sat, exclude, st)
+    flux = transparency.star_flux(g, a[:, :2], sat=None, mask_zeros=False) if len(a) else np.zeros(0)
+    return FrameStats(
+        hfr=float(np.median(hfrs)) if hfrs else np.nan, n_hfr=len(hfrs),
+        fwhm=float(np.median(a[:, 2])) if len(a) else np.nan, elong=float(np.median(e)) if len(a) else np.nan,
+        frac_elong=float((e > st.elongated).mean()) if len(a) else np.nan, angle=angle, nstars=len(a),
+        sky=float(np.median(bg)), sigma=sigma, xy=a[:, :2], flux=flux)
+
+
+def _hfrs(g, sat, exclude, st):
+    """HFRs of the brightest isolated unclipped stars, found on a difference of Gaussians (3 and 20 px)."""
+    from scipy import ndimage as ndi
+
+    R = st.hfr_radius
+    sm = ndi.gaussian_filter(g, 3) - ndi.gaussian_filter(g, 20)
+    pk = sm == ndi.maximum_filter(sm, 2 * R + 1)
+    edge = R + 5
+    pk[:edge] = pk[-edge:] = False
+    pk[:, :edge] = pk[:, -edge:] = False
+    if exclude is not None:
+        pk &= ~np.asarray(exclude, bool)
+    ys, xs = np.nonzero(pk)
+    out = []
+    for i in np.argsort(sm[ys, xs])[::-1]:
+        y, x = ys[i], xs[i]
+        if sat[y - 15:y + 16, x - 15:x + 16].any():
+            continue
+        h = _hfr_of(g[y - R:y + R + 1, x - R:x + R + 1], R)
+        if np.isfinite(h):
+            out.append(h)
+        if len(out) >= st.hfr_stars:
+            break
+    return out
+
+
+def measure_transparency(reference: FrameStats, frame: FrameStats, *, match_px: float = MATCH_PX,
+                         n_shift: int = N_SHIFT, min_stars: int = transparency.MIN_STARS) -> float:
+    """The sub's star flux against the reference sub's, the same stars in both: the median flux ratio. NaN with
+    fewer than `min_stars` stars matched.
+
+    The shift between the two subs comes from their brightest `n_shift` stars: the most common offset between them.
+    Each reference star then matches the sub's star within `match_px` of its shifted position. No registration and
+    no Siril: subs straight off the card can be compared at the field.
+
+    Assumes the subs differ by a shift (a tracked mount); field rotation or a meridian flip leaves too few stars
+    matched (NaN).
+
+    >>> t = [measure_transparency(stats[ref], s) for s in stats]
+    """
+    from scipy.spatial import cKDTree
+
+    if len(reference.xy) < min_stars or len(frame.xy) < min_stars:
+        return np.nan
+    a = reference.xy[np.argsort(reference.flux)[::-1][:n_shift]]
+    b = frame.xy[np.argsort(frame.flux)[::-1][:n_shift]]
+    offsets = (b[None, :, :] - a[:, None, :]).reshape(-1, 2)
+    cells, counts = np.unique(np.round(offsets / match_px), axis=0, return_counts=True)
+    near = np.all(np.abs(offsets / match_px - cells[np.argmax(counts)]) <= 1, axis=1)
+    shift = np.median(offsets[near], axis=0)
+    d, j = cKDTree(frame.xy).query(reference.xy + shift, distance_upper_bound=match_px)
+    hit = np.isfinite(d)
+    ratio = frame.flux[j[hit]] / reference.flux[hit]
+    ratio = ratio[np.isfinite(ratio) & (reference.flux[hit] > 0)]
+    return float(np.median(ratio)) if len(ratio) >= min_stars else np.nan

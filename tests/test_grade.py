@@ -98,3 +98,146 @@ def test_judge_rejects_mismatched_lengths():
     hfr, nstars, elong, frac = frames()
     with pytest.raises(ValueError):
         grade.judge(hfr[:-1], nstars, elong, frac, FROZEN)
+
+
+# --- measure, read_raw_green, measure_transparency ----------------------------------------------------------------
+
+def star_field(sx=1.5, sy=1.5, theta=0.0, amp=2000.0, n=8, size=600, seed=2):
+    """Sky 100 with noise 3, an n x n grid of 2D Gaussian stars 60 px apart (isolated, clear of the edges)."""
+    rng = np.random.default_rng(seed)
+    img = 100 + 3 * rng.standard_normal((size, size))
+    yy, xx = np.mgrid[:size, :size]
+    xy = []
+    for gy in range(n):
+        for gx in range(n):
+            x0, y0 = 90 + 60 * gx + rng.uniform(-0.5, 0.5), 90 + 60 * gy + rng.uniform(-0.5, 0.5)
+            c, s = np.cos(theta), np.sin(theta)
+            u, w = (xx - x0) * c + (yy - y0) * s, -(xx - x0) * s + (yy - y0) * c
+            box = (np.abs(xx - x0) < 15) & (np.abs(yy - y0) < 15)
+            img[box] += amp * np.exp(-0.5 * (u[box] ** 2 / sx ** 2 + w[box] ** 2 / sy ** 2))
+            xy.append((x0, y0))
+    return img.astype(np.float32), np.array(xy)
+
+
+def test_measure_round_stars():
+    img, xy = star_field()
+    st = grade.measure(img)
+    assert st.nstars == len(xy)
+    # a Gaussian's half-flux radius is 1.177 sigma; sampled on pixels, with the noise clipped at 0 in the cutout, it
+    # measures about 8 % more, as the frozen method did too
+    assert st.hfr == pytest.approx(1.5 * np.sqrt(2 * np.log(2)), rel=0.12)
+    assert grade.measure(star_field(sx=3.0, sy=3.0)[0]).hfr / st.hfr == pytest.approx(2, rel=0.1)  # scales with size
+    assert st.fwhm == pytest.approx(1.5 * 2 * np.sqrt(2 * np.log(2)), rel=0.05)
+    assert st.elong < 1.1 and st.frac_elong == 0 and np.isnan(st.angle)  # too few elongated stars for an angle
+    assert st.sky == pytest.approx(100, abs=1) and st.sigma == pytest.approx(3, rel=0.1)
+    assert np.all(np.isfinite(st.flux)) and len(st.flux) == st.nstars
+
+
+def test_measure_trailed_stars():
+    img, _ = star_field(sx=2.5, sy=1.5, theta=np.radians(30))
+    st = grade.measure(img)
+    assert st.elong == pytest.approx(2.5 / 1.5, rel=0.05) and st.frac_elong > 0.95
+    assert st.angle == pytest.approx(30, abs=2)
+
+
+def test_measure_leaves_out_saturated_and_excluded_stars():
+    img, xy = star_field()
+    sat = np.zeros(img.shape, bool)
+    sat[int(xy[0, 1]), int(xy[0, 0])] = True
+    exclude = np.zeros(img.shape, bool)
+    exclude[:300] = True  # top half: no HFR stars there
+    st = grade.measure(img, saturated=sat, exclude=exclude)
+    assert st.nstars == len(xy) - 1
+    assert st.n_hfr == 32 - 0  # 4 of 8 rows lie below row 300; the saturated star is in the excluded half
+
+
+def test_measure_leaves_out_hot_pixels_and_saturated_hfr_stars():
+    img, xy = star_field()
+    img[45, 45] += 3000  # a hot pixel, isolated: fits narrower than min_sigma_px
+    sat = np.zeros(img.shape, bool)
+    x, y = np.round(xy[-1]).astype(int)
+    sat[y + 10, x + 10] = True  # inside the HFR cutout's saturation check, outside the fit's
+    many = grade.MeasureSettings(hfr_stars=1000)  # every candidate counts, noise peaks too
+    st = grade.measure(img, saturated=sat, settings=many)
+    assert st.nstars == len(xy) and st.n_hfr == grade.measure(img, settings=many).n_hfr - 1
+
+
+def test_measure_when_fits_and_hfr_fail(monkeypatch):
+    img, _ = star_field()
+    assert np.isnan(grade._hfr_of(-np.ones((61, 61)), 30))  # nothing above the edge: no radius
+    monkeypatch.setattr(grade, "_fit_star", lambda stamp, half: None)
+    monkeypatch.setattr(grade, "_hfr_of", lambda stamp, half: np.nan)
+    st = grade.measure(img)
+    assert st.nstars == 0 and st.n_hfr == 0 and np.isnan(st.hfr)
+
+
+def test_measure_subtracts_the_dark():
+    img, xy = star_field()
+    dark = np.zeros(img.shape, np.float32)
+    dark[::7, ::5] = 5000  # hot pixels the dark removes
+    assert grade.measure(img + dark, dark=dark).nstars == len(xy)
+    with pytest.raises(ValueError):
+        grade.measure(img, dark=dark[:-1])
+
+
+def test_measure_empty_frame():
+    st = grade.measure(np.full((300, 300), 100, np.float32) + np.random.default_rng(0).normal(0, 3, (300, 300)))
+    assert st.nstars == 0 and np.isnan(st.elong) and np.isnan(st.angle)
+    assert st.hfr > 5  # no stars: the brightest peaks are noise, a huge HFR, which judge calls cloud
+
+
+def stats(xy, flux):
+    return grade.FrameStats(hfr=2.0, n_hfr=60, fwhm=4.0, elong=1.1, frac_elong=0.0, angle=np.nan, nstars=len(xy),
+                            sky=100.0, sigma=3.0, xy=np.asarray(xy, float), flux=np.asarray(flux, float))
+
+
+def test_transparency_matches_shifted_stars():
+    rng = np.random.default_rng(3)
+    xy = rng.uniform(0, 5000, (300, 2))
+    flux = rng.uniform(1e3, 1e5, 300)
+    ref = stats(xy, flux)
+    keep = rng.random(300) > 0.2  # some stars lost in the other sub, some new ones
+    xy2 = np.vstack([xy[keep] + (137.4, -61.2) + rng.normal(0, 0.2, (keep.sum(), 2)), rng.uniform(0, 5000, (40, 2))])
+    flux2 = np.r_[0.8 * flux[keep], rng.uniform(1e3, 1e5, 40)]
+    assert grade.measure_transparency(ref, stats(xy2, flux2)) == pytest.approx(0.8)
+
+
+def test_transparency_needs_enough_matched_stars():
+    rng = np.random.default_rng(4)
+    xy = rng.uniform(0, 5000, (300, 2))
+    ref = stats(xy, np.ones(300))
+    a = np.radians(5)  # field rotation: a shift matches almost nothing
+    rot = (xy - 2500) @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]) + 2500
+    assert np.isnan(grade.measure_transparency(ref, stats(rot, np.ones(300))))
+    assert np.isnan(grade.measure_transparency(ref, stats(xy[:10], np.ones(10))))
+
+
+class FakeRaw:
+    """What read_raw_green reads from rawpy: an RGBG pattern, black 100, white 4095."""
+
+    def __init__(self, raw):
+        self.raw_image_visible = raw
+        self.black_level_per_channel = [100, 100, 100, 100]
+        self.white_level = 4095
+        self.raw_pattern = np.array([[0, 1], [3, 2]])
+        self.color_desc = b"RGBG"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_read_raw_green(monkeypatch, tmp_path):
+    import sys
+    import types
+
+    raw = np.full((6, 6), 600, np.uint16)
+    raw[0::2, 0::2] = 100  # red sites: black, so their filled value must come from the green neighbours
+    raw[2, 3] = 4095  # a clipped green pixel
+    monkeypatch.setitem(sys.modules, "rawpy", types.SimpleNamespace(imread=lambda p: FakeRaw(raw)))
+    green, sat = grade.read_raw_green(tmp_path / "x.RW2")
+    assert green[2, 2] == pytest.approx((500 + 500 + 500 + 3995) / 4)  # red site: mean of its four greens
+    assert green[1, 1] == pytest.approx(500)  # blue site (pattern index 2 at [1, 1]) filled from greens alike
+    assert green[0, 1] == 500 and sat[2, 3] and sat.sum() == 1
