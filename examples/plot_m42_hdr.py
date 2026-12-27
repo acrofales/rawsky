@@ -84,7 +84,7 @@ print(f"2.5 s stack x {scale:.3f} matches the 30 s one ({t_long / t_short:.0f}x 
       f"{100 * from_short:.2f} % of the frame taken mostly from it; {both_clip} pixels clipped in both")
 
 # %%
-# The core, with the same stretch: the long stack clips, the merge keeps the Trapezium's stars and the bright
+# The core, each stack stretched to its own clip level: the long stack clips, the merge keeps the Trapezium's stars and the bright
 # nebula round them.
 
 glow = cv2.GaussianBlur(np.where(cover, long_[..., 1], 0), (0, 0), 25)  # the brightest nebula, not one star
