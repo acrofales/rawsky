@@ -37,6 +37,29 @@ PIXEL_SCALE = 1.896  # arcsec per pixel, from the full frame's plate solution
 DEC_DEG = -5.4  # M42
 EW_DEG = 84.8  # east-west on the sensor that night, degrees from +x: the full frame's plate solution (streaks.ew_angle)
 
+# Settings of this example's own steps (rawsky's defaults are documented in each module). Where a value has no
+# measurement behind it, the comment says so: it was a choice that worked on this run, not a tested optimum.
+# Transparency: which stars measure each sub's haze.
+NEBULA_BLUR_PX = 10.0  # Gaussian sigma of the smooth nebula taken off before finding stars. A choice; not measured.
+STAR_FWHM_PX = 4.0  # DAOStarFinder's star size; as in the `rawsky.transparency` usage example
+DETECT_SIGMA = 5.0  # a dot is a star when this many times the sky noise. A choice; not measured
+#                     (the transparency usage example uses 10; SNR_MIN below decides which stars are kept)
+SAT_FRACTION = 0.5  # stars peaking above this share of the sub's maximum are treated as clipped; as in that example
+SNR_MIN = 20.0  # reference stars need this aperture signal-to-noise: one test on the Horsehead crop gave a sub-to-sub
+#                 scatter of 0.029 at SNR >= 20 against 0.038 at >= 10 (27 Dec 2026), not tested on M42
+# Streaks: what the residual leaves out, because stars and sharp nebula never cancel exactly between sub and stack.
+# From the author's original M42 streak finder (12 Dec 2026), which the M42 finals were made with; the values were
+# kept because the result looked right, not measured one by one (an earlier version used 60 ADU).
+BRIGHT_BLUR_PX = 30.0  # Gaussian sigma of the smooth part taken off the stack
+BRIGHT_ADU = 15.0  # fine detail brighter than this (ADU above the smooth part) counts as star or nebula
+BRIGHT_GROW_PX = 15  # side of the square that area is grown by: star wings and seeing
+# Walking noise: nebula level above the sky (ADU, green) left out of the pattern measurement. From the author's
+# original M42 pattern script (12 Dec 2026); an injected fake nebula leaked 0.02 % into the pattern at this level,
+# and that result was kept. The level itself was not varied.
+NEBULA_LEV_ADU = 12.0
+# The figures (crops, blurs, stretches, margins below) only decide what the pictures show, not any result; they were
+# chosen to make each effect visible on this run.
+
 work = Path(tempfile.mkdtemp(prefix="rawsky_m42_"))
 atexit.register(shutil.rmtree, work, ignore_errors=True)  # also when a step fails
 siril.disk_guard(work)
@@ -64,7 +87,7 @@ bayer = h["BAYERPAT"]
 rgb = bilinear(cfa, bayer)
 blur = cv2.GaussianBlur(cfa, (0, 0), 2) - cv2.GaussianBlur(cfa, (0, 0), 10)  # stars stand out of the nebula
 peak = blur == cv2.dilate(blur, np.ones((9, 9), np.uint8))
-near_clipped = cv2.dilate((cfa > 0.5 * cfa.max()).astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
+near_clipped = cv2.dilate((cfa > SAT_FRACTION * cfa.max()).astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
 y, x = np.unravel_index(np.argmax(np.where(peak & ~near_clipped, blur, 0)), blur.shape)  # brightest star clear of clipping
 zoom = np.s_[max(y - 20, 0):y + 20, max(x - 20, 0):x + 20]
 sky = np.median(rgb[zoom], axis=(0, 1))  # the nebula round the star
@@ -98,14 +121,14 @@ print(f"{len(used)} of {len(names)} subs registered; reference {names[ref]}")
 # reference's flux; Siril's noise weights then weigh the hazy subs down.
 
 g = siril.read_fits(grn / f"g_{ref + 1:05d}.fit")[0]
-bg = cv2.GaussianBlur(g, (0, 0), 10)  # the nebula, so that its structure is not taken for stars or noise
+bg = cv2.GaussianBlur(g, (0, 0), NEBULA_BLUR_PX)  # the nebula, so that its structure is not taken for stars or noise
 sky_noise = mad_std(g - bg)
-found = DAOStarFinder(fwhm=4.0, threshold=5 * sky_noise)(g - bg)
+found = DAOStarFinder(fwhm=STAR_FWHM_PX, threshold=DETECT_SIGMA * sky_noise)(g - bg)
 xcol, ycol = ("x_centroid", "y_centroid") if "x_centroid" in found.colnames else ("xcentroid", "ycentroid")
 xy = np.c_[found[xcol], found[ycol]]
-sat = 0.5 * g.max()
+sat = SAT_FRACTION * g.max()
 flux = transparency.star_flux(g, xy, sat=sat)
-keep = flux / (sky_noise * np.sqrt(np.pi * transparency.R_AP**2)) >= 20
+keep = flux / (sky_noise * np.sqrt(np.pi * transparency.R_AP**2)) >= SNR_MIN
 ref_xy, ref_flux = xy[keep], flux[keep]
 res = {names[i]: transparency.measure(siril.read_fits(grn / f"g_{i + 1:05d}.fit")[0], ref_xy, ref_flux, H[i], sat=sat)
        for i in used}
@@ -142,8 +165,8 @@ siril.run(siril.stack_command("r_", "../stack_plain"), seq)
 plain = siril.read_fits(work / "stack_plain.fit")[0]
 cover = (plain > 0).all(2)
 gs = plain[..., 1]
-fine = gs - cv2.GaussianBlur(gs, (0, 0), 30)  # stars and sharp nebula never cancel exactly: left out
-bright = cv2.dilate((fine > 15 / ADU).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+fine = gs - cv2.GaussianBlur(gs, (0, 0), BRIGHT_BLUR_PX)  # stars and sharp nebula never cancel exactly: left out
+bright = cv2.dilate((fine > BRIGHT_ADU / ADU).astype(np.uint8), np.ones((BRIGHT_GROW_PX,) * 2, np.uint8)) > 0
 length = streaks.geo_length_px(EXPOSURE_S, PIXEL_SCALE, DEC_DEG)
 lines, residuals = {}, {}
 for k, i in enumerate(used):
@@ -223,7 +246,7 @@ for f in lights.glob("*.seq"):
 siril.run(CALIBRATE, lights)
 S = clean * ADU
 S -= np.median(S[cover], axis=0)
-bad = pattern.bad_mask(np.where(cover, S[..., 1], 0), 12.0)
+bad = pattern.bad_mask(np.where(cover, S[..., 1], 0), NEBULA_LEV_ADU)
 bad[~cover] = 1
 
 

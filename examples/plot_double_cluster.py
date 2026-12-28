@@ -20,6 +20,12 @@ from astropy.time import Time
 from rawsky import datasets
 from rawsky.siril import read_fits
 from rawsky.stars import checks, colour, gaia
+from rawsky.stars.photometry import FitSettings
+
+CACHE_G = 15.0  # the dataset's Gaia cache holds stars to this G magnitude (gaia.stars refuses to go deeper)
+FIT_DEPTH = FitSettings().fit_depth  # the fit also takes stars this much fainter than the scored ones (library default)
+# The figures below (crop box, stretch, which single stars are shown, stamp size) only decide what the pictures
+# show, not the measurement; they were chosen to make the colours visible on this frame and were not measured.
 
 d = datasets.fetch("double_cluster")
 img, header = read_fits(d.stacks[0])
@@ -30,8 +36,9 @@ print(d.notes)
 # nothing is queried. Stars are measured to G 13; the fit also takes the stars two magnitudes fainter, which
 # overlap them.
 
-score_g = 13.0
-stars = gaia.stars(header, img.shape, g_max=score_g + 2, epoch=Time(header["DATE-OBS"]), cache=d.gaia[0])
+score_g = CACHE_G - FIT_DEPTH  # G 13: the deepest score this cache allows (the author's own runs scored to G 14
+#                                with a deeper cache)
+stars = gaia.stars(header, img.shape, g_max=score_g + FIT_DEPTH, epoch=Time(header["DATE-OBS"]), cache=d.gaia[0])
 result = colour.colour_stars(img, stars, score_g_max=score_g)
 card = checks.report_card(result.t, stars["bp_rp"][result.fluxes.index], white=0.0, nn=result.fluxes.nn)
 print(f"{card.n} stars scored: {100 * card.wrong:.1f} % on the wrong side of white, Spearman {card.spearman:.2f}")
