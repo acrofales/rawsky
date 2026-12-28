@@ -10,6 +10,8 @@ on:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    env:
+      IGNORED: CVE-2026-137940  # space-separated; reasons below
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,7 +19,34 @@ jobs:
           python-version: "3.13"
       # same install as ci.yml, so the audit sees what the tests run on
       - run: pip install -e ".[dev]" opencv-python-headless==5.0.0.93 pip-audit
-      # CVE-2026-137940: Pillow crash on crafted TIFFs through ImageMath; no fixed version yet.
+      # IGNORED, CVE-2026-137940: Pillow crash on crafted TIFFs through ImageMath; no fixed version yet.
       # Pillow comes in only through colour-demosaicing (dev only), and nothing installed calls ImageMath.
-      # Remove the ignore once a fixed Pillow is released.
-      - run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
+      # Remove it from IGNORED once a fixed Pillow is released; the weekly run below says when.
+      - name: Audit
+        run: pip-audit --skip-editable $(for v in $IGNORED; do echo --ignore-vuln $v; done)
+      # Weekly (and by hand) only, so a Pillow release never blocks an unrelated PR:
+      # fails when an ignored vulnerability is no longer reported, so its ignore can come out.
+      # Runs even when the audit above failed (a new advisory), so one failure does not hide the other.
+      # pip-audit exits 1 both for "vulnerabilities found" and for its own errors, but it writes
+      # the JSON report only when the audit itself ran, so a missing report means pip-audit failed.
+      - name: Check the ignored vulnerabilities are still reported
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        run: |
+          # --aliases on: match CVE ids even if pip-audit's default changes (the report's own ids can be GHSA/PYSEC)
+          pip-audit --skip-editable --aliases on -f json -o audit.json || true
+          python - <<'PY'
+          import json, os, sys
+          if not os.path.exists("audit.json"):
+              sys.exit("pip-audit failed before writing its report; see the log above")
+          report = json.load(open("audit.json"))
+          reported = {
+              name
+              for dep in report["dependencies"]
+              for vuln in dep.get("vulns", [])
+              for name in [vuln["id"], *vuln.get("aliases", [])]
+          }
+          gone = [v for v in os.environ["IGNORED"].split() if v not in reported]
+          if gone:
+              sys.exit(f"No longer reported, remove from IGNORED in audit.yml: {' '.join(gone)}")
+          print("Ignored vulnerabilities still reported:", os.environ["IGNORED"])
+          PY
