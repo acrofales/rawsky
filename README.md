@@ -111,4 +111,8 @@ the results of the author's earlier scripts.
 
 ## Licence
 
-MPL-2.0, see `LICENSE`.
+Code: MPL-2.0, see `LICENSE`.
+
+Example data (the `data-v1` release that `rawsky.datasets` downloads): the author's own images and masks are
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Gaia catalogue caches and the VizieR H II region
+table in `m33.zip` keep their sources' terms; cite them as each dataset's manifest notes say.
