@@ -4,27 +4,23 @@ Quickstart
 Install
 -------
 
-rawsky is not on PyPI yet. Install it from a clone, with the extras you need:
+Install it from PyPI into a virtual environment, with the extras you need:
 
 Linux and macOS:
 
 .. code-block:: bash
 
-   git clone https://github.com/acrofales/rawsky
-   cd rawsky
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install -e ".[examples]"
+   pip install "rawsky[examples]"
 
 Windows (PowerShell):
 
 .. code-block:: powershell
 
-   git clone https://github.com/acrofales/rawsky
-   cd rawsky
    python -m venv .venv
    .venv\Scripts\Activate.ps1
-   pip install -e ".[examples]"
+   pip install "rawsky[examples]"
 
 Extras: ``examples`` (pooch and matplotlib: the datasets and the gallery), ``gaia`` (astroquery, to query the Gaia
 archive when you have no cache file), ``docs`` (to build these pages), ``dev`` (tests and linting).
@@ -106,6 +102,8 @@ The :doc:`gallery <auto_examples/index>` shows this and the other corrections wi
 
 Building these pages
 --------------------
+
+From a clone of the repository (https://github.com/acrofales/rawsky):
 
 .. code-block:: text
 

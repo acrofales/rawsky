@@ -44,9 +44,15 @@ On the stacks:
 Stretching and a stacker are out of scope. Each module's docstring gives its
 method, assumptions, failure cases and usage (`help(rawsky.streaks)`).
 
-Status: pre-alpha (`0.0.1.dev0`).
+Status: pre-alpha.
 
 ## Install
+
+```
+pip install "rawsky[examples]"
+```
+
+`examples` adds what the datasets and the gallery need (pooch, matplotlib). To work on rawsky itself, from a clone:
 
 ```
 python -m venv .venv
@@ -89,7 +95,7 @@ siril.write_fits("m_db_pp_light_00001.fit", masked, header, expect_zeros=True)
 ## Documentation
 
 A quickstart, a gallery of worked examples on small real datasets, one guide per
-problem, a glossary and the API reference. Until they are hosted, build them:
+problem, a glossary and the API reference: https://acrofales.github.io/rawsky/. To build them yourself:
 
 ```
 .venv/Scripts/pip install -e ".[docs]"   # Linux/macOS: .venv/bin/pip
