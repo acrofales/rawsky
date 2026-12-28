@@ -9,8 +9,7 @@ import sys
 
 import pooch
 
-sys.path.insert(0, os.path.dirname(__file__))
-from _gallery import tight_scraper  # docs/ is not a package: on the path above
+sys.path.insert(0, os.path.dirname(__file__))  # for _gallery: docs/ is not a package
 
 project = "rawsky"
 author = "acrofales"
@@ -24,7 +23,7 @@ _SIRIL_EXAMPLES = ("plot_m42", "plot_m42_hdr", "plot_horsehead")  # start from r
 sphinx_gallery_conf = {
     "examples_dirs": "../examples",
     "gallery_dirs": "auto_examples",
-    "image_scrapers": (tight_scraper,),
+    "image_scrapers": ("_gallery.tight_scraper",),  # by name: Sphinx caches only picklable config
     # executed: every plot_ example, or without Siril all but those (listed with their code, no figures)
     # matched against the path: either separator, for Windows
     "filename_pattern": r"[\\/]plot_" if os.environ.get("RAWSKY_SIRIL") else rf"[\\/](?!{'|'.join(_SIRIL_EXAMPLES)})plot_",
