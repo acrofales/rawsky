@@ -201,6 +201,7 @@ for ax, (n, (xa, ya, xb, yb, hw, snr)) in zip(axes, (found[-1], inner[0])):
     cx, cy = (xa + xb) / 2, (ya + yb) / 2
     y1, x1 = int(np.clip(cy - 150, 0, shape[0] - 300)), int(np.clip(cx - 150, 0, shape[1] - 300))
     ax.imshow(cv2.GaussianBlur(residuals[n], (0, 0), 1.5)[y1:y1 + 300, x1:x1 + 300], cmap="gray", vmin=-1, vmax=1.5)
+    ax.autoscale(False)  # the guide lines stop at the crop's edge
     u = np.array([yb - ya, -(xb - xa)]) / np.hypot(xb - xa, yb - ya) * (hw + 8)  # across the streak, clear of it
     for side in (-1, 1):
         ax.plot([xa - x1 + side * u[0], xb - x1 + side * u[0]], [ya - y1 + side * u[1], yb - y1 + side * u[1]], "r-", lw=0.8)
@@ -221,6 +222,7 @@ changed = np.abs(diff[cover]) > 1e-3 / ADU
 lim_diff = np.percentile(np.abs(diff[cover][changed]), 90) if changed.any() else lim  # the changed pixels
 fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), layout="constrained")
 axes[0].imshow(hp(plain), cmap="gray", vmin=-lim, vmax=lim)
+axes[0].autoscale(False)  # streaks that run off the frame are cut at its edge, not widening the panel
 for n, (xa, ya, xb, yb, *_) in found:
     axes[0].plot([xa, xb], [ya, yb], "r-", lw=0.8)
 axes[0].set_title(f"stack, fine detail, with the {len(found)} streaks found")
