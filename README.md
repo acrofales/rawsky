@@ -96,8 +96,8 @@ problem, a glossary and the API reference. Until they are hosted, build them:
 .venv/Scripts/sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html   # .venv/bin/sphinx-build
 ```
 
-then open `docs/_build/html/index.html`. Set `RAWSKY_SIRIL` (below) to run the
-examples that start from raw subs as well.
+then open `docs/_build/html/index.html`. The examples that start from raw subs
+run when Siril is found (below); `-D plot_gallery=0` builds without running any.
 
 ## Siril
 

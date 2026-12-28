@@ -9,6 +9,8 @@ import sys
 
 import pooch
 
+from rawsky.siril import find_siril
+
 sys.path.insert(0, os.path.dirname(__file__))  # for _gallery: docs/ is not a package
 
 project = "rawsky"
@@ -22,12 +24,17 @@ sphinx_gallery_conf = {
     "examples_dirs": "../examples",
     "gallery_dirs": "auto_examples",
     "image_scrapers": ("_gallery.tight_scraper",),  # by name: Sphinx caches only picklable config
-    # executed: every plot_ example, or without Siril all but those (listed with their code, no figures)
-    # matched against the path: either separator, for Windows
-    "filename_pattern": r"[\\/]plot_" if os.environ.get("RAWSKY_SIRIL") else rf"[\\/](?!{'|'.join(_SIRIL_EXAMPLES)})plot_",
 }
-if not os.environ.get("RAWSKY_SIRIL"):
-    print(f"RAWSKY_SIRIL is not set: skipping the examples that need Siril ({', '.join(_SIRIL_EXAMPLES)})")
+try:  # Siril as rawsky.siril finds it: RAWSKY_SIRIL, else siril-cli on PATH
+    find_siril()
+except FileNotFoundError as e:
+    print(f"{e}: skipping the examples that need Siril ({', '.join(_SIRIL_EXAMPLES)})")
+    _SIRIL = False
+else:
+    _SIRIL = True
+# executed: every plot_ example, or without Siril all but those (listed with their code, no figures);
+# matched against the path: either separator, for Windows. -D plot_gallery=0 runs none.
+sphinx_gallery_conf["filename_pattern"] = r"[\\/]plot_" if _SIRIL else rf"[\\/](?!{'|'.join(_SIRIL_EXAMPLES)})plot_"
 napoleon_google_docstring = False
 napoleon_use_param = False  # types such as "(n,) array" read as text, not as links to some field called n
 napoleon_use_rtype = False

@@ -104,5 +104,6 @@ Building these pages
    pip install -e ".[docs]"
    sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
 
-Without ``RAWSKY_SIRIL`` the examples that need Siril are listed but not run, even with ``siril-cli`` on your
-``PATH``: the build runs them only when asked to.
+The examples that need Siril run when the build finds it (``RAWSKY_SIRIL``, else ``siril-cli`` on your ``PATH``);
+without it they show their code but no figures. They take about 15 minutes and up to 5 GB of temporary files. To
+build the pages quickly, without running any example, add ``-D plot_gallery=0``.

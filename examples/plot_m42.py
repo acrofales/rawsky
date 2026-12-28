@@ -13,7 +13,7 @@ One run of 192 x 20 s subs of the Orion Nebula's core, from calibration to a cle
 3. find the faint geostationary-satellite streaks in every sub and mask them (`rawsky.streaks`);
 4. measure the sensor pattern that an undithered, drifting run smears into "walking noise" (`rawsky.pattern`).
 
-This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 4 GB of temporary files,
+This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``, or ``siril-cli`` on ``PATH``). It writes about 4 GB of temporary files,
 removed at the end (or, if a step fails, when Python exits).
 """
 

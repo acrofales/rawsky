@@ -10,7 +10,7 @@ A core that clips: HDR from 2.5 s and 30 s subs of M42
 keep the core. `rawsky.hdr.merge` fits the short stack's scale to the long one where both are valid, and fills the
 long stack's clipped areas from the short one through soft ramps, so no seam shows.
 
-This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 1.5 GB of temporary
+This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``, or ``siril-cli`` on ``PATH``). It writes about 1.5 GB of temporary
 files, removed at the end (or, if a step fails, when Python exits).
 """
 
