@@ -22,6 +22,7 @@ from pathlib import Path
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
+from astropy.stats import mad_std
 
 from rawsky import datasets, hdr, siril
 from rawsky.debayer import bilinear
@@ -86,8 +87,9 @@ print(f"2.5 s stack x {scale:.3f} matches the 30 s one ({t_long / t_short:.0f}x 
       f"{100 * from_short:.2f} % of the frame taken mostly from it; {both_clip} pixels clipped in both")
 
 # %%
-# The core, each stack stretched to its own clip level: the long stack clips, the merge keeps the Trapezium's stars and the bright
-# nebula round them.
+# The whole frame. Only the core comes from the 2.5 s stack (white in the last panel): everywhere else the merge is the
+# 30 s stack, whose 16 minutes of exposure against the short stack's one keep the nebula's faint wings smooth where
+# the 2.5 s stack alone is grainy. The core close-up below shows the other half of the trade.
 
 glow = cv2.GaussianBlur(np.where(cover, long_[..., 1], 0), (0, 0), 25)  # the brightest nebula, not one star
 core = np.unravel_index(np.argmax(glow), cover.shape)
@@ -105,6 +107,36 @@ def show(ax, im, title, clip_level):
     ax.imshow(np.clip(np.arcsinh(x * 1000) / np.arcsinh(1000), 0, 1))
     ax.set(title=title, xticks=[], yticks=[])
 
+
+fig, axes = plt.subplots(1, 4, figsize=(16, 4.4), layout="constrained")
+show(axes[0], long_, "30 s stack", sat)
+show(axes[1], short * scale, "2.5 s stack, scaled", sat_short * scale)
+show(axes[2], img, "merged", sat_short * scale)
+axes[3].imshow(np.where(cover, (source == 0).astype(float), 0.5), cmap="gray", vmin=0, vmax=1)
+axes[3].set(title="taken from the 2.5 s stack (white)", xticks=[], yticks=[])
+
+# %%
+# A faint patch of the wings, both panels with one stretch set for that faint level: the 2.5 s stack scaled up to the
+# 30 s one brings its noise along, and the merge, here the 30 s stack itself, is far smoother.
+
+wing = np.where(cover & (source == 1), glow, np.nan)
+level = np.nanpercentile(wing, 40)  # faint nebula, not the empty sky
+ys, xs = np.nonzero(np.abs(wing - level) < 0.02 * level)
+pick = np.argmax(np.hypot(ys - core[0], xs - core[1]) > 200)  # the first such point over 200 px from the core
+cy, cx = int(np.clip(ys[pick], 100, cover.shape[0] - 100)), int(np.clip(xs[pick], 100, cover.shape[1] - 100))
+patch = np.s_[cy - 100:cy + 100, cx - 100:cx + 100]
+fine = lambda a: a[..., 1] - cv2.GaussianBlur(a[..., 1], (0, 0), 3)  # pixel-scale grain, green
+print(f"faint wing at ({cx}, {cy}): pixel noise of the merge {mad_std(fine(img[patch])) / mad_std(fine(short[patch] * scale)):.2f}x the 2.5 s stack's")
+lo, hi = np.percentile(img[patch][..., 1], (1, 99.5))
+fig, axes = plt.subplots(1, 2, figsize=(8, 4.3), layout="constrained")
+for ax, im, t in zip(axes, (short[patch] * scale, img[patch]), ("2.5 s stack, scaled", "merged (the 30 s stack here)")):
+    x = np.clip((im - sky) * DAYLIGHT / ((hi - sky[1]) * DAYLIGHT[1]), 0, 1)
+    ax.imshow(np.arcsinh(x * 5) / np.arcsinh(5))
+    ax.set(title=t, xticks=[], yticks=[])
+
+# %%
+# The core, each stack stretched to its own clip level: the long stack clips, the merge keeps the Trapezium's stars and
+# the bright nebula round them.
 
 fig, axes = plt.subplots(1, 3, figsize=(13, 4.6), layout="constrained")
 show(axes[0], long_[box], "30 s stack (core clipped)", sat)
