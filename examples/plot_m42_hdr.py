@@ -11,9 +11,10 @@ keep the core. `rawsky.hdr.merge` fits the short stack's scale to the long one w
 long stack's clipped areas from the short one through soft ramps, so no seam shows.
 
 This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 1.5 GB of temporary
-files, removed at the end.
+files, removed at the end (or, if a step fails, when Python exits).
 """
 
+import atexit
 import shutil
 import tempfile
 from pathlib import Path
@@ -32,6 +33,7 @@ from rawsky.stars.psf import PsfSettings
 DAYLIGHT = np.array([2.359, 0.939, 1.562]) / 0.939
 
 work = Path(tempfile.mkdtemp(prefix="rawsky_m42_hdr_"))
+atexit.register(shutil.rmtree, work, ignore_errors=True)  # also when a step fails
 siril.disk_guard(work)
 
 

@@ -114,10 +114,18 @@ def test_an_unknown_kind_in_the_manifest_raises(server, tmp_path):
 
 def test_without_pooch_the_error_says_what_to_install(server, monkeypatch):
     monkeypatch.setitem(sys.modules, "pooch", None)
-    with pytest.raises(ImportError, match=r"rawsky\[examples\]"):
+    with pytest.raises(ImportError, match=r"pip install \"pooch>=1.9\""):
         datasets.fetch("tiny")
 
 
-def test_the_shipped_registry_reads():
-    assert isinstance(datasets.names(), tuple)
+def test_a_url_pooch_cannot_use_is_not_called_a_hash_mismatch(server, monkeypatch, tmp_path):
+    monkeypatch.setenv("RAWSKY_DATA_URL", f"{tmp_path / 'served'}/")  # a folder, not a URL
+    with pytest.raises(ValueError) as e:
+        datasets.fetch("tiny")
+    assert "sha256" not in str(e.value) and "protocol" in str(e.value)
+
+
+def test_the_shipped_registry_names_the_eight_datasets():
+    assert datasets.names() == ("m42", "m42_30s", "m42_2s5", "horsehead", "horsehead_raw", "double_cluster", "pleiades",
+                                "m33")
     assert Path(datasets.REGISTRY_FILE).parent == Path(datasets.__file__).parent

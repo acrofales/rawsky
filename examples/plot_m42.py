@@ -14,9 +14,10 @@ One run of 192 x 20 s subs of the Orion Nebula's core, from calibration to a cle
 4. measure the sensor pattern that an undithered, drifting run smears into "walking noise" (`rawsky.pattern`).
 
 This example starts from raw subs and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 4 GB of temporary files,
-removed at the end.
+removed at the end (or, if a step fails, when Python exits).
 """
 
+import atexit
 import shutil
 import tempfile
 from pathlib import Path
@@ -37,6 +38,7 @@ DEC_DEG = -5.4  # M42
 EW_DEG = 84.8  # east-west on the sensor that night, degrees from +x: the full frame's plate solution (streaks.ew_angle)
 
 work = Path(tempfile.mkdtemp(prefix="rawsky_m42_"))
+atexit.register(shutil.rmtree, work, ignore_errors=True)  # also when a step fails
 siril.disk_guard(work)
 d = datasets.fetch("m42")
 names = [p.name.split(".")[0] for p in d.lights]

@@ -2,16 +2,18 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Small real datasets for the examples: raw subs or stacks from one night, fetched once and kept.
+"""Small real datasets for the examples: raw subs or stacks from one to a few nights, fetched once and kept.
 
 Each dataset is one zip, a rawsky GitHub release asset, named in ``datasets_registry.txt`` with its sha256.
 `fetch` downloads it with pooch, checks the hash, unpacks it next to the zip and reads its ``manifest.json``, which
-lists every file by kind (light, dark, flat, bias, stack, catalogue, gaia, mask) and says where and how the night was
-shot. A second `fetch` finds the files in the cache and downloads nothing.
+lists every file by kind (light, dark, flat, bias, stack, catalogue, gaia, mask) and says where and how it was shot.
+A second `fetch` finds the files in the cache and downloads nothing. The cache keeps each zip and its unpacked files
+(about 1.5 GB for all eight): an unzip cut off part way is redone from the kept zip.
 
 Assumes the release assets and the registry agree. Where it fails: a download cut off, or an asset changed after
 the registry was written, does not match the sha256 and raises, keeping nothing; with no network only datasets
-already in the cache can be fetched. Needs pooch (``pip install "rawsky[examples]"``).
+already in the cache can be fetched. Needs pooch 1.9 or later (the ``examples`` extra: ``pip install -e ".[examples]"``
+from a checkout).
 
 Usage:
 
@@ -20,8 +22,9 @@ Usage:
 >>> d = datasets.fetch("m42")
 >>> d.lights[:2], d.darks[:1], d.notes
 
-``RAWSKY_DATA_DIR`` moves the cache (default: the system's cache folder, under ``rawsky``); ``RAWSKY_DATA_URL``
-fetches from elsewhere, such as a local copy of the zips.
+``RAWSKY_DATA_DIR`` moves the cache (default: the system's cache folder, under ``rawsky``); zips already copied into
+it are checked and used, not downloaded. ``RAWSKY_DATA_URL`` downloads from another web server (an http, https or
+ftp URL ending in ``/``), such as ``python -m http.server`` run in a folder of the zips.
 """
 
 import json
@@ -91,13 +94,15 @@ def fetch(name: str) -> Dataset:
     try:
         import pooch
     except ImportError:
-        raise ImportError('rawsky.datasets needs pooch: pip install "rawsky[examples]"') from None
+        raise ImportError('rawsky.datasets needs pooch 1.9 or later: pip install "pooch>=1.9"') from None
     cache = Path(os.environ.get("RAWSKY_DATA_DIR") or pooch.os_cache("rawsky"))
     url = os.environ.get("RAWSKY_DATA_URL") or DATA_URL
     try:
         pooch.retrieve(f"{url}{name}.zip", f"sha256:{reg[name]}", fname=f"{name}.zip", path=cache,
                        processor=pooch.Unzip(), progressbar=False)
     except ValueError as e:
+        if "does not match the known hash" not in str(e):  # pooch's own words; anything else is not a hash problem
+            raise ValueError(f"dataset {name!r} from {url!r}: {e}") from None
         raise ValueError(f"dataset {name!r}: the download does not match its sha256 (cut off, or the file changed); "
                          f"nothing was kept in {cache}. Fetch again; if it persists, update rawsky. ({e})") from None
     root = cache / f"{name}.zip.unzip" / name

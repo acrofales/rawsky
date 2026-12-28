@@ -48,7 +48,8 @@ Windows (PowerShell):
    $env:RAWSKY_SIRIL = "C:\Program Files\Siril\bin\siril-cli.exe"   # this window only
    setx RAWSKY_SIRIL "C:\Program Files\Siril\bin\siril-cli.exe"     # new windows from now on
 
-Those examples write 1 to 5 GB of temporary files, removed when they finish.
+Those examples write 1 to 5 GB of temporary files, removed when they finish (after a failure, when Python exits), and refuse to start with less
+than 6 GB free on that drive.
 
 **StarNet.** rawsky doesn't depend on StarNet and never runs it, but a star layer and a starless layer from
 StarNet (or any star remover) are strongly recommended: stars and nebula are then coloured on their own and put back
@@ -68,9 +69,9 @@ stack before star removal (``img``), never on the star layer: StarNet redraws st
 doubled the measurement's scatter.
 
 **Data.** :func:`rawsky.datasets.fetch` downloads each example dataset once (a zip of a few tens to a few hundred MB),
-checks its hash and keeps it. The datasets are not published yet: until they are, ``fetch`` fails with a download
-error. ``RAWSKY_DATA_DIR`` moves the cache; ``RAWSKY_DATA_URL`` fetches from elsewhere, such as
-a local copy of the zips.
+checks its hash and keeps it with its unpacked files (about 1.5 GB for all eight). ``RAWSKY_DATA_DIR`` moves the
+cache; zips copied into it are checked and used instead of downloaded. ``RAWSKY_DATA_URL`` downloads from another web
+server (a URL ending in ``/``).
 
 A first measurement
 -------------------
@@ -100,7 +101,8 @@ Building these pages
 
 .. code-block:: text
 
-   pip install -e ".[docs,examples]"
+   pip install -e ".[docs]"
    sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
 
-Without ``RAWSKY_SIRIL`` the examples that need Siril are listed but not run.
+Without ``RAWSKY_SIRIL`` the examples that need Siril are listed but not run, even with ``siril-cli`` on your
+``PATH``: the build runs them only when asked to.

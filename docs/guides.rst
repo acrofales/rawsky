@@ -68,7 +68,8 @@ tracking errors. Haze or thin cloud dims a sub's stars and sky together; stacked
 
 **Fix.** :mod:`rawsky.subexp` measures the sky noise against the read noise from two lights and two darks of the same
 length and ISO, and tabulates what other sub lengths would cost. As a rule of thumb, once the sky's variance is about
-5 times the read variance, halving the sub costs only about 14 % more total exposure time for the same result.
+5 times the read variance, halving the sub costs only about 17 % more total exposure time for the same result
+(14 % of the time is lost to the extra read noise).
 :mod:`rawsky.transparency` measures each sub's stars against a reference sub and gives each sub the scale factor that
 puts it on one brightness scale, so that Siril's noise weighting weighs hazy subs down.
 
@@ -182,10 +183,11 @@ that share. Colour is only ever reduced, never added. Features too small for tha
 galaxy, are tested where a catalogue puts them (:func:`rawsky.agreement.at_positions`), with the same measurement at
 random positions as a *null test*.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_m33.py` uses two nights of the Triangulum Galaxy. It measures the
+**Example.** :ref:`sphx_glr_auto_examples_plot_m33.py` uses two independent stacks of the Triangulum Galaxy, one from two nights
+and one from a third. It measures the
 colour index *e* (below 0 pinker, above 0 greener) of the galaxy's star-forming regions, which glow pink in hydrogen
-light, against the galaxy's disk round them. On the first night the random positions read as far from 0 as the
-regions do, so that night alone shows nothing. On the second night the regions are 2.9 times their own uncertainty
+light, against the galaxy's disk round them. In the first stack the random positions read as far from 0 as the
+regions do, so that stack alone shows nothing. In the second the regions are 2.9 times their own uncertainty
 pinker than the disk, and 2.3 times from the random positions: a hint, not a firm detection.
 
 **Where it fails.** Anything both stacks share counts as real: a flat-field error, a gradient left in both, star

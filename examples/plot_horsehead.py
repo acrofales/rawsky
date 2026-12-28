@@ -17,9 +17,10 @@ Transparency (`rawsky.transparency`) is shown on M42 instead: this small field h
 measure in a 15 s sub, which tells one sub's haze to 3-4 %, no better than the change it looks for.
 
 This example starts from camera raws and needs Siril 1.4 (``RAWSKY_SIRIL``). It writes about 4.7 GB of temporary
-files, removed at the end.
+files, removed at the end (or, if a step fails, when Python exits).
 """
 
+import atexit
 import shutil
 import tempfile
 from pathlib import Path
@@ -33,6 +34,7 @@ from rawsky import datasets, siril, subexp
 from rawsky.debayer import bilinear
 
 work = Path(tempfile.mkdtemp(prefix="rawsky_horsehead_"))
+atexit.register(shutil.rmtree, work, ignore_errors=True)  # also when a step fails
 siril.disk_guard(work)
 
 # %%
