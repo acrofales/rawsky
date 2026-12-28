@@ -1,0 +1,23 @@
+name: audit
+# Checks installed dependencies against known vulnerabilities (pip-audit, from PyPA).
+# Kept apart from ci.yml so the weekly run doesn't run the whole test matrix.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"  # Mondays 06:00 UTC: new advisories appear without a push
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # same install as ci.yml, so the audit sees what the tests run on
+      - run: pip install -e ".[dev]" opencv-python-headless==5.0.0.93 pip-audit
+      # CVE-2026-137940: Pillow crash on crafted TIFFs through ImageMath; no fixed version yet.
+      # Pillow comes in only through colour-demosaicing (dev only), and nothing installed calls ImageMath.
+      # Remove the ignore once a fixed Pillow is released.
+      - run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
