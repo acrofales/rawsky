@@ -26,7 +26,8 @@ Small features (H II regions, knots, clusters) hold too few patches for a cell o
 them where a catalogue says they are: each feature's colour against the ring around it, in both stacks, pooled over
 the features, with random positions as the null. The catalogue gives positions only, never colour. On M33 (Relano
 et al. 2013, 64 of 119 bright H II regions measurable, two whole-night groups of 202 and 169 x 30 s): pinker than the disk by
-e -0.016 +- 0.009 and -0.023 +- 0.008, null within 1 sigma; region by region the 35 uncrowded regions' e
+e -0.016 +- 0.009 and -0.023 +- 0.008, random positions +0.022 +- 0.013 and +0.008 +- 0.011 (so the first group
+alone shows nothing; the second's regions stand 2.3 sigma from its null); region by region the 35 uncrowded regions' e
 excess repeats only weakly (r 0.32, scatter 0.18). On M31 (Azimlu et al. 2011, its brightest 10 %: 378 regions,
 nights of 10 and 12 Dec): pinker than the disk by e -0.029 +- 0.007 and -0.042 +- 0.005 and bluer by t +0.042 and
 +0.037, the 103 uncrowded regions' colour repeating (r 0.62 in t, 0.31 in e, scatter 0.10); null e within 2.0

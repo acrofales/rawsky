@@ -111,7 +111,6 @@ def test_find_noise_only():
     assert out.shape == (0, 6)
 
 
-
 def test_find_noise_with_a_large_masked_area():
     # a third of the frame without data (a bright nebula masked out) must not shrink the noise estimate: the filtered
     # image is nearly, not exactly, 0 there, and counting it made every bit of noise a "streak" (M42 crop, 45 a sub)

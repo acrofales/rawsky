@@ -139,7 +139,7 @@ print(f"{len(ref_xy)} reference stars; factors {min(factors.values()):.3f} to {m
       f"left at 1: {left_out or 'none'}")
 
 fig, ax = plt.subplots(figsize=(7, 3.2), layout="constrained")
-ax.plot([factors[n] for n in names], ".-")
+ax.plot([factors.get(n, np.nan) for n in names], ".-")  # gaps: subs Siril could not register
 ax.set(xlabel="sub (time order)", ylabel="scale factor", title="Transparency over the run (1 = as clear as the reference)")
 
 # %%
@@ -210,8 +210,8 @@ for ax, (n, (xa, ya, xb, yb, hw, snr)) in zip(axes, (found[-1], inner[0])):
 # %%
 # In the stack: every streak found, drawn on the stack, and what masking them changed. Each streak is in one sub of
 # 192, so it moves the stack by about 1/192 of its brightness, and the stacker's rejection already takes out the
-# brightest. In this field the masks change the stack by a small amount; in a deep stack near the celestial equator,
-# where a dozen satellites cross every sub, the faint ones add up to visible lines.
+# brightest. In this crop the masks change the stack by a small amount, below its noise; the deeper a stack, the
+# lower its noise, and the same faint streaks then stand out as lines.
 
 diff = (plain - clean)[..., 1]
 diff -= np.median(diff[cover])  # Siril normalises the two stacks a hair differently
@@ -277,6 +277,8 @@ model = np.zeros_like(clean)
 for i in used:
     model += factors[names[i]] * cv2.warpPerspective(bilinear(fix, bayer), H[i], clean.shape[1::-1])
 model /= len(used) * ADU
+
+
 def smooth(img):  # walking noise is fine diagonal streaking a few pixels wide: smoothed a little, it stands out
     return cv2.GaussianBlur(hp(img), (0, 0), 1.5)
 

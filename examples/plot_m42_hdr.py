@@ -77,12 +77,13 @@ shutil.rmtree(work)
 
 s = PsfSettings()
 sat = np.array([np.percentile(long_[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction  # the plateau
+sat_short = np.array([np.percentile(short[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction
 cover = (short != 0).all(2) & (long_ != 0).all(2)
 img, source, fits = hdr.merge([(short, t_short, n_short * t_short / 60), (long_, t_long, n_long * t_long / 60)], sat,
                               cover=cover)
 scale = fits[t_short][0]
 from_short = ((source == 0) & cover).mean()
-both_clip = int(((source == 0) & cover & (short > 0.75 * sat).any(2)).sum())  # brightest stars, clipped even at 2.5 s
+both_clip = int(((source == 0) & cover & (short > 0.75 * sat_short).any(2)).sum())  # brightest stars, clipped even at 2.5 s
 print(f"2.5 s stack x {scale:.3f} matches the 30 s one ({t_long / t_short:.0f}x the exposure); "
       f"{100 * from_short:.2f} % of the frame taken mostly from it; {both_clip} pixels clipped in both")
 
@@ -95,7 +96,6 @@ glow = cv2.GaussianBlur(np.where(cover, long_[..., 1], 0), (0, 0), 25)  # the br
 core = np.unravel_index(np.argmax(glow), cover.shape)
 box = np.s_[max(core[0] - 150, 0):core[0] + 150, max(core[1] - 150, 0):core[1] + 150]
 sky = np.array([np.percentile(img[..., c][cover], 1) for c in range(3)])  # the faintest glow: light pollution
-sat_short = np.array([np.percentile(short[..., c], s.sat_percentile) for c in range(3)]) * s.sat_fraction
 
 
 def show(ax, im, title, clip_level):

@@ -38,6 +38,8 @@ On the stacks:
 - `rawsky.siril`: write and read FITS the way Siril expects (top-down arrays),
   read its registration, place sky coordinates on a frame, run scripts and fail
   loudly when a flag is ignored.
+- `rawsky.datasets`: download the example datasets (small real subsets) and
+  check them against their sha256.
 
 Stretching and a stacker are out of scope. Each module's docstring gives its
 method, assumptions, failure cases and usage (`help(rawsky.streaks)`).

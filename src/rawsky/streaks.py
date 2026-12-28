@@ -64,6 +64,7 @@ _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown 
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
 _SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
 #                                             within its length x this, is the same streak
+_EDGE_TOLERANCE_PX = 0.5  # a filter line counts as lying on data with at most this much of it (px) on no data
 _HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]. Checked on
 # the 1031 masks of a 192-sub M42 night: of 683 clear streak pieces one is half outside its mask, 0.05 % of all
 # streak light is left unmasked
@@ -133,7 +134,7 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
         t = cv2.blur(cv2.warpAffine(q, A, (D, D)), (k, 1))
         # noise from pixels whose filter line lies on data: where it runs off the frame or into a no-data area, the
         # filter averages in zeros and reads low, which shrinks the noise and turns noise into "streaks"
-        full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > 1 - 0.5 / k  # under half a pixel of no data
+        full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > 1 - _EDGE_TOLERANCE_PX / k
         s = mad0(t[full]) if full.any() else mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
@@ -179,7 +180,7 @@ def find(
     The rows go straight into `write_sidecar`, `mask` and `apply_zero`. Strongest streaks first; each round masks
     what it found and looks again, so a bright streak's filter wings do not become detections.
 
-    The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
+    The defaults were set on the M42 subs (G9, 62 mm f/6 refractor, 1.896 "/px); z is chosen below.
 
     Parameters
     ----------
@@ -197,6 +198,8 @@ def find(
         a missed one leaves a line in the stack. An earlier noise estimate, which also counted filter lines running
         off the frame or into no-data areas, read snr 3-4 % high on a full G9 frame (12-17 % on a 1200 px crop, and
         about 45 false streaks a sub with a third of a crop masked): z 6 then behaved as z 5.5 does now.
+        z stays 6 (the author's choice, Dec 2026): a quarter of z 5.5's false streaks, for finding 65 instead of
+        88 % of the faintest (0.7x) ones. Lower it for a deep stack near the celestial equator, where those add up.
     tilt_deg, tilt_step_deg
         angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
         satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;

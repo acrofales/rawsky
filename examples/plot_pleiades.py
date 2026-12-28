@@ -32,9 +32,10 @@ print(d.notes)
 #
 # The defaults are a light touch: they take out only rays well above the noise, near the brightest stars, because
 # every pixel changed is a pixel that can go wrong. To show the method clearly this example is bolder: rays are
-# followed down to 0.3 sky sigma instead of 1, stars with a clipped core of 3 px are treated instead of 6, every
-# positive ray is taken out (``ray_sigma=0``), and the median over angle is wider (10 px of arc instead of 6). Wider
-# still, and the median over angle starts taking the nebula's striations with the rays.
+# followed down to 0.3 sky sigma instead of 1 and out to 400 px from the star instead of 250, stars whose clipped
+# core reaches 3 px from their centre are treated instead of 6, every positive ray is taken out (``ray_sigma=0``),
+# and the median over angle is wider (10 px of arc instead of 6). Wider still, and the median over angle starts
+# taking the nebula's striations with the rays.
 
 stars = gaia.stars(header, img.shape, g_max=15, epoch=Time(header["DATE-OBS"]), cache=d.gaia[0])
 model = Psf.measure(img, stars[stars["g"] <= 13], PsfSettings())

@@ -23,8 +23,8 @@ Usage:
 >>> d.lights[:2], d.darks[:1], d.notes
 
 ``RAWSKY_DATA_DIR`` moves the cache (default: the system's cache folder, under ``rawsky``); zips already copied into
-it are checked and used, not downloaded. ``RAWSKY_DATA_URL`` downloads from another web server (an http, https or
-ftp URL ending in ``/``), such as ``python -m http.server`` run in a folder of the zips.
+it are checked and used, not downloaded. ``RAWSKY_DATA_URL`` downloads from another web server (a URL pooch can download
+from, ending in ``/``), such as ``python -m http.server`` run in a folder of the zips.
 """
 
 import json
@@ -83,7 +83,8 @@ def fetch(name: str) -> Dataset:
         One of `names`.
 
     Raises ValueError for an unknown name, a download that does not match its sha256 (nothing is kept), or a
-    manifest with an unknown kind of file; ImportError without pooch.
+    manifest with an unknown kind of file; ImportError without pooch; FileNotFoundError or KeyError for a zip that is
+    not a rawsky dataset (no ``manifest.json``, or one without ``files`` and ``kind``).
 
     >>> d = fetch("horsehead")
     >>> len(d.lights), d.site

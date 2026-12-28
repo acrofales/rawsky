@@ -22,8 +22,8 @@ different pixels in every sub and add up in the stack.
 
 **Fix.** :mod:`rawsky.streaks` subtracts the stack from each aligned sub, which leaves only what changed between subs,
 and searches what is left for lines of the expected length and direction. Because both are known in advance, it finds
-streaks fainter than a single pixel's noise: on 24 real subs it found 123 short streaks, none of which a
-general-purpose trail finder (``acstools.findsat_mrt``) found. The streak pixels are set to exactly 0,
+streaks fainter than a single pixel's noise: on 24 real full-frame subs it found 123 short streaks, none of which a
+general-purpose trail finder (``acstools.findsat_mrt``) found (the example below runs on a crop, so it finds fewer). The streak pixels are set to exactly 0,
 which Siril treats as missing data, and the subs are stacked again.
 
 *How.* The difference between sub and stack is divided by the local noise (measured in 16 px blocks, so bright nebula
@@ -219,7 +219,8 @@ changed pixel can go wrong; the example uses bolder settings, which it names, so
 
 **Where it fails.** A real nebula filament that points straight at a star is removed along with the rays. Rays
 inside a star's clipped core are left. A star inside bright nebula is given a reach well past its actual rays. By
-default only stars whose clipped core is at least 6 px across are picked (``RayFindSettings.min_clip_px``): rays on
+default only stars whose clipped core reaches at least 6 px from the star's centre are picked
+(``RayFindSettings.min_clip_px``): rays on
 fainter stars are left unless you lower it.
 
 Which colour is real? (agreement, at_positions)
