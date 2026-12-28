@@ -60,7 +60,7 @@ def stretch(rgb):
     return np.clip(np.arcsinh(x * 30) / np.arcsinh(30), 0, 1)
 
 
-fig, axes = plt.subplots(4, 3, figsize=(9, 12))
+fig, axes = plt.subplots(4, 3, figsize=(9, 12), layout="constrained")
 for row, s in zip(axes, todo[:4]):
     r = int(min(s["r_out"], 250))
     y0, x0 = int(s["y"]), int(s["x"])
@@ -74,4 +74,3 @@ for ax, t in zip(axes[0], ("stack", "rays removed", "what was taken out")):
     ax.set_title(t)
 for ax in axes.flat:
     ax.set(xticks=[], yticks=[])
-fig.tight_layout()

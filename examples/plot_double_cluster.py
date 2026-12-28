@@ -58,13 +58,12 @@ def stretch(rgb, gains=(1, 1, 1)):
 
 
 box = np.s_[350:850, 650:1150]
-fig, axes = plt.subplots(1, 2, figsize=(9, 4.6))
+fig, axes = plt.subplots(1, 2, figsize=(9, 4.6), layout="constrained")
 panels = ((img, result.gains, "stack, Sun-like stars white"),
           (result.image, (1, 1, 1), "stars painted in their measured colour"))  # result.image is on that white already
 for ax, (im, gains, title) in zip(axes, panels):
     ax.imshow(stretch(im[box], gains))
     ax.set(title=title, xticks=[], yticks=[])
-fig.tight_layout()
 
 # %%
 # Single stars from blue to red, as Gaia orders them (BP-RP under each). In the stack the hot stars sit in a blue halo
@@ -89,7 +88,7 @@ def stamp(im, gains, x, y):
     return np.sqrt(np.clip(x / x.max(), 0, 1))  # each star to its own peak: its colour, not its brightness
 
 
-fig, axes = plt.subplots(2, len(pick), figsize=(1.6 * len(pick), 3.6))
+fig, axes = plt.subplots(2, len(pick), figsize=(1.6 * len(pick), 3.6), layout="constrained")
 for k, i in enumerate(pick):
     s = scored[i]
     axes[0, k].imshow(stamp(img, result.gains, s["x"], s["y"]))
@@ -99,4 +98,3 @@ axes[0, 0].set_ylabel("stack")
 axes[1, 0].set_ylabel("painted")
 for ax in axes.flat:
     ax.set(xticks=[], yticks=[])
-fig.tight_layout()

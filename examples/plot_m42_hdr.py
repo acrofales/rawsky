@@ -106,8 +106,7 @@ def show(ax, im, title, clip_level):
     ax.set(title=title, xticks=[], yticks=[])
 
 
-fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
+fig, axes = plt.subplots(1, 3, figsize=(13, 4.6), layout="constrained")
 show(axes[0], long_[box], "30 s stack (core clipped)", sat)
 show(axes[1], short[box] * scale, "2.5 s stack, scaled", sat_short * scale)
 show(axes[2], img[box], "merged", sat_short * scale)
-fig.tight_layout()

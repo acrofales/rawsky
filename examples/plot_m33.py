@@ -58,11 +58,10 @@ def boost(rgb, k=2.5):  # a strong saturation boost, which shows noise colour as
 
 
 disk = np.s_[515:1115, 600:1400]  # the inner disk and arms
-fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), layout="constrained")
 for ax, im, t in zip(axes, (mean, clean), ("average of both nights", "colour both nights agree on")):
     ax.imshow(boost(stretch(im[disk], mean)))
     ax.set(title=t + ", saturation x2.5", xticks=[], yticks=[])
-fig.tight_layout()
 
 # %%
 # H II regions at Relano et al. (2013) positions: each region against the ring of disk round it, pooled, in both
@@ -79,9 +78,8 @@ for i, night in enumerate(("7+8 Dec", "9 Dec")):
     print(f"{night}: e excess {p.excess[i, 1]:+.3f} +- {p.sigma[i, 1]:.3f} (null {p.null_excess[i, 1]:+.3f} +- "
           f"{p.null_sigma[i, 1]:.3f}), {p.used.sum()} of {len(rows)} regions measured")
 
-fig, ax = plt.subplots(figsize=(6, 4))
+fig, ax = plt.subplots(figsize=(6, 4), layout="constrained")
 ax.imshow(stretch(mean, mean)[..., 1], cmap="gray")
 for xi, yi, ri, u in zip(x, y, radius, p.used):
     ax.add_patch(plt.Circle((xi, yi), ri, fill=False, color="tab:red" if u else "tab:gray", lw=0.8))
 ax.set(title="Relano 2013 H II regions (red: measured)", xticks=[], yticks=[])
-fig.tight_layout()

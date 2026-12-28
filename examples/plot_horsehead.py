@@ -60,13 +60,12 @@ for iso, (l1, l2, d1, d2) in {800: (0, 1, 4, 5), 1600: (2, 3, 6, 7)}.items():
     r = reads[iso]
     print(f"ISO {iso}: sky {r.sky_adu:.0f} ADU, sky variance / read variance {r.ratio:.1f}")
 
-fig, ax = plt.subplots(figsize=(6, 3.6))
+fig, ax = plt.subplots(figsize=(6, 3.6), layout="constrained")
 for iso, r in reads.items():
     rows = r.table()
     ax.plot([row.sub for row in rows], [100 * row.time_lost for row in rows], "o-", label=f"ISO {iso} (ratio {r.ratio:.1f})")
 ax.set(xlabel="sub length (s)", ylabel="exposure time lost to read noise (%)", title="Shorter subs pay in read noise")
 ax.legend()
-fig.tight_layout()
 
 # %%
 # Calibrate, debayer, register
@@ -143,13 +142,12 @@ def hp_noise(img):  # robust spread of the fine detail: channel mean minus its G
 ba = hp_noise(stack["B"]) / hp_noise(stack["A"])
 print(f"half stacks: A {len(half['A'])} subs, B {len(half['B'])}; noise B / A {ba:.3f}")
 
-fig, ax = plt.subplots(figsize=(5.5, 3.8))
+fig, ax = plt.subplots(figsize=(5.5, 3.8), layout="constrained")
 n = np.array(checkpoints)
 ax.loglog(n, noise, "o", label="measured (A - B)")
 ax.loglog(n, noise[0] / np.sqrt(n), "-", color="0.5", label="1 / sqrt(n)")
 ax.set(xlabel="subs per half", ylabel="noise per pixel (green, 0-1 scale)", title="Noise falls as subs go in")
 ax.legend()
-fig.tight_layout()
 
 # %%
 # One sub against the stack of all 105, with the same stretch: Alnitak, the Flame below it, and at the upper right
@@ -163,12 +161,11 @@ DAYLIGHT = np.array([2.359, 0.939, 1.562]) / 0.939
 full = (stack["A"] + stack["B"]) / 2
 sky = np.median(full[cover], axis=0)  # per channel: the city sky's glow goes to black
 spread = mad_std(full[cover][:, 1]) * DAYLIGHT[1]  # one scale for all channels: the green sky noise
-fig, axes = plt.subplots(1, 2, figsize=(10, 5))
+fig, axes = plt.subplots(1, 2, figsize=(10, 5), layout="constrained")
 for ax, im, t in zip(axes, (one, full), (f"one 15 s sub ({names[ref]})", f"all {len(order)} subs")):
     top = np.array([np.percentile(im[..., c][cover], 99.999) for c in range(3)])  # Alnitak clips
     cap = ((0.98 * top - sky) * DAYLIGHT).min()  # clipped in every channel: white after the white balance, not pink
     x = np.clip((im - sky) * DAYLIGHT, 0, cap) / spread
     ax.imshow(np.clip(np.arcsinh(x / 2) / np.arcsinh(400), 0, 1))
     ax.set(title=t, xticks=[], yticks=[])
-fig.tight_layout()
 shutil.rmtree(work)

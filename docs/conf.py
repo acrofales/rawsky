@@ -2,22 +2,37 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Sphinx configuration. Build: sphinx-build -W --keep-going -b html docs docs/_build/html"""
+"""Sphinx configuration. Build: sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html"""
 
 import os
 
 import pooch
+from sphinx_gallery.scrapers import matplotlib_scraper
 
 project = "rawsky"
 author = "acrofales"
 copyright = "2026, rawsky contributors"
 pooch.get_logger().setLevel("WARNING")  # the examples' download messages name local folders
 
+
+
+class _TightScraper:
+    """sphinx-gallery's matplotlib scraper, saving with bbox_inches="tight": with square images, both tight and
+    constrained layout can leave a title a pixel or two above the figure's top edge."""
+
+    def __repr__(self):  # sphinx-gallery keys its cache on the config's repr
+        return "_TightScraper"
+
+    def __call__(self, *args, **kwargs):
+        return matplotlib_scraper(*args, bbox_inches="tight", **kwargs)
+
+
 extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx.ext.viewcode", "sphinx_gallery.gen_gallery"]
 _SIRIL_EXAMPLES = ("plot_m42", "plot_m42_hdr", "plot_horsehead")  # start from raw subs: they need Siril
 sphinx_gallery_conf = {
     "examples_dirs": "../examples",
     "gallery_dirs": "auto_examples",
+    "image_scrapers": (_TightScraper(),),
     # executed: every plot_ example, or without Siril all but those (listed with their code, no figures)
     # matched against the path: either separator, for Windows
     "filename_pattern": r"[\\/]plot_" if os.environ.get("RAWSKY_SIRIL") else rf"[\\/](?!{'|'.join(_SIRIL_EXAMPLES)})plot_",

@@ -91,13 +91,12 @@ near_clipped = cv2.dilate((cfa > SAT_FRACTION * cfa.max()).astype(np.uint8), np.
 y, x = np.unravel_index(np.argmax(np.where(peak & ~near_clipped, blur, 0)), blur.shape)  # brightest star clear of clipping
 zoom = np.s_[max(y - 20, 0):y + 20, max(x - 20, 0):x + 20]
 sky = np.median(rgb[zoom], axis=(0, 1))  # the nebula round the star
-fig, axes = plt.subplots(1, 2, figsize=(8, 4))
+fig, axes = plt.subplots(1, 2, figsize=(8, 4), layout="constrained")
 axes[0].imshow(cfa[zoom], cmap="gray")
 star = (rgb[zoom] - sky) / sky  # channels balanced on the sky round the star
 axes[1].imshow(np.clip(star / star.max(), 0, 1))
 for ax, t in zip(axes, (f"calibrated sub, one colour per pixel ({bayer})", "debayered")):
     ax.set(title=t, xticks=[], yticks=[])
-fig.tight_layout()
 
 # Siril registers the subs on their green channel (a third of the disk of full colour) and gives each sub's
 # transformation onto the reference sub.
@@ -139,10 +138,9 @@ for n in left_out:
 print(f"{len(ref_xy)} reference stars; factors {min(factors.values()):.3f} to {max(factors.values()):.3f}; "
       f"left at 1: {left_out or 'none'}")
 
-fig, ax = plt.subplots(figsize=(7, 3.2))
+fig, ax = plt.subplots(figsize=(7, 3.2), layout="constrained")
 ax.plot([factors[n] for n in names], ".-")
 ax.set(xlabel="sub (time order)", ylabel="scale factor", title="Transparency over the run (1 = as clear as the reference)")
-fig.tight_layout()
 
 # %%
 # Satellite streaks
@@ -198,7 +196,7 @@ def hp(img):  # fine detail of the green channel: what streaks and walking noise
 found = [(n, row) for n, v in lines.items() for row in v]
 found.sort(key=lambda nr: nr[1][5])
 inner = [(n, r) for n, r in found if 150 < (r[0] + r[2]) / 2 < shape[1] - 150 and 150 < (r[1] + r[3]) / 2 < shape[0] - 150]
-fig, axes = plt.subplots(1, 2, figsize=(9, 4.8))
+fig, axes = plt.subplots(1, 2, figsize=(9, 4.8), layout="constrained")
 for ax, (n, (xa, ya, xb, yb, hw, snr)) in zip(axes, (found[-1], inner[0])):
     cx, cy = (xa + xb) / 2, (ya + yb) / 2
     y1, x1 = int(np.clip(cy - 150, 0, shape[0] - 300)), int(np.clip(cx - 150, 0, shape[1] - 300))
@@ -207,7 +205,6 @@ for ax, (n, (xa, ya, xb, yb, hw, snr)) in zip(axes, (found[-1], inner[0])):
     for side in (-1, 1):
         ax.plot([xa - x1 + side * u[0], xb - x1 + side * u[0]], [ya - y1 + side * u[1], yb - y1 + side * u[1]], "r-", lw=0.8)
     ax.set(title=f"sub {n}: signal-to-noise {snr:.0f}", xticks=[], yticks=[])
-fig.tight_layout()
 
 # %%
 # In the stack: every streak found, drawn on the stack, and what masking them changed. Each streak is in one sub of
@@ -222,7 +219,7 @@ print(f"masking changed the stack by up to {ADU * np.abs(diff[cover]).max():.2f}
 lim = 3 * mad_std(hp(plain)[cover])
 changed = np.abs(diff[cover]) > 1e-3 / ADU
 lim_diff = np.percentile(np.abs(diff[cover][changed]), 90) if changed.any() else lim  # the changed pixels
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.6))
+fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), layout="constrained")
 axes[0].imshow(hp(plain), cmap="gray", vmin=-lim, vmax=lim)
 for n, (xa, ya, xb, yb, *_) in found:
     axes[0].plot([xa, xb], [ya, yb], "r-", lw=0.8)
@@ -231,7 +228,6 @@ axes[1].imshow(diff, cmap="gray", vmin=-lim_diff, vmax=lim_diff)
 axes[1].set_title(f"what the masks changed, {lim / lim_diff:.0f}x brighter")
 for ax in axes:
     ax.set(xticks=[], yticks=[])
-fig.tight_layout()
 
 # %%
 # Walking noise
@@ -288,11 +284,10 @@ lim = 3 * mad_std(smooth(clean)[cover])
 lim_model = 3 * mad_std(smooth(model)[cover])
 print(f"walking noise in the stack: {ADU * mad_std(model[cover]):.3f} ADU rms, "
       f"against {ADU * mad_std(hp(clean)[cover]):.3f} ADU of fine detail and noise")
-fig, axes = plt.subplots(1, 3, figsize=(13, 4.6))
+fig, axes = plt.subplots(1, 3, figsize=(13, 4.6), layout="constrained")
 panels = ((clean, lim, "stack"), (model, lim_model, f"walking noise, {lim / lim_model:.0f}x brighter"),
           (clean - model, lim, "stack minus walking noise"))
 for ax, (im, v, t) in zip(axes, panels):
     ax.imshow(smooth(im)[box], cmap="gray", vmin=-v, vmax=v)
     ax.set(title=t, xticks=[], yticks=[])
-fig.tight_layout()
 shutil.rmtree(work)

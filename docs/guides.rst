@@ -26,6 +26,15 @@ streaks fainter than a single pixel's noise: on 24 real subs it found 123 short 
 general-purpose trail finder (``acstools.findsat_mrt``) found. The streak pixels are set to exactly 0,
 which Siril treats as missing data, and the subs are stacked again.
 
+*How.* The difference between sub and stack is divided by the local noise (measured in 16 px blocks, so bright nebula
+with more noise does not read as signal). The expected streak length is the satellites' drift during one sub: the
+sky turns 15 arcseconds per second, shortened by the cosine of the target's declination, divided by the pixel scale.
+The search is a *matched filter*: the image is averaged along lines of exactly that length, at each angle near
+east-west, which adds up a streak's faint light along its length while the noise averages down. Any
+place where that average stands more than 6 times its own noise above zero is a streak (``z``). Angles up to 9
+degrees off east-west are searched (``tilt_deg``), which covers a small rotation left in the alignment. Each streak is masked
+as a band a few pixels wide, wider for brighter streaks.
+
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` (the Orion Nebula, 192 subs of 20 s) finds the streaks, shows
 the strongest and the faintest in their own subs, and the stack before and after masking them.
 
@@ -48,6 +57,13 @@ smears that fixed pattern into lines along the drift.
 calibrated sub, which leaves noise plus the sensor pattern, and averages that over all the subs. Only the part that
 the odd-numbered and the even-numbered subs agree on is kept (*k* says how well they agree): that is the pattern, not
 noise. It is added to the master dark, and the subs are calibrated again with it.
+
+*How.* Siril's registration says where each sub sat on the sensor, so the stack can be shifted and rotated back onto
+the sensor's pixels and subtracted; the sky cancels and noise plus pattern remain. Stars, streaks and bright nebula
+are masked first, because they never cancel exactly. The residuals are averaged separately over the odd-numbered and
+the even-numbered subs. Their noise is independent, so it averages out of their product: *k* is the mean of that
+product over the mean square of the combined average, the share of the average that is real pattern. The pattern is
+the average times *k*, and each pixel is trusted less the fewer subs measured it.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` measures the pattern on 192 subs. Its last figure shows the
 stack, the walking noise rebuilt from the pattern (brightened to be seen), and the stack with it subtracted. In that
@@ -73,6 +89,15 @@ length and ISO, and tabulates what other sub lengths would cost. As a rule of th
 :mod:`rawsky.transparency` measures each sub's stars against a reference sub and gives each sub the scale factor that
 puts it on one brightness scale, so that Siril's noise weighting weighs hazy subs down.
 
+*How.* Subtracting two lights of the same length removes everything they share (sky glow, stars, the sensor's fixed
+pattern) and leaves the noise of both, sqrt(2) times one light's; two darks give the read noise the same way. The noise is a robust
+spread (the median absolute deviation), so stars barely move it. The sky's share is the light's noise squared minus
+the dark's. Shorter subs in the same total time add one more read noise each: the noise grows by
+sqrt(1 + 1 / (ratio x t / t0)) / sqrt(1 + 1 / ratio), with *ratio* the sky variance over the read variance at the
+measured length t0. For transparency, each star's light is the sum inside a circle minus the sky round it (aperture
+photometry, from photutils); a sub's transparency is the median, over the stars, of its flux over the reference
+sub's flux for the same star.
+
 **Examples.** :ref:`sphx_glr_auto_examples_plot_horsehead.py` measures, under a light-polluted sky, a sky variance
 8.0 times the read variance at ISO 800 and 12.4 times at ISO 1600: both sky-limited. :ref:`sphx_glr_auto_examples_plot_m42.py` measures the
 transparency of 192 subs.
@@ -96,6 +121,12 @@ well exposed, then fills the long stack's clipped areas from the short stack sca
 transitions. Tested on artificial pairs cut from real stacks of four targets, where the right answer is known, the
 measured factor was within 2 % of it.
 
+*How.* The factor is a straight-line fit between the two stacks' green pixels that are unclipped in both and bright
+in the long stack. The noisier short stack is the variable being fitted, and the pixels are chosen by the long
+stack's brightness: fitted the other way round, the short stack's noise biases the factor (on M42, 13.23 instead of
+12.77). The long stack's weight then falls smoothly from 1 to 0 as its pixels approach clipping, and where it falls
+the scaled short stack takes over, so no seam shows; elsewhere the long stack is used as it is.
+
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42_hdr.py` merges stacks of 30 s and 2.5 s subs of the Orion
 Nebula's core: the four bright stars at its centre (the Trapezium), lost in the long stack, come back.
 
@@ -114,6 +145,12 @@ debayering methods shift star colours (3-13 % too red), and white-balancing befo
 
 **Fix.** :func:`rawsky.debayer.bilinear` debayers the calibrated subs, before Siril aligns and stacks them. It keeps
 each star's total light in every channel, so its colour is preserved.
+
+*How.* Each missing colour at a pixel is the average of the nearest pixels that recorded it (bilinear interpolation,
+the standard kernels; Losson et al. 2010). Averaging is linear and does not depend on the other colours, so a star's
+total light in each channel comes out the same as the light that channel's pixels recorded. Every Siril debayer,
+including the one it calls bilinear, rebuilds red and blue from the green detail and assumes colour changes slowly
+across a few pixels; a star is only 2-3 pixels across, so its colour is pulled towards the sky's.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py`, first figure: one calibrated sub, one colour per pixel, and
 the same sub debayered.
@@ -136,6 +173,15 @@ Gaia star catalogue gives, separating neighbours in crowded fields, takes white 
 and paints each star in its measured colour. :func:`rawsky.stars.checks.report_card` scores the result against
 Gaia's own colours (*Gaia BP-RP*). Gaia only says where the stars are and which are Sun-like: every colour is
 measured on your image.
+
+*How.* Star positions come from Gaia DR3 (Gaia Collaboration, Vallenari et al. 2023), moved to the date of the image.
+Each channel's *PSF*, the shape every star has in that colour, is measured on the image: its core from faint isolated
+stars stacked together at each point of a grid (the shape changes across the field), its far halo from the brightest
+stars. Then all stars are fitted at once at their known positions with those shapes, one linear least-squares solve
+per channel, so each pixel's light is shared out between the stars that sent it. Each star's light is its fitted
+amount plus whatever the fit left over close to it, which holds what the average shape got wrong about that star.
+White is set so that stars with the Sun's colour come out neutral. Stars whose Gaia colours are themselves blended are
+flagged with Gaia's own test (Riello et al. 2021).
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_double_cluster.py` (a pair of star clusters in Perseus) scores 729
 stars: 0.9 % come out on the wrong side of white, and the measured and Gaia colours rank the stars almost the same
@@ -160,6 +206,13 @@ bright stars can look much like them, so blurring, or a star mask that hides the
 angle and long in distance, and removes only that. :func:`rawsky.stars.rays.find_ray_stars` picks the stars that
 have rays and how far they reach.
 
+*How.* In the unwrapped image (rows are angle, columns distance from the star) the star's smooth halo is the same at
+every angle, so subtracting the median over a few degrees of angle at each distance removes it and leaves the rays.
+Taking the median of that along distance then keeps what runs straight out from the star and drops field stars and
+trails that cross it. Rays fainter than a few times their own noise are dropped, no pixel loses more than its own
+light, and the rays are mapped back onto the image and subtracted. The same unwrap-and-median idea finds diffraction
+spikes in survey images (Diego et al. 2024).
+
 **Example.** :ref:`sphx_glr_auto_examples_plot_pleiades.py` (the Pleiades star cluster and the reflection nebula
 round it) shows the stack, the rays removed, and what was taken out. The defaults are a light touch, because every
 changed pixel can go wrong; the example uses bolder settings, which it names, so the effect shows clearly.
@@ -183,6 +236,14 @@ that share. Colour is only ever reduced, never added. Features too small for tha
 galaxy, are tested where a catalogue puts them (:func:`rawsky.agreement.at_positions`), with the same measurement at
 random positions as a *null test*.
 
+*How.* Both stacks are blurred at a series of scales, and at each scale two colour indices are taken: blue against
+red, and green against pink. The colour that appears between two neighbouring scales is one *band*. Pixels are
+grouped by brightness, because faint parts are noisier. In each band and brightness group, the correlation r between
+the two stacks is the share of the band that both contain; in their average the real share is 2r / (1 + r), the
+Spearman-Brown formula (Spearman 1910; Brown 1910). For catalogue positions, each region's colour inside a small
+circle is compared with a ring of the galaxy round it, and the same is done at random positions in the galaxy to see
+how far from zero chance alone reads.
+
 **Example.** :ref:`sphx_glr_auto_examples_plot_m33.py` uses two independent stacks of the Triangulum Galaxy, one from two nights
 and one from a third. It measures the
 colour index *e* (below 0 pinker, above 0 greener) of the galaxy's star-forming regions, which glow pink in hydrogen
@@ -194,3 +255,17 @@ pinker than the disk, and 2.3 times from the random positions: a hint, not a fir
 halos outside the star mask. Two nights catch more of this than odd and even subs of one night, which share the sky,
 the flats and the calibration frames. The colour at the largest scale is not tested, so an overall colour cast
 passes through. Brightness levels with too few independent patches get no measurement.
+
+References
+----------
+
+- Brown, W. 1910, Some experimental results in the correlation of mental abilities, British Journal of Psychology 3,
+  296.
+- Diego, J. M., et al. 2024, arXiv:2401.16473.
+- Gaia Collaboration, Vallenari, A., et al. 2023, Gaia Data Release 3: Summary of the content and survey properties,
+  A&A 674, A1.
+- Losson, O., Macaire, L., & Yang, Y. 2010, Comparison of color demosaicing methods, Advances in Imaging and Electron
+  Physics 162, 173.
+- Relaño, M., et al. 2013, A&A 552, A140 (the H II regions of M33 used in the example).
+- Riello, M., et al. 2021, Gaia Early Data Release 3: Photometric content and validation, A&A 649, A3.
+- Spearman, C. 1910, Correlation calculated from faulty data, British Journal of Psychology 3, 271.

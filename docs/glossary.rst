@@ -19,6 +19,19 @@ Glossary
       The mapping from pixel positions to sky coordinates, written into the image's header by a plate solver
       (Siril, ASTAP, astrometry.net). rawsky uses it to find where catalogue stars fall on the image.
 
+   matched filter
+      Searching for a shape you know in advance by averaging the image over exactly that shape at every position:
+      the shape's light adds up while the noise averages down, so it is found far below the noise of one pixel.
+      :mod:`rawsky.streaks` averages along lines of the expected streak length.
+
+   PSF
+      Point spread function: the shape a point of light, such as a star, takes in the image, set by the optics,
+      focus and seeing. Every star in one area of an image has the same PSF, only brighter or fainter.
+
+   band
+      In :mod:`rawsky.agreement`, the colour that appears between two neighbouring blur scales: the colour detail of
+      roughly one size, measured separately from the others.
+
    sky sigma
       How much the empty sky's brightness jumps from pixel to pixel: its noise, measured robustly so stars do not
       count. "5 sigma" means five times that noise above the sky, which is how bright something has to be before
