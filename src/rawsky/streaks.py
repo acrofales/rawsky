@@ -13,11 +13,12 @@ the stacker's sigma clip, yet they add up to visible lines in a deep stack.
 How: `residual` subtracts the stack from the registered sub and scales it to local noise, so the sky cancels and
 only what changes between subs is left. `find` is a matched filter on that residual: it averages along lines of
 the known length, at angles within `tilt_deg` of east-west, and keeps the peaks above `z` sigma. Knowing direction
-and length is what makes it sensitive: on 24 M42 subs it found streaks at 0.7x the pixel noise 88 % of the time.
+and length is what makes it sensitive: on 24 M42 subs, at the default z 6, it found fake streaks of 0.7x the pixel
+noise 65 % of the time and all of those at 1x (88 % at 0.7x with z 5.5).
 
 What it is not for: trails that cross the frame at any angle (low-orbit satellites, aircraft). Bright ones are
 removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Radon Transform, STScI). The two
-are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
+are complementary: on the same 24 subs findsat_mrt found none of the 123 short streaks this module found, and it
 needs a trail of about half the frame width before it sees one.
 
 Where it fails: a wrong `length_px` (pixel scale or exposure) or `ew_deg` (a large registration rotation left out,
@@ -61,7 +62,6 @@ _NOISE_SMOOTH_BLOCKS = 5  # the block noise map is median-smoothed over this man
 _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown by this square: their edges are unreliable
 # find (half-resolution pixels, where noted)
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
-_FULL_SUPPORT = 0.99  # share of a pixel's filter line that must be data for it to enter the noise estimate
 _SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
 #                                             within its length x this, is the same streak
 _HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]. Checked on
@@ -133,7 +133,7 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
         t = cv2.blur(cv2.warpAffine(q, A, (D, D)), (k, 1))
         # noise from pixels whose filter line lies on data: where it runs off the frame or into a no-data area, the
         # filter averages in zeros and reads low, which shrinks the noise and turns noise into "streaks"
-        full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > _FULL_SUPPORT
+        full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > 1 - 0.5 / k  # under half a pixel of no data
         s = mad0(t[full]) if full.any() else mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
@@ -190,12 +190,13 @@ def find(
     length_px
         streak length, `geo_length_px` (the filter length; a wrong value costs sensitivity).
     z
-        detection threshold in sigma of the filtered image. On the M42 subs, searching where no geostationary streak
-        runs gave false streaks per sub of 2.7 at z 6, 1.1 at 6.5 and 0.3 at 7 (6.1 and 0.7 at tilt_deg 18). A false
-        streak only blanks ~0.004 % of a sub; a missed one leaves a line in the stack, so 6 errs on the masking side.
-        Those rates were measured with an earlier noise estimate that also counted filter lines running off the frame
-        or into no-data areas: on a full G9 frame it read snr 3-4 % high (z 6 then is about z 5.8 now), on a 1200 px
-        crop 12-17 %, and with a third of a crop masked (bright nebula) it found about 45 false streaks a sub.
+        detection threshold in sigma of the filtered image. On 24 M42 subs (10 Dec 2026, 20 s), searching where no
+        geostationary streak runs gave false streaks per sub of 7.0 at z 5, 2.1 at 5.5, 0.50 at 6, 0.29 at 6.5 and
+        0.17 at 7 (1.1 and 0.42 at z 6 and 7 with tilt_deg 18); fake streaks of 0.7x the pixel noise were found 98,
+        88 and 65 % of the time at z 5, 5.5 and 6, those of 1x always. A false streak only blanks ~0.004 % of a sub;
+        a missed one leaves a line in the stack. An earlier noise estimate, which also counted filter lines running
+        off the frame or into no-data areas, read snr 3-4 % high on a full G9 frame (12-17 % on a 1200 px crop, and
+        about 45 false streaks a sub with a third of a crop masked): z 6 then behaved as z 5.5 does now.
     tilt_deg, tilt_step_deg
         angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
         satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;

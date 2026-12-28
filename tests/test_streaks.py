@@ -121,6 +121,15 @@ def test_find_noise_with_a_large_masked_area():
     assert streaks.find(img, 20, 100).shape == (0, 6)
 
 
+def test_find_noise_when_no_filter_line_lies_wholly_on_data():
+    # dead columns closer than a filter line is long: no line is all data, so the noise comes from every non-zero
+    # filtered pixel instead, and must still not turn noise into streaks
+    r = np.random.default_rng(2)
+    img = np.clip(r.normal(0, 1, (600, 600)), -4, 4).astype(np.float32)
+    img[:, ::30] = img[:, 1::30] = 0  # 2 px, from an even column: still dead at find's half resolution
+    assert streaks.find(img, 0, 100, tilt_deg=3).shape == (0, 6)
+
+
 def toy_residual():
     """96x128: gradient + noise, 4x noisier quadrant, zero block in the sub, zero block in the reference, spikes that clip, bright blob."""
     r = np.random.default_rng(0)

@@ -22,8 +22,8 @@ different pixels in every sub and add up in the stack.
 
 **Fix.** :mod:`rawsky.streaks` subtracts the stack from each aligned sub, which leaves only what changed between subs,
 and searches what is left for lines of the expected length and direction. Because both are known in advance, it finds
-streaks fainter than a single pixel's noise: in the module's tests on 24 real subs it found 139 short streaks, none
-of which a general-purpose trail finder (``acstools.findsat_mrt``) found. The streak pixels are set to exactly 0,
+streaks fainter than a single pixel's noise: on 24 real subs it found 123 short streaks, none of which a
+general-purpose trail finder (``acstools.findsat_mrt``) found. The streak pixels are set to exactly 0,
 which Siril treats as missing data, and the subs are stacked again.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` (the Orion Nebula, 192 subs of 20 s) finds the streaks, shows
