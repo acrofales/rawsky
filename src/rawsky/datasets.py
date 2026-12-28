@@ -8,7 +8,7 @@ Each dataset is one zip, a rawsky GitHub release asset, named in ``datasets_regi
 `fetch` downloads it with pooch, checks the hash, unpacks it next to the zip and reads its ``manifest.json``, which
 lists every file by kind (light, dark, flat, bias, stack, catalogue, gaia, mask) and says where and how it was shot.
 A second `fetch` finds the files in the cache and downloads nothing. The cache keeps each zip and its unpacked files
-(about 1.5 GB for all eight): an unzip cut off part way is redone from the kept zip.
+(about 1.7 GB for all eight): an unzip cut off part way is redone from the kept zip.
 
 Assumes the release assets and the registry agree. Where it fails: a download cut off, or an asset changed after
 the registry was written, does not match the sha256 and raises, keeping nothing; with no network only datasets

@@ -8,3 +8,4 @@ then the smallest code that makes it pass, with the full suite green.
 - Run `ruff check .`, `coverage run -m pytest -m "not siril"` and `coverage report` before opening a pull request.
   The report fails below the 99 % line and branch coverage set in `.coveragerc`: new code comes with its tests.
 - Docs build without warnings (after `pip install -e ".[docs]"`): `sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html`.
+  Add `-D plot_gallery=0` to skip running the examples: with Siril found, they take about 15 minutes.

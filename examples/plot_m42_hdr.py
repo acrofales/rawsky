@@ -119,12 +119,19 @@ axes[3].set(title="taken from the 2.5 s stack (white)", xticks=[], yticks=[])
 # A faint patch of the wings, both panels with one stretch set for that faint level: the 2.5 s stack scaled up to the
 # 30 s one brings its noise along, and the merge, here the 30 s stack itself, is far smoother.
 
-wing = np.where(cover & (source == 1), glow, np.nan)
-level = np.nanpercentile(wing, 40)  # faint nebula, not the empty sky
-ys, xs = np.nonzero(np.abs(wing - level) < 0.02 * level)
-pick = np.argmax(np.hypot(ys - core[0], xs - core[1]) > 200)  # the first such point over 200 px from the core
-cy, cx = int(np.clip(ys[pick], 100, cover.shape[0] - 100)), int(np.clip(xs[pick], 100, cover.shape[1] - 100))
-patch = np.s_[cy - 100:cy + 100, cx - 100:cx + 100]
+# centres whose 201 px patch lies inside the frame, all on data, and 98 % from the 30 s stack (a bright star or
+# two from the 2.5 s stack may fall in it)
+whole = cv2.erode(cover.astype(np.uint8), np.ones((201, 201), np.uint8), borderType=cv2.BORDER_CONSTANT,
+                  borderValue=0).astype(bool)
+whole &= cv2.blur((source == 1).astype(np.float32), (201, 201)) >= 0.98
+whole &= np.hypot(*(np.indices(cover.shape) - np.array(core)[:, None, None])) > 200  # clear of the core
+if not whole.any():
+    raise RuntimeError("no faint-wing patch on 30 s data, 200 px from the core and inside the frame")
+level = np.percentile(glow[whole], 40)  # the fainter wings of what is left, not the empty sky
+ys, xs = np.nonzero(whole)
+pick = np.argmin(np.abs(glow[ys, xs] - level))
+cy, cx = int(ys[pick]), int(xs[pick])
+patch = np.s_[cy - 100:cy + 101, cx - 100:cx + 101]
 fine = lambda a: a[..., 1] - cv2.GaussianBlur(a[..., 1], (0, 0), 3)  # pixel-scale grain, green
 print(f"faint wing at ({cx}, {cy}): pixel noise of the merge {mad_std(fine(img[patch])) / mad_std(fine(short[patch] * scale)):.2f}x the 2.5 s stack's")
 lo, hi = np.percentile(img[patch][..., 1], (1, 99.5))

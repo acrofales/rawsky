@@ -64,7 +64,8 @@ _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown 
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
 _SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
 #                                             within its length x this, is the same streak
-_EDGE_TOLERANCE_PX = 0.5  # a filter line counts as lying on data with at most this much of it (px) on no data
+_EDGE_TOLERANCE_PX = 0.5  # a filter line counts as lying on data with at most this much of it (px) on no data:
+#                            a judgement call (half a pixel, below one sample), not a measured value
 _HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]. Checked on
 # the 1031 masks of a 192-sub M42 night: of 683 clear streak pieces one is half outside its mask, 0.05 % of all
 # streak light is left unmasked
@@ -135,6 +136,7 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
         # noise from pixels whose filter line lies on data: where it runs off the frame or into a no-data area, the
         # filter averages in zeros and reads low, which shrinks the noise and turns noise into "streaks"
         full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > 1 - _EDGE_TOLERANCE_PX / k
+        # no line wholly on data (a frame mostly masked): the older estimate, which reads the noise low, so more false streaks
         s = mad0(t[full]) if full.any() else mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
@@ -203,7 +205,9 @@ def find(
     tilt_deg, tilt_step_deg
         angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
         satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;
-        9 covers most. The filter still catches a streak a few degrees past the range (on the self-test image:
+        9 covers most. Measured on the full-frame M42 runs (10 and 12 Dec 2026): streaks within one sub, which share
+        its rotation, sit up to 7.5 deg from that sub's median (90th percentile), while the subs' rotation drifted
+        by under 1.5 deg over each night, so the range is used by the satellites, not by registration rotation. The filter still catches a streak a few degrees past the range (on the self-test image:
         12 deg off found whole at tilt_deg 9, 14 deg in pieces, 17 deg missed). The step must stay well inside that
         reach; 1.5 is safe for streaks over ~100 px. Widening the range adds false detections (see z).
     width_px

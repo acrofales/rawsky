@@ -35,11 +35,18 @@ temporary files in such a folder.
 **Siril.** The examples that start from raw subs, and ``rawsky.siril.run``, call Siril 1.4's command-line program.
 Install `Siril <https://siril.org>`_ and point ``RAWSKY_SIRIL`` at its ``siril-cli``, or put it on your ``PATH``.
 
-Linux and macOS (add the line to your shell's startup file, such as ``~/.bashrc`` or ``~/.zshrc``, to keep it):
+Linux (add the line to your shell's startup file, such as ``~/.bashrc``, to keep it; skip it if ``siril-cli`` is
+already on your ``PATH``, as a package install puts it):
 
 .. code-block:: bash
 
-   export RAWSKY_SIRIL="$(command -v siril-cli)"
+   export RAWSKY_SIRIL=/path/to/siril-cli   # for example from an AppImage or a build of your own
+
+macOS (Siril's command-line program is inside the app; add the line to ``~/.zshrc`` to keep it):
+
+.. code-block:: bash
+
+   export RAWSKY_SIRIL=/Applications/Siril.app/Contents/MacOS/siril-cli
 
 Windows (PowerShell):
 
@@ -59,17 +66,18 @@ together with one white. The functions that take them:
   :meth:`~rawsky.stars.colour.Painter.paint` (``star_layer``) paint the stars' measured colours onto the star layer.
 - :func:`rawsky.stars.colour.sun_gains` (and ``colour_stars``' ``result.gains``) gives the white balance to multiply
   the starless layer by, so ``starless * result.gains + result.image`` puts the two back together.
-- :func:`rawsky.agreement.weighted_colour` takes a starless image, and :func:`rawsky.agreement.measure` takes a
-  smoothed starless stack as its ``reference``.
+- :func:`rawsky.agreement.weighted_colour` takes a starless image. :func:`rawsky.agreement.measure` takes, as its
+  ``reference``, the starless stack's brightness above the sky: an (H, W) array, such as its channels' mean,
+  smoothed, minus the sky.
 
-Both layers are what StarNet gives when run on the linear stack: (H, W, 3) float arrays, linear (not stretched),
+The star and starless layers are what StarNet gives when run on the linear stack: (H, W, 3) float arrays, linear (not stretched),
 on the same pixel grid and in the same flux units as the stack. The star layer is stars only, its sky 0 (the
 stack minus the starless layer); the starless layer keeps the sky. The star colours themselves are measured on the
 stack before star removal (``img``), never on the star layer: StarNet redraws stars, and on M33 its star layer
 doubled the measurement's scatter.
 
 **Data.** :func:`rawsky.datasets.fetch` downloads each example dataset once (a zip of a few tens to a few hundred MB),
-checks its hash and keeps it with its unpacked files (about 1.5 GB for all eight). ``RAWSKY_DATA_DIR`` moves the
+checks its hash and keeps it with its unpacked files (about 1.7 GB for all eight). ``RAWSKY_DATA_DIR`` moves the
 cache; zips copied into it are checked and used instead of downloaded. ``RAWSKY_DATA_URL`` downloads from another web
 server (a URL ending in ``/``).
 

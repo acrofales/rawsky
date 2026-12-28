@@ -24,6 +24,7 @@ sphinx_gallery_conf = {
     "examples_dirs": "../examples",
     "gallery_dirs": "auto_examples",
     "image_scrapers": ("_gallery.tight_scraper",),  # by name: Sphinx caches only picklable config
+    "capture_repr": (),  # printed output only, not the repr of a block's last value (matplotlib objects)
 }
 try:  # Siril as rawsky.siril finds it: RAWSKY_SIRIL, else siril-cli on PATH
     find_siril()

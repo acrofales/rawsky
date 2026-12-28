@@ -32,7 +32,8 @@ sky turns 15 arcseconds per second, shortened by the cosine of the target's decl
 The search is a *matched filter*: the image is averaged along lines of exactly that length, at each angle near
 east-west, which adds up a streak's faint light along its length while the noise averages down. Any
 place where that average stands more than 6 times its own noise above zero is a streak (``z``). Angles up to 9
-degrees off east-west are searched (``tilt_deg``), which covers a small rotation left in the alignment. Each streak is masked
+degrees off east-west are searched (``tilt_deg``): satellites in slightly tilted orbits also drift north-south,
+so their streaks lean by up to about their tilt (on the M42 subs, streaks in one sub spread up to 7.5 degrees). Each streak is masked
 as a band a few pixels wide, wider for brighter streaks.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` (the Orion Nebula, 192 subs of 20 s) finds the streaks, shows
@@ -67,7 +68,7 @@ the average times *k*, and each pixel is trusted less the fewer subs measured it
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_m42.py` measures the pattern on 192 subs. Its last figure shows the
 stack, the walking noise rebuilt from the pattern (brightened to be seen), and the stack with it subtracted. In that
-data the walking noise is weak, about a twentieth of the stack's own noise, so the subtraction barely shows. The
+data the walking noise is weak, about 1/18 of the stack's fine detail and noise, so the subtraction barely shows. The
 example stops at the measurement and does not write the corrected dark.
 
 **Where it fails.** Nothing is measured under stars, streaks and bright nebula, so nothing is corrected there. If the
@@ -248,9 +249,9 @@ how far from zero chance alone reads.
 **Example.** :ref:`sphx_glr_auto_examples_plot_m33.py` uses two independent stacks of the Triangulum Galaxy, one from two nights
 and one from a third. It measures the
 colour index *e* (below 0 pinker, above 0 greener) of the galaxy's star-forming regions, which glow pink in hydrogen
-light, against the galaxy's disk round them. In the first stack the random positions read as far from 0 as the
-regions do, so that stack alone shows nothing. In the second the regions are 2.9 times their own uncertainty
-pinker than the disk, and 2.3 times from the random positions: a hint, not a firm detection.
+light, against the galaxy's disk round them. In both stacks the regions read pinker than the random positions, by 2.4 and 2.3
+times the combined uncertainty. But the random positions should read 0, and in the first stack they read 1.7 times
+their uncertainty away from it, so the uncertainties are probably too small: a hint in both, not a firm detection.
 
 **Where it fails.** Anything both stacks share counts as real: a flat-field error, a gradient left in both, star
 halos outside the star mask. Two nights catch more of this than odd and even subs of one night, which share the sky,

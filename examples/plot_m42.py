@@ -98,7 +98,7 @@ axes[1].imshow(np.clip(star / star.max(), 0, 1))
 for ax, t in zip(axes, (f"calibrated sub, one colour per pixel ({bayer})", "debayered")):
     ax.set(title=t, xticks=[], yticks=[])
 
-# Siril registers the subs on their green channel (a third of the disk of full colour) and gives each sub's
+# Siril registers the subs on their green channel (a third of the disk space full-colour subs would take) and gives each sub's
 # transformation onto the reference sub.
 
 grn = work / "g"
@@ -210,16 +210,20 @@ for ax, (n, (xa, ya, xb, yb, hw, snr)) in zip(axes, (found[-1], inner[0])):
 # %%
 # In the stack: every streak found, drawn on the stack, and what masking them changed. Each streak is in one sub of
 # 192, so it moves the stack by about 1/192 of its brightness, and the stacker's rejection already takes out the
-# brightest. In this crop the masks change the stack by a small amount, below its noise; the deeper a stack, the
-# lower its noise, and the same faint streaks then stand out as lines.
+# brightest. In this crop masking touches about a tenth of the pixels, typically by a hundredth of the stack's
+# noise; only where the brightest streaks crossed (about 0.01 % of the pixels) by more than the noise. The deeper a
+# stack, the lower its noise, and the same faint streaks then stand out as lines.
 
 diff = (plain - clean)[..., 1]
 diff -= np.median(diff[cover])  # Siril normalises the two stacks a hair differently
-print(f"masking changed the stack by up to {ADU * np.abs(diff[cover]).max():.2f} ADU "
-      f"(stack noise {ADU * mad_std(hp(clean)[cover]):.2f} ADU)")
+noise = mad_std(hp(clean)[cover])
+moved = np.abs(diff[cover]) > 1e-3 / ADU
+print(f"masking changed {100 * moved.mean():.1f} % of the pixels; of those, the median change is "
+      f"{ADU * np.median(np.abs(diff[cover][moved])):.3f} ADU and the largest {ADU * np.abs(diff[cover]).max():.2f} ADU "
+      f"(stack's fine detail and noise {ADU * noise:.2f} ADU; {100 * (np.abs(diff[cover]) > noise).mean():.2f} % of "
+      f"pixels changed by more than that)")
 lim = 3 * mad_std(hp(plain)[cover])
-changed = np.abs(diff[cover]) > 1e-3 / ADU
-lim_diff = np.percentile(np.abs(diff[cover][changed]), 90) if changed.any() else lim  # the changed pixels
+lim_diff = np.percentile(np.abs(diff[cover][moved]), 90) if moved.any() else lim  # the changed pixels
 fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), layout="constrained")
 axes[0].imshow(hp(plain), cmap="gray", vmin=-lim, vmax=lim)
 axes[0].autoscale(False)  # streaks that run off the frame are cut at its edge, not widening the panel
