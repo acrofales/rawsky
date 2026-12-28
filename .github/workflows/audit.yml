@@ -22,14 +22,18 @@ jobs:
       # IGNORED, CVE-2026-137940: Pillow crash on crafted TIFFs through ImageMath; no fixed version yet.
       # Pillow comes in only through colour-demosaicing (dev only), and nothing installed calls ImageMath.
       # Remove it from IGNORED once a fixed Pillow is released; the weekly run below says when.
-      - run: pip-audit --skip-editable $(for v in $IGNORED; do echo --ignore-vuln $v; done)
+      - name: Audit
+        run: pip-audit --skip-editable $(for v in $IGNORED; do echo --ignore-vuln $v; done)
       # Weekly (and by hand) only, so a Pillow release never blocks an unrelated PR:
       # fails when an ignored vulnerability is no longer reported, so its ignore can come out.
+      # Runs even when the audit above failed (a new advisory), so one failure does not hide the other.
       # pip-audit exits 1 both for "vulnerabilities found" and for its own errors, but it writes
       # the JSON report only when the audit itself ran, so a missing report means pip-audit failed.
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: Check the ignored vulnerabilities are still reported
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
-          pip-audit --skip-editable -f json -o audit.json || true
+          # --aliases on: match CVE ids even if pip-audit's default changes (the report's own ids can be GHSA/PYSEC)
+          pip-audit --skip-editable --aliases on -f json -o audit.json || true
           python - <<'PY'
           import json, os, sys
           if not os.path.exists("audit.json"):
