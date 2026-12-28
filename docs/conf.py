@@ -12,7 +12,7 @@ import pooch
 sys.path.insert(0, os.path.dirname(__file__))  # for _gallery: docs/ is not a package
 
 project = "rawsky"
-author = "acrofales"
+author = "Andrew Koster"
 copyright = "2026, rawsky contributors"
 pooch.get_logger().setLevel("WARNING")  # the examples' download messages name local folders
 

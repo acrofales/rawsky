@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MPL-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-authors = [{ name = "Andrew (acrofales)" }]
+authors = [{ name = "Andrew Koster" }]
 keywords = ["astrophotography", "astronomy", "siril", "image processing"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
