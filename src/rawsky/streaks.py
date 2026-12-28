@@ -13,11 +13,12 @@ the stacker's sigma clip, yet they add up to visible lines in a deep stack.
 How: `residual` subtracts the stack from the registered sub and scales it to local noise, so the sky cancels and
 only what changes between subs is left. `find` is a matched filter on that residual: it averages along lines of
 the known length, at angles within `tilt_deg` of east-west, and keeps the peaks above `z` sigma. Knowing direction
-and length is what makes it sensitive: on 24 M42 subs it found streaks at 0.7x the pixel noise 88 % of the time.
+and length is what makes it sensitive: on 24 M42 subs, at the default z 6, it found fake streaks of 0.7x the pixel
+noise 65 % of the time and all of those at 1x (88 % at 0.7x with z 5.5).
 
 What it is not for: trails that cross the frame at any angle (low-orbit satellites, aircraft). Bright ones are
 removed by Siril's rejection; for faint ones use acstools.findsat_mrt (Median Radon Transform, STScI). The two
-are complementary: on the same 24 subs findsat_mrt found none of the 139 short streaks this module found, and it
+are complementary: on the same 24 subs findsat_mrt found none of the 123 short streaks this module found, and it
 needs a trail of about half the frame width before it sees one.
 
 Where it fails: a wrong `length_px` (pixel scale or exposure) or `ew_deg` (a large registration rotation left out,
@@ -63,6 +64,8 @@ _NO_DATA_GROW_PX = 9  # no-data areas (zeros in the sub or the stack) are grown 
 _PEAK_ACROSS_PX, _PEAK_ALONG_PX = 5, 41  # a filter peak must be the highest in this window (half resolution)
 _SAME_LINE_PX, _SAME_LINE_LENGTH = 25, 1.1  # a weaker peak this close to an accepted streak's line (half resolution),
 #                                             within its length x this, is the same streak
+_EDGE_TOLERANCE_PX = 0.5  # a filter line counts as lying on data with at most this much of it (px) on no data:
+#                            a judgement call (half a pixel, below one sample), not a measured value
 _HALF_WIDTH_SNR_STEP = 15  # the mask half width grows by 1 px per this much snr, from half_width_px[0]. Checked on
 # the 1031 masks of a 192-sub M42 night: of 683 clear streak pieces one is half outside its mask, 0.05 % of all
 # streak light is left unmasked
@@ -121,6 +124,7 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
     q = cv2.resize(r, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     h, w = q.shape
     half = length_px / 2
+    data = (q != 0).astype(np.float32)
     q = cv2.GaussianBlur(q, (0, 0), width_px / 2.355 / 2) - cv2.GaussianBlur(q, (0, 0), background_px / 2)  # band-pass; /2: half resolution
     D = int(np.hypot(w, h)) + 2
     cand = []
@@ -129,7 +133,11 @@ def _find_once(r, ew_deg, length_px, z, angles, width_px, background_px, pad_px,
         A[:, 2] += [D / 2 - w / 2, D / 2 - h / 2]
         k = int(half) | 1
         t = cv2.blur(cv2.warpAffine(q, A, (D, D)), (k, 1))
-        s = mad0(t[t != 0])
+        # noise from pixels whose filter line lies on data: where it runs off the frame or into a no-data area, the
+        # filter averages in zeros and reads low, which shrinks the noise and turns noise into "streaks"
+        full = cv2.blur(cv2.warpAffine(data, A, (D, D)), (k, 1)) > 1 - _EDGE_TOLERANCE_PX / k
+        # no line wholly on data (a frame mostly masked): the older estimate, which reads the noise low, so more false streaks
+        s = mad0(t[full]) if full.any() else mad0(t[t != 0])
         t /= s
         Ai = cv2.invertAffineTransform(A)
         ys, xs = np.nonzero((t == cv2.dilate(t, np.ones((_PEAK_ACROSS_PX, _PEAK_ALONG_PX), np.uint8))) & (t > z))
@@ -174,24 +182,45 @@ def find(
     The rows go straight into `write_sidecar`, `mask` and `apply_zero`. Strongest streaks first; each round masks
     what it found and looks again, so a bright streak's filter wings do not become detections.
 
-    residual: `residual` of a registered sub (noise units; 0 = no data).
-    ew_deg: direction of east-west in residual's pixels, degrees counter-clockwise from +x (`ew_angle`).
-    length_px: streak length, `geo_length_px` (the filter length; a wrong value costs sensitivity).
-    z: detection threshold in sigma of the filtered image. On the M42 subs, searching where no geostationary streak
-        runs gave false streaks per sub of 2.7 at z 6, 1.1 at 6.5 and 0.3 at 7 (6.1 and 0.7 at tilt_deg 18). A false
-        streak only blanks ~0.004 % of a sub; a missed one leaves a line in the stack, so 6 errs on the masking side.
-    tilt_deg, tilt_step_deg: angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
+    The defaults were set on the M42 subs (G9, 62 mm f/6 refractor, 1.896 "/px); z is chosen below.
+
+    Parameters
+    ----------
+    residual
+        `residual` of a registered sub (noise units; 0 = no data).
+    ew_deg
+        direction of east-west in residual's pixels, degrees counter-clockwise from +x (`ew_angle`).
+    length_px
+        streak length, `geo_length_px` (the filter length; a wrong value costs sensitivity).
+    z
+        detection threshold in sigma of the filtered image. On 24 M42 subs (10 Dec 2026, 20 s), searching where no
+        geostationary streak runs gave false streaks per sub of 7.0 at z 5, 2.1 at 5.5, 0.50 at 6, 0.29 at 6.5 and
+        0.17 at 7 (1.1 and 0.42 at z 6 and 7 with tilt_deg 18); fake streaks of 0.7x the pixel noise were found 98,
+        88 and 65 % of the time at z 5, 5.5 and 6, those of 1x always. A false streak only blanks ~0.004 % of a sub;
+        a missed one leaves a line in the stack. An earlier noise estimate, which also counted filter lines running
+        off the frame or into no-data areas, read snr 3-4 % high on a full G9 frame (12-17 % on a 1200 px crop, and
+        about 45 false streaks a sub with a third of a crop masked): z 6 then behaved as z 5.5 does now.
+        z stays 6 (the author's choice, Dec 2026): a quarter of z 5.5's false streaks, for finding 65 instead of
+        88 % of the faintest (0.7x) ones. Lower it for a deep stack near the celestial equator, where those add up.
+    tilt_deg, tilt_step_deg
+        angles searched, ew_deg +- tilt_deg in steps of tilt_step_deg. A geosynchronous
         satellite in an inclined orbit also drifts north-south and crosses at about its inclination in degrees;
-        9 covers most. The filter still catches a streak a few degrees past the range (on the self-test image:
+        9 covers most. Measured on the full-frame M42 runs (10 and 12 Dec 2026): streaks within one sub, which share
+        its rotation, sit up to 7.5 deg from that sub's median (90th percentile), while the subs' rotation drifted
+        by under 1.5 deg over each night, so the range is used by the satellites, not by registration rotation. The filter still catches a streak a few degrees past the range (on the self-test image:
         12 deg off found whole at tilt_deg 9, 14 deg in pieces, 17 deg missed). The step must stay well inside that
         reach; 1.5 is safe for streaks over ~100 px. Widening the range adds false detections (see z).
-    width_px: full width at half maximum of a streak (about the stars' FWHM).
-    background_px: scale subtracted before filtering (Gaussian sigma, px): removes nebula and gradients left in
+    width_px
+        full width at half maximum of a streak (about the stars' FWHM).
+    background_px
+        scale subtracted before filtering (Gaussian sigma, px): removes nebula and gradients left in
         the residual. Keep it a few times width_px.
-    rounds: maximum find-and-mask passes.
-    pad_px: added to each end of a streak's mask line (endpoints of a faint streak are uncertain).
-    half_width_px: (min, max) mask half width; it grows from min by snr / 15 (_HALF_WIDTH_SNR_STEP), because bright streaks have wider wings.
-    The defaults are the values the M42 finals were made with (G9, 62 mm f/6 refractor, 1.896 "/px).
+    rounds
+        maximum find-and-mask passes.
+    pad_px
+        added to each end of a streak's mask line (endpoints of a faint streak are uncertain).
+    half_width_px
+        (min, max) mask half width; it grows from min by snr / 15 (_HALF_WIDTH_SNR_STEP), because bright streaks have wider wings.
     """
     _check.plane("residual", residual)
     lo, hi = half_width_px

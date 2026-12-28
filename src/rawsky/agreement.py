@@ -26,7 +26,9 @@ Small features (H II regions, knots, clusters) hold too few patches for a cell o
 them where a catalogue says they are: each feature's colour against the ring around it, in both stacks, pooled over
 the features, with random positions as the null. The catalogue gives positions only, never colour. On M33 (Relano
 et al. 2013, 64 of 119 bright H II regions measurable, two whole-night groups of 202 and 169 x 30 s): pinker than the disk by
-e -0.016 +- 0.009 and -0.023 +- 0.008, null within 1 sigma; region by region the 35 uncrowded regions' e
+e -0.016 +- 0.009 and -0.023 +- 0.008, random positions +0.022 +- 0.013 and +0.008 +- 0.011 (the regions stand
+2.4 and 2.3 sigma from the null, but the first null is itself 1.7 sigma from 0, so the errors are probably too small:
+a hint, not a detection); region by region the 35 uncrowded regions' e
 excess repeats only weakly (r 0.32, scatter 0.18). On M31 (Azimlu et al. 2011, its brightest 10 %: 378 regions,
 nights of 10 and 12 Dec): pinker than the disk by e -0.029 +- 0.007 and -0.042 +- 0.005 and bluer by t +0.042 and
 +0.037, the 103 uncrowded regions' colour repeating (r 0.62 in t, 0.31 in e, scatter 0.10); null e within 2.0
@@ -44,6 +46,7 @@ of the frame must be empty sky: a crop inside the target has none. `weighted_col
 a starless image: stars' colour was never measured (mask them in `measure`).
 
 Where it fails:
+
 - Anything both stacks share counts as real: a flat-field error, a gradient left in both, or a satellite trail
   present in both. Two nights catch more of this than odd/even halves, which also share the noise of their
   calibration masters (on M31 odd/even halves, faint sky pixels still correlated by r ~ 0.1).
@@ -558,8 +561,8 @@ MIN_BOOT = 100
 class PositionSettings:
     """Apertures, rings, errors and sky of `at_positions`. Ring defaults from M33's H II regions (Relano et al. 2013
     catalogue, apertures 12-36 px at 1.9"/px, two whole-night stacks). The result hardly depends on them there: ring gap 1-6 px, width 4-16 px and scale
-0.25-1 moved the pooled e excess between -0.013 and -0.024 (errors 0.007-0.010), the null staying within 1.8
-sigma on e and 2.1 on t."""
+    0.25-1 moved the pooled e excess between -0.013 and -0.024 (errors 0.007-0.010), the null staying within 1.8
+    sigma on e and 2.1 on t."""
 
     ring_gap_px: float = 3.0
     """The ring starts this many px outside the aperture: the knot's own light fades past its radius."""

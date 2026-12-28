@@ -53,13 +53,19 @@ def valid_ramp(img, sat, lo=RAMP_LO, hi=RAMP_HI, *, margin_px=MARGIN_PX, soften_
     """1 where every channel is safely below saturation, 0 where any is near it; eroded and softened.
 
     `sat` is a scalar, or per channel (shape (3,)): then `img / sat` is taken first.
-    lo, hi: the weight falls from 1 at lo * sat to 0 at hi * sat (brightest channel). A stack is not linear up to
+
+    Parameters
+    ----------
+    lo, hi
+        the weight falls from 1 at lo * sat to 0 at hi * sat (brightest channel). A stack is not linear up to
         `sat`: some of its subs clipped there (seeing, drift). Measured on the M42 30 s stack (G9): linear within
         0.3 % up to 0.75 sat, 1.4 % low at 0.8, 3 % at 0.85, 9 % at 0.9. Re-measure for another camera.
-    margin_px: diameter of the round erosion: the ~3 px halo of partly clipped subs around a clipped star, plus
+    margin_px
+        diameter of the round erosion: the ~3 px halo of partly clipped subs around a clipped star, plus
         more than 3 soften_px, so the blur cannot leak clipped data back in. Scale with the star size. Larger is
         not safer: everything inside comes from the noisier short stack (25 px left visible blue boxes on stars).
-    soften_px: Gaussian sigma of the edge; 0 = a hard edge.
+    soften_px
+        Gaussian sigma of the edge; 0 = a hard edge.
     """
     _check.rgb("img", img)
     if not (0 < lo < hi <= 1 and int(margin_px) == margin_px and margin_px >= 1 and margin_px % 2 and soften_px >= 0):
@@ -89,14 +95,19 @@ def fit_scale(x, ref, wx, wr, *, percentile=FIT_PERCENTILE, clip_rounds=CLIP_ROU
     wings, wherever the signal has range. The noisy layer is the dependent variable (x = c*ref + d, then a = 1/c):
     regressing the other way, or choosing pixels by x, biases the scale by its noise (M42: 13.23 instead of 12.77;
     sparse star fields: off by 10x). Returns (a, b, pixels used).
-    percentile: 0-100; lower uses more pixels (more sky, less range), the result barely changes (50-99 tested).
-    clip_rounds, clip_sigma: iterative clip of what the layers do not share: stars only the long layer shows,
-        seeing differences, hot pixels. 0 rounds = a plain least-squares fit. One sigma for all levels although
-        noise grows with signal (M42: 0.47 ADU on sky, 2.4 at 800-3000 ADU): a clip per level moved the scale
-        < 0.5 % on four scenes, so it is kept simple.
     Raises ValueError with fewer than `MIN_FIT_PIXELS` pixels to fit.
     Limit: `ref` must be the cleaner layer, its noise small next to its signal range over the fitted pixels
     (a deeper stack). A long layer as noisy as its own signal biases the scale high (Hyades test: 23 for 12).
+
+    Parameters
+    ----------
+    percentile
+        0-100; lower uses more pixels (more sky, less range), the result barely changes (50-99 tested).
+    clip_rounds, clip_sigma
+        iterative clip of what the layers do not share: stars only the long layer shows,
+        seeing differences, hot pixels. 0 rounds = a plain least-squares fit. One sigma for all levels although
+        noise grows with signal (M42: 0.47 ADU on sky, 2.4 at 800-3000 ADU): a clip per level moved the scale
+        < 0.5 % on four scenes, so it is kept simple.
     """
     _check.one_shape(x=x, ref=ref, wx=wx, wr=wr)
     if not (0 <= percentile < 100 and clip_rounds >= 0 and clip_sigma > 0):

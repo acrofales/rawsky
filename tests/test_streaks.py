@@ -88,14 +88,17 @@ def test_find_selftest():
     for x0, y0, x1, y1, hw, _ in S:
         cv2.line(m, (round(x0), round(y0)), (round(x1), round(y1)), 1, 2 * round(hw) + 1)
     assert (t * m).sum() > 0.98 * t.sum() and m.mean() < 0.01
-    # original output, rounded to 0.1 by the original test
+    # the original finder's streaks, rounded to 0.1 by the original test. Endpoints unchanged; snr (and the half width
+    # that grows with it) lower, because the noise is now measured only where the filter line lies on the frame: the
+    # original also counted lines running off the edge, which read low and made the snr 13-16 % high on this image
+    # (original: 36.7, 13.3, 11.0, 11.0; half widths 8.4, 6.9, 6.7, 6.7)
     np.testing.assert_allclose(
         np.round(S, 1),
         [
-            [1371.1, 1328.2, 1625.0, 1271.9, 8.4, 36.7],
-            [772.3, 1057.6, 1008.9, 949.8, 6.9, 13.3],
-            [1175.6, 463.7, 1419.9, 374.7, 6.7, 11.0],
-            [382.2, 441.7, 626.5, 352.8, 6.7, 11.0],
+            [1371.1, 1328.2, 1625.0, 1271.9, 8.1, 32.0],
+            [772.3, 1057.6, 1008.9, 949.8, 6.8, 11.5],
+            [1175.6, 463.7, 1419.9, 374.7, 6.6, 9.5],
+            [382.2, 441.7, 626.5, 352.8, 6.6, 9.4],
         ],
         atol=1e-6,
     )
@@ -106,6 +109,24 @@ def test_find_noise_only():
     r = np.random.default_rng(1)
     out = streaks.find(np.clip(r.normal(0, 1, (400, 500)), -4, 4).astype(np.float32), 20, 100)
     assert out.shape == (0, 6)
+
+
+def test_find_noise_with_a_large_masked_area():
+    # a third of the frame without data (a bright nebula masked out) must not shrink the noise estimate: the filtered
+    # image is nearly, not exactly, 0 there, and counting it made every bit of noise a "streak" (M42 crop, 45 a sub)
+    r = np.random.default_rng(1)
+    img = np.clip(r.normal(0, 1, (600, 600)), -4, 4).astype(np.float32)
+    img[100:450, 50:350] = 0
+    assert streaks.find(img, 20, 100).shape == (0, 6)
+
+
+def test_find_noise_when_no_filter_line_lies_wholly_on_data():
+    # dead columns closer than a filter line is long: no line is all data, so the noise comes from every non-zero
+    # filtered pixel instead, and must still not turn noise into streaks
+    r = np.random.default_rng(2)
+    img = np.clip(r.normal(0, 1, (600, 600)), -4, 4).astype(np.float32)
+    img[:, ::30] = img[:, 1::30] = 0  # 2 px, from an even column: still dead at find's half resolution
+    assert streaks.find(img, 0, 100, tilt_deg=3).shape == (0, 6)
 
 
 def toy_residual():

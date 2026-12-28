@@ -28,7 +28,7 @@ reference sub; no ``seqapplyreg`` needed), find reference stars on the reference
 >>> g = siril.read_fits("db_pp_light_00007.fit")[0][..., 1]  # the reference sub (Siril's setref), green
 >>> found = DAOStarFinder(fwhm=4.0, threshold=10 * mad_std(g))(g - np.median(g))
 >>> found = found[found["peak"] < 0.5 * g.max()]  # clear of saturation
->>> ref_xy = np.c_[found["xcentroid"], found["ycentroid"]]
+>>> ref_xy = np.c_[found["x_centroid"], found["y_centroid"]]  # photutils 2: "xcentroid", "ycentroid"
 >>> ref_flux = star_flux(g, ref_xy)
 >>> H = siril.read_registration("db_pp_light_.seq", rebase=True)  # sub -> reference, None if not registered
 >>> green = lambda n: siril.read_fits(f"db_pp_{n}.fit")[0][..., 1]  # n: "light_00001", ...

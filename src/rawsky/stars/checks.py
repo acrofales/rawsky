@@ -74,7 +74,7 @@ class CardSettings:
     far: float = 0.25
     """Stars closer than this to `sun` in BP-RP are not judged: their true t is within the noise of 0."""
     t_min: float = 0.12
-    """A star on the wrong side counts only when |t| is above this (about twice a bright star's scatter, 0.03-0.06,
+    """A star on the wrong side counts only when ``|t|`` is above this (about twice a bright star's scatter, 0.03-0.06,
     on the test fields of `rawsky.stars.colour`): smaller is noise about white, not a colour."""
     colour_bins: tuple[ColourBin, ...] = (
         ColourBin(-1, 0.5),

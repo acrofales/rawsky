@@ -18,7 +18,7 @@ marked ``siril``, with RAWSKY_SIRIL set, on another version). The matrices need 
 Usage
 -----
 >>> img, header = read_fits("pp_light_00001.fit")  # top-down, 0-1 for float files
->>> log = run("cd lights\nconvert light\n" + stack_command("light", "stack"), "C:/night")
+>>> log = run("cd lights\\nconvert light\\n" + stack_command("light", "stack"), "C:/night")
 >>> h = read_registration("db_pp_light_.seq", rebase=True)[i]  # after register -2pass, setref: sub i -> reference
 """
 
@@ -259,7 +259,7 @@ def run(
     raises unless it also holds one of the `allow` phrases (for a warning you expect). `siril`: the executable;
     default `find_siril`.
 
-    >>> log = run("cd lights\nconvert light\n" + stack_command("light", "stack"), "C:/night")
+    >>> log = run("cd lights\\nconvert light\\n" + stack_command("light", "stack"), "C:/night")
 
     Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is
     retried, up to `retries` times, after deleting the new files the crash left in workdir

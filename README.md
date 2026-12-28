@@ -38,6 +38,8 @@ On the stacks:
 - `rawsky.siril`: write and read FITS the way Siril expects (top-down arrays),
   read its registration, place sky coordinates on a frame, run scripts and fail
   loudly when a flag is ignored.
+- `rawsky.datasets`: download the example datasets (small real subsets) and
+  check them against their sha256.
 
 Stretching and a stacker are out of scope. Each module's docstring gives its
 method, assumptions, failure cases and usage (`help(rawsky.streaks)`).
@@ -84,6 +86,19 @@ masked = streaks.apply_zero(sub, lines)  # exact zeros are "no data" for Siril
 siril.write_fits("m_db_pp_light_00001.fit", masked, header, expect_zeros=True)
 ```
 
+## Documentation
+
+A quickstart, a gallery of worked examples on small real datasets, one guide per
+problem, a glossary and the API reference. Until they are hosted, build them:
+
+```
+.venv/Scripts/pip install -e ".[docs]"   # Linux/macOS: .venv/bin/pip
+.venv/Scripts/sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html   # .venv/bin/sphinx-build
+```
+
+then open `docs/_build/html/index.html`. The examples that start from raw subs
+run when Siril is found (below); `-D plot_gallery=0` builds without running any.
+
 ## Siril
 
 `rawsky.siril.run` calls the Siril command-line program. Point `RAWSKY_SIRIL` at
@@ -98,4 +113,8 @@ the results of the author's earlier scripts.
 
 ## Licence
 
-MPL-2.0, see `LICENSE`.
+Code: MPL-2.0, see `LICENSE`.
+
+Example data (the `data-v1` release that `rawsky.datasets` downloads): the author's own images and masks are
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Gaia catalogue caches and the VizieR H II region
+table in `m33.zip` keep their sources' terms; cite them as each dataset's manifest notes say.

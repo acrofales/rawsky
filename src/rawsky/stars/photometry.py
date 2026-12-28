@@ -34,6 +34,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from astropy.table import Table
+from astropy.utils.exceptions import AstropyUserWarning
 from photutils.aperture import CircularAperture
 from scipy import ndimage as ndi
 from scipy import sparse
@@ -114,7 +115,7 @@ class Fluxes:
     r: np.ndarray
     """(n,) leftover circle radius used, px."""
     clipped: np.ndarray
-    """(n,) a clipped or no-data (exactly 0) pixel inside the circle: the plain fit was used."""
+    """(n,) a clipped or no-data (exactly 0) pixel inside the circle, so the plain fit was used."""
     index: np.ndarray
     """(n,) row of each scored star in the stars given to `StarFit.measure`."""
     left: np.ndarray
@@ -337,7 +338,9 @@ class StarFit:
         k = np.nonzero(ok & inner & (F[:, 1] > _CHECK_MIN_SNR * noise[1]))[0][:_CHECK_STARS]
         if len(k) < _CHECK_MIN_STARS:
             return
-        cx, cy = centroid_sources(resid_g, xy[k, 0], xy[k, 1], box_size=_CHECK_BOX, centroid_func=centroid_quadratic)
+        with warnings.catch_warnings():  # a box peaking at its edge (a brighter neighbour): its peak, one star of a median
+            warnings.simplefilter("ignore", AstropyUserWarning)
+            cx, cy = centroid_sources(resid_g, xy[k, 0], xy[k, 1], box_size=_CHECK_BOX, centroid_func=centroid_quadratic)
         d = np.nanmedian(np.hypot(cx - xy[k, 0], cy - xy[k, 1]))
         if d > self.settings.max_offset_px:
             msg = f"the catalogue sits {d:.1f} px off the stars (median of {len(k)}): check the plate solve"
