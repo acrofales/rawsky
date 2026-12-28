@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/acrofales/rawsky/main/docs/_static/rawsky-hex.png" alt="rawsky logo" width="180" align="right">
+
 # rawsky
 
 Measured corrections for deep-sky stacks from a camera on a small tracker,
@@ -125,3 +127,5 @@ Code: MPL-2.0, see `LICENSE`.
 Example data (the `data-v1` release that `rawsky.datasets` downloads): the author's own images and masks are
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Gaia catalogue caches and the VizieR H II region
 table in `m33.zip` keep their sources' terms; cite them as each dataset's manifest notes say.
+
+Logo (its M31 is the author's own stack): use it unmodified to refer to rawsky.

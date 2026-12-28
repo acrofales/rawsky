@@ -57,5 +57,8 @@ replace = "version: {new_version}"
 [tool.hatch.build.targets.wheel]
 packages = ["src/rawsky"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["docs/_static/rawsky-hex.png"]  # the README loads it from GitHub; keeps the sdist small
+
 [tool.pytest.ini_options]
 markers = ["siril: needs a Siril install (RAWSKY_SIRIL)"]
