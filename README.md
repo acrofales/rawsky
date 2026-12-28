@@ -1,6 +1,7 @@
 # rawsky
 
-Measured corrections for deep-sky stacks from a camera on a small tracker.
+Measured corrections for deep-sky stacks from a camera on a small tracker,
+written by an amateur astrophotographer for amateur astrophotographers.
 [Siril](https://siril.org) calibrates, registers and stacks; rawsky measures
 what is in the frames and prepares what Siril consumes. The one thing painted in
 is star colour, and each star's colour is measured on the image: Gaia only says
