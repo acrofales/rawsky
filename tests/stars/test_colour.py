@@ -37,6 +37,13 @@ def lattice_field(synth):
     return synth.render(xy, flux, SHAPE), _stars(xy, flux)
 
 
+@pytest.fixture(scope="module")
+def grid_psf(lattice_field):
+    """The 3x3-grid PSF of the lattice field, measured once for the tests that read it (each measure takes ~20 s)."""
+    img, stars = lattice_field
+    return _psf(img, stars, grid=3, sat=NO_CLIP)
+
+
 SMALL_SHAPE = (1000, 1400)
 PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100: each costs a stamp shift, and the plumbing tests need no precision
 """For the tests of colour_stars' plumbing (the steps run in order, each gets its settings): a fifth of the area,
@@ -65,10 +72,10 @@ def _true_mean(synth, xy, idx, yy, xx):
     return p - np.median(p[np.hypot(yy, xx) > synth.stamp_radius - PsfSettings().edge_ring], 0)
 
 
-def test_psf_measure_recovers_each_grid_points_psf(lattice_field, synth):
+def test_psf_measure_recovers_each_grid_points_psf(lattice_field, grid_psf, synth):
     """Each grid point's ePSF is the mean PSF of the stars nearest it; its rings match within 2 %."""
-    img, stars = lattice_field
-    m = _psf(img, stars, grid=3, sat=NO_CLIP)
+    stars = lattice_field[1]
+    m = grid_psf
     R = synth.stamp_radius
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
     xy = np.c_[stars["x"], stars["y"]]
@@ -83,10 +90,10 @@ def test_psf_measure_recovers_each_grid_points_psf(lattice_field, synth):
             assert np.all(np.abs(got - want)[~big] <= 0.002), (x0, y0, c, got, want)
 
 
-def test_psf_measure_follows_the_halo_across_the_field(lattice_field, synth):
+def test_psf_measure_follows_the_halo_across_the_field(lattice_field, grid_psf, synth):
     """Blue halo (8-45 px) stronger at the centre than in the corner, by at least half the true difference."""
-    img, stars = lattice_field
-    m = _psf(img, stars, grid=3, sat=NO_CLIP)
+    stars = lattice_field[1]
+    m = grid_psf
     R = synth.stamp_radius
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
     xy = np.c_[stars["x"], stars["y"]]
