@@ -275,7 +275,8 @@ its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed``. 
 is yours to set (:class:`~rawsky.grade.GradeRules`): there are no defaults, because it depends on your optics, your seeing and how many
 subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best kept 75 subs; allowing
 30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the
-card (:func:`~rawsky.grade.read_raw_green`, at the field, before any processing), or on Siril's calibrated FITS
+card (:func:`~rawsky.grade.read_raw_green`, at the field, with ``pip install "rawsky[raw]"``; subtract a master
+dark made the same way, the median of ``read_raw_green`` over the night's dark frames), or on Siril's calibrated FITS
 files (on four subs calibrated with a dark and no flat, both gave HFR to within 0.001 px, measured outside the
 test suite; after a flat, take the clipped pixels from the raw file). :func:`~rawsky.grade.measure_transparency` measures how much light each sub lost
 to cloud by comparing its stars' brightness with a reference sub's, and :func:`~rawsky.grade.write_csv` writes one

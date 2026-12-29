@@ -28,7 +28,8 @@ and in focus, so that its best subs are a fair reference (otherwise pass `refere
 Where it fails: a night with no good subs grades its least bad as keepers, unless `reference_hfr` is given.
 HFR is comparable between subs of one target, not between targets: it is measured on the brightest unclipped stars,
 which are bright in a cluster and faint in a galaxy field, and a faint star's HFR reads larger. Measured outside
-the test suite, on one night (9 Dec 2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33 (Gaussian FWHM 3.11 and 4.51 px, so
+the test suite, on one night (9 Dec 2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33
+(Gaussian FWHM 3.11 and 4.51 px, so
 part of that was seeing or focus, which these numbers cannot separate). So pass `reference_hfr` only from another
 night of the same target and framing.
 Seeing and focus look alike to HFR: M33 on 26 Dec 2026 (bright moon, turbulent seeing) keeps 51 of its 79 subs
@@ -39,7 +40,8 @@ Siril-calibrated CFA FITS, `rawsky.debayer.bilinear`, which fills the green the 
 photutils' `Background2D`, stars with photutils' `find_peaks`, a 2D Gaussian fitted to each isolated unclipped star
 (FWHM, elongation, direction), and the half-flux radius of the brightest stars with photutils' `CurveOfGrowth`.
 Measured outside the test suite, on raw files not in the repository (the tests check the method on synthetic stars
-and `judge` on the frozen verdicts): against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on disk, about 1000 stars each: HFR
+and `judge` on the frozen verdicts): against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on
+disk, about 1000 stars each: HFR
 1.0 % higher (median; -1.3 to +4.2 %: the curve of growth against the scripts' pixel-by-pixel sum), star count the
 same (median; within 1.4 %), elongation within 0.4 %, share of elongated stars within 0.016. Judged with the same
 rules, 5 of 118 verdicts changed, all at the softness cut: 3 soft+trailed became trailed (still rejected), 2 soft
@@ -56,7 +58,8 @@ flat, whose clip level is the same everywhere; after a flat it varies with the v
 
 `measure_transparency` compares each sub's star fluxes with a reference sub's, matching the stars by the rotation and
 shift between the two subs, so cloud can be judged by lost light rather than lost stars, at the field, before any
-registration. Measured outside the test suite, against the frozen per-sub transparency (measured on registered, calibrated subs) of two M31 sets: 137
+registration. Measured outside the test suite, against the frozen per-sub transparency (measured on registered,
+calibrated subs) of two M31 sets: 137
 subs of a clear night (10 Dec 2026, 0.87 to 1.00), the ratio of the two within 0.8 % (robust spread 0.26 %); 35 subs
 of a cloudy one (Ager, Nov 2026, 0.28 to 1.00), correlation 0.9997, robust spread 0.36 %, one sub 8.8 % high. The one
 sub the frozen measure left out matched nothing here either (NaN).
@@ -139,8 +142,15 @@ class GradeRules:
     frac_elong_margin: float | None = None
     cloud_transparency: float | None = None
     thin_transparency: float | None = None
-    n_best: int = 10  # the frozen scripts' value: enough subs for a stable median on a night of 30 or more
+    n_best: int = 10  # the frozen scripts' value (a judgement there, not measured)
     n_clear: int = 20  # likewise
+
+    def __post_init__(self):
+        if self.n_best < 1 or self.n_clear < 1:
+            raise ValueError(f"n_best and n_clear must be >= 1 (got {self.n_best}, {self.n_clear})")
+        if not 1 <= self.soft <= self.defocused <= self.cloud_hfr:
+            raise ValueError(f"need 1 <= soft <= defocused <= cloud_hfr (got {self.soft}, {self.defocused}, "
+                             f"{self.cloud_hfr})")
 
 
 @dataclass(frozen=True)
@@ -157,7 +167,10 @@ class Verdict:
 
 
 def _limit(floor, sharp, margin):
-    return floor if margin is None else max(floor, float(np.median(sharp)) + margin)
+    """The trailing limit: `floor`, raised to the sharpest subs' median plus `margin` (subs not measured left out)."""
+    sharp = np.asarray(sharp, float)
+    sharp = sharp[np.isfinite(sharp)]
+    return floor if margin is None or not len(sharp) else max(floor, float(np.median(sharp)) + margin)
 
 
 def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=None, reference_hfr=None) -> list[Verdict]:
@@ -182,8 +195,8 @@ def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=Non
     finite = np.flatnonzero(np.isfinite(hfr))  # a sub without HFR (NaN) never sets the best
     sharp = finite[np.argsort(hfr[finite], kind="stable")][:r.n_best]
     best = (float(np.median(hfr[sharp])) if len(sharp) else np.nan) if reference_hfr is None else float(reference_hfr)
-    elim = _limit(r.elong_max, elong[sharp], r.elong_margin) if len(sharp) else r.elong_max
-    flim = _limit(r.frac_elong_max, frac_elong[sharp], r.frac_elong_margin) if len(sharp) else r.frac_elong_max
+    elim = _limit(r.elong_max, elong[sharp], r.elong_margin)
+    flim = _limit(r.frac_elong_max, frac_elong[sharp], r.frac_elong_margin)
     clear = hfr < r.soft * best
     counts = nstars[clear] if clear.any() else nstars  # no sub sharp enough: the clear-sky count from all of them
     nclear = float(np.median(np.sort(counts)[-r.n_clear:]))
@@ -261,7 +274,8 @@ class FrameStats:
     hfr (px) and n_hfr: median half-flux radius of the brightest unclipped stars and how many gave it. fwhm (px),
     elong: median 2D Gaussian FWHM and elongation. frac_elong: share of stars more elongated than
     `MeasureSettings.elongated`. HFR has no detection threshold, as in the frozen scripts: on a clouded-out sub the
-    brightest peaks are noise and its HFR comes out huge, which `judge` calls cloud. angle: trail direction, deg (0 along rows, 90 along columns), NaN with five or fewer
+    brightest peaks are noise and its HFR comes out huge, which `judge` calls cloud. angle: trail direction, deg (0
+    along rows, 90 along columns), NaN with five or fewer
     elongated stars. nstars: stars fitted. sky, sigma: median sky level and sky noise (same units as the image).
     xy, flux: the fitted stars' positions and aperture fluxes, which `transparency` matches between subs.
     """
@@ -411,7 +425,7 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     angle = float(np.degrees(np.angle(np.mean(np.exp(2j * np.radians(trail))))) / 2 % 180) if len(trail) > 5 else np.nan
 
     hfrs = _hfrs(g, sat, exclude, st)
-    if len(a) < FEW_STARS * st.hfr_stars:
+    if len(a) < FEW_STARS * st.hfr_stars:  # shown once per calling line by default
         warnings.warn("fewer stars fitted than twice MeasureSettings.hfr_stars: HFR takes in peaks that are not stars "
                       "(expected on a clouded-out sub, which judge calls cloud; on a crop or a short sub, lower "
                       "hfr_stars)", UserWarning, stacklevel=2)
@@ -527,7 +541,8 @@ def smear(fwhm, elong, hfr=None, *, baseline=None, n_best: int = 10) -> tuple[np
             raise ValueError("smear needs hfr (to find the sharpest subs) or a baseline")
         hfr = np.asarray(hfr, float)
         _check.one_length(fwhm=fwhm, hfr=hfr)
-        baseline = float(np.median(trail[np.argsort(hfr, kind="stable")[:n_best]]))
+        ok = np.flatnonzero(np.isfinite(hfr) & np.isfinite(trail))  # subs measured: a NaN never sets the baseline
+        baseline = float(np.median(trail[ok[np.argsort(hfr[ok], kind="stable")][:n_best]])) if len(ok) else np.nan
     return np.sqrt(np.maximum(trail ** 2 - baseline ** 2, 0)), float(baseline)
 
 

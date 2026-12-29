@@ -94,7 +94,7 @@ def test_a_moonlit_turbulent_night_against_a_good_one():
     night = [np.asarray(x) for x in arrays(groups("m33_2026-12-26.csv")["m33"])]
     good = np.asarray(next(arrays(groups("m33_2026-12-08.csv")["m33"])))
     best = float(np.median(np.sort(good)[:10]))
-    assert round(best, 2) == 2.13
+    assert round(best, 2) == 2.13 and round(float(np.median(np.sort(night[0])[:10])), 2) == 3.57
     assert sum(v.keep for v in grade.judge(*night, FROZEN)) == 51
     v = grade.judge(*night, FROZEN, reference_hfr=best)
     assert not any(x.keep for x in v)
@@ -130,6 +130,31 @@ def test_a_sub_without_hfr_does_not_set_the_best():
     assert not v[3].keep and v[3].reasons == (grade.Reason.CLOUD,)
     assert all(x.keep for i, x in enumerate(v) if i != 3)
     assert all(x.reasons == (grade.Reason.CLOUD,) for x in grade.judge(np.full(4, np.nan), *(a[:4] for a in (nstars, elong, frac)), FROZEN))
+
+
+def test_a_sub_without_elongation_does_not_set_the_trailing_limit():
+    """A sharp sub whose stars could not be fitted (elongation NaN) is left out of the sharpest subs' baseline: the
+    others' elongation of 1.35 stays within it, rather than the limit falling back to the absolute 1.3."""
+    hfr, nstars, _, _ = frames()
+    elong, frac = np.full(40, 1.35), np.full(40, 0.6)
+    assert all(v.keep for v in grade.judge(hfr, nstars, elong, frac, FROZEN))
+    i = int(np.argmin(hfr))
+    elong[i] = frac[i] = np.nan
+    v = grade.judge(hfr, nstars, elong, frac, FROZEN)
+    assert all(x.keep for j, x in enumerate(v) if j != i)
+
+
+def test_smear_baseline_skips_unmeasured_subs():
+    fwhm, elong, hfr = np.full(12, 4.0), np.full(12, 1.2), np.linspace(2, 3, 12)
+    fwhm[0] = np.nan  # the sharpest sub, not measured
+    extra, base = grade.smear(fwhm, elong, hfr)
+    assert np.isfinite(base) and extra[1:] == pytest.approx(0)
+
+
+@pytest.mark.parametrize("kw", [{"n_best": 0}, {"n_clear": 0}, {"soft": 2.0}])
+def test_grade_rules_are_validated(kw):
+    with pytest.raises(ValueError):
+        grade.GradeRules(**{**FROZEN.__dict__, **kw})
 
 
 def test_trailing_without_margins_is_absolute():
@@ -170,7 +195,7 @@ def test_measure_round_stars():
     st = grade.measure(img)
     assert st.nstars == len(xy)
     # a Gaussian's half-flux radius is 1.177 sigma; sampled on pixels, with the noise clipped at 0 in the cutout, it
-    # measures about 8 % more, as the frozen method did too
+    # measures about 8 % more
     assert st.hfr / (1.5 * np.sqrt(2 * np.log(2))) == pytest.approx(1.08, abs=0.02)
     assert grade.measure(star_field(sx=3.0, sy=3.0)[0]).hfr / st.hfr == pytest.approx(2, rel=0.1)  # scales with size
     assert st.fwhm == pytest.approx(1.5 * 2 * np.sqrt(2 * np.log(2)), rel=0.05)

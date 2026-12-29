@@ -13,8 +13,8 @@ A run of 20 s subs of the Orion Nebula's core, graded sub by sub with `rawsky.gr
 3. look at what the verdicts mean on the stars themselves.
 
 The subs are the camera's files as Siril converted them, uncalibrated: grading needs only the dark subtracted, not
-the flat, so this example needs no Siril. Measuring takes about 4 s a sub, so it grades every third of the run's 192
-subs (64, about 3 minutes); grading the whole run gives the same picture.
+the flat, so this example needs no Siril. Measuring takes about 3 s a sub, so it grades every third of the run's 192
+subs (64, about 3 minutes).
 """
 
 from datetime import datetime
@@ -31,7 +31,7 @@ EVERY = 3  # grade every third sub: the example's running time, not a property o
 # scripts): over the default 60 here, the faintest are noise, and the HFR reads about twice what it is (6.2-8.2 px
 # against 3.1-4.1). This crop has 61-77 stars a sub; 20, under half of that, keeps the median on real stars.
 SETTINGS = grade.MeasureSettings(hfr_stars=20)
-SAT_ADU = 3900  # clipped: 0.95 of the Panasonic G9's raw range above black (grade.SAT_FRACTION; black 148, white 4095)
+SAT_ADU = 148 + grade.SAT_FRACTION * (4095 - 148)  # clipped: 0.95 of the G9's raw range above black (148 to 4095)
 
 # The cut factors have no defaults (they depend on the optics, the seeing and how many subs you can spare). These
 # are the values the author's own nights were graded with (see `rawsky.grade.GradeRules`), with the looser of the
