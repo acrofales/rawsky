@@ -16,7 +16,12 @@ classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Astronomy",
     "Topic :: Scientific/Engineering :: Image Processing",
 ]
@@ -56,7 +61,8 @@ replace = '__version__ = "{new_version}"'
 
 [[tool.bumpversion.files]]
 filename = "CITATION.cff"
-search = "version: {current_version}"
+regex = true  # anchored: "cff-version: 1.2.0" (the schema's version) must not match
+search = "^version: {current_version}"
 replace = "version: {new_version}"
 
 [tool.hatch.build.targets.sdist]

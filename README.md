@@ -103,7 +103,8 @@ siril.write_fits("m_db_pp_light_00001.fit", masked, header, expect_zeros=True)
 ## Documentation
 
 A quickstart, a gallery of worked examples on small real datasets, one guide per
-problem, a glossary and the API reference: https://acrofales.github.io/rawsky/. To build them yourself:
+problem, a glossary and the API reference: https://acrofales.github.io/rawsky/. To build them yourself, in a clone of
+the repository:
 
 ```
 .venv/Scripts/pip install -e ".[docs]"   # Linux/macOS: .venv/bin/pip
