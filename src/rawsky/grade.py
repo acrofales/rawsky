@@ -30,8 +30,8 @@ night of the same target and framing.
 Seeing and focus look alike to HFR: M33 on 26 Dec 2026 (bright moon, turbulent seeing) keeps 51 of its 79 subs
 graded on its own, and none against 8 Dec's best HFR (2.13 px against 3.57), 76 of them as ``defocused``.
 
-`measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`, or of a Siril-calibrated
-CFA FITS, `rawsky.debayer.bilinear`, which fills the green the same way): the sky with
+`measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`, or of a
+Siril-calibrated CFA FITS, `rawsky.debayer.bilinear`, which fills the green the same way): the sky with
 photutils' `Background2D`, stars with photutils' `find_peaks`, a 2D Gaussian fitted to each isolated unclipped star
 (FWHM, elongation, direction), and the half-flux radius of the brightest stars with photutils' `CurveOfGrowth`.
 Against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on disk, about 1000 stars each: HFR
@@ -39,7 +39,11 @@ Against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on 
 same (median; within 1.4 %), elongation within 0.4 %, share of elongated stars within 0.016. Judged with the same
 rules, 5 of 118 verdicts changed, all at the softness cut: 3 soft+trailed became trailed (still rejected), 2 soft
 became keepers, their HFR within 0.02 px of the limit either way. About 15 s per 20 Mpx sub on one core, as the
-scripts took; run subs in parallel for a night's worth. Raw or FITS gives the same numbers: on the four full-frame
+scripts took; run subs in parallel for a night's worth. Star size is HFR, not the Gaussian FWHM, because HFR counts the
+light a defocused or blurred star spreads into its wings: on the Ager M31 night (7 Nov 2026; 35 subs in focus, 122
+of a defocused stretch, its worst already removed) HFR put the defocused subs at 2.24x the best, none within the
+focused range (2.94-3.31 px against 6.53-6.88 px); FWHM at 1.24x, 52 of 122 within the focused range
+(recipes ``validation/m8/hfr_vs_fwhm_ager.py``). Raw or FITS gives the same numbers: on the four full-frame
 raws of the ``horsehead_raw`` dataset (ISO 800 and 1600), calibrated with the same two darks either way, HFR agreed
 to 0.001 px, star counts within one star of ~300, elongation within 0.001, share of elongated stars within 0.003,
 with the raw file's saturation mask or the FITS's own (0.95 of its maximum: right for a frame calibrated without a

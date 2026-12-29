@@ -287,7 +287,10 @@ kept and the most trailed sub.
 *How.* The sky is fitted and subtracted (photutils' ``Background2D``), stars are found as local peaks, and a 2D
 Gaussian fitted to each isolated, unclipped star gives its width and elongation. Star size is the HFR rather than
 the Gaussian's width: the HFR is the radius holding half the star's light, so it includes the wings that poor
-focus and seeing spread light into, which a Gaussian fit ignores. It is measured on the brightest unclipped stars
+focus and seeing spread light into, which a Gaussian fit ignores. On a night with a defocused stretch (M31
+at a dark site, Nov 2026: 35 subs in focus, 122 defocused, the worst already thrown out), the defocused subs' HFR
+was 2.2 times the best and none overlapped the focused ones; their Gaussian FWHM was 1.24 times the best, and 52 of
+the 122 fell within the focused subs' range. It is measured on the brightest unclipped stars
 (photutils' ``CurveOfGrowth``). The night's best HFR is the median of its 10 sharpest subs, and the clear-sky star
 count the median of its highest counts. For cloud, lost light is a better measure than lost stars: on a night of bad
 seeing, faint stars blur below the detection limit without any light being lost, and a star count reads that as
