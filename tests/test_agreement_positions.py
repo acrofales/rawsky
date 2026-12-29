@@ -28,6 +28,7 @@ def _positions(n):
 
 
 STAR_PEAK, STAR_SIGMA, STAR_MASK = 40.0, 4.0, 8.0
+"""Green stars, masked out to where their halo has faded to ~10 % of the disk (M33: StarNet stars grown 7 px)."""
 CUT_SIGMA = 6.0
 """Knots and stars are drawn out to this many sigma (exp(-18): 1e-6 of the peak, far under the noise), not over the
 whole frame, which was most of these tests' time."""
@@ -41,7 +42,6 @@ def _gauss(xi, yi, sigma, shape):
     yy, xx = np.mgrid[y0:y1, x0:x1]
     d2 = (xx - xi) ** 2 + (yy - yi) ** 2
     return (slice(y0, y1), slice(x0, x1)), d2, np.exp(-d2 / (2 * sigma**2))
-"""Green stars, masked out to where their halo has faded to ~10 % of the disk (M33: StarNet stars grown 7 px)."""
 
 
 def _field(x=(), y=(), knot_e=(), seed=0, sky=(0.0, 0.0, 0.0), stars=0, peak=KNOT_PEAK, disk_from=1 / 3):

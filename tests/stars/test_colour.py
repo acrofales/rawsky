@@ -39,16 +39,18 @@ def lattice_field(synth):
 
 @pytest.fixture(scope="module")
 def grid_psf(lattice_field):
-    """The 3x3-grid PSF of the lattice field, measured once for the tests that read it (each measure takes ~20 s)."""
+    """The 3x3-grid PSF of the lattice field, measured once for the tests that read it (each measure takes ~20 s).
+    Its cost shows as the setup of the first test that asks for it, not as a call: only tests marked slow use it."""
     img, stars = lattice_field
     return _psf(img, stars, grid=3, sat=NO_CLIP)
 
 
 SMALL_SHAPE = (1000, 1400)
-PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100: each costs a stamp shift, and the plumbing tests need no precision
 """For the tests of colour_stars' plumbing (the steps run in order, each gets its settings): a fifth of the area,
-stars 100 px apart (stamps of 45 px still do not overlap), about 115 of them, so a third Sun-like is over the 20 a
-white point needs even with a third of the frame blanked."""
+stars 100 px apart (at least 80 with the lattice's jitter: neighbouring 45 px stamps overlap at their edges, which
+both sides of each comparison share), 117 of them, so a third Sun-like is over the 20 a white point needs even with a
+third of the frame blanked."""
+PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100: each costs a stamp shift, and the plumbing tests need no precision
 
 
 @pytest.fixture(scope="module")
