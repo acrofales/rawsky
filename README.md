@@ -21,6 +21,9 @@ Before a night, and per sub:
   white-balancing before them still pulls coloured stars 4-19 % towards white.
 - `rawsky.transparency`: each sub's transparency from its stars, and the scale
   that puts hazy subs on one flux scale before Siril stacks them.
+- `rawsky.grade`: keep or reject each sub against the night's best (star size,
+  star count, trailing, lost light), from the raw files at the field or from
+  Siril's calibrated FITS.
 
 On the stacks:
 

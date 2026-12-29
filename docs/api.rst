@@ -31,6 +31,12 @@ rawsky.transparency
 .. automodule:: rawsky.transparency
    :members:
 
+rawsky.grade
+------------
+
+.. automodule:: rawsky.grade
+   :members:
+
 rawsky.hdr
 ----------
 

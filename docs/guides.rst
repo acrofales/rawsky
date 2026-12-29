@@ -258,6 +258,50 @@ halos outside the star mask. Two nights catch more of this than odd and even sub
 the flats and the calibration frames. The colour at the largest scale is not tested, so an overall colour cast
 passes through. Brightness levels with too few independent patches get no measurement.
 
+Which subs to keep? (grade)
+---------------------------
+
+**Symptom.** A night's subs are not all equally good: some were taken through passing cloud, some while the focus
+drifted or the seeing was poor, some while the mount trailed. Stacking them all makes the stack softer or noisier
+than stacking only the good ones; finding them by eye in hundreds of subs takes hours.
+
+**Why.** Each of these leaves a mark you can measure on the stars. Cloud dims them, so fewer are detected and each
+is fainter. Poor focus and poor seeing make them bigger. Trailing stretches them in one direction.
+
+**Fix.** :mod:`rawsky.grade` measures every sub's stars and keeps or rejects it against the night's own best subs.
+:func:`~rawsky.grade.measure` gives a sub's numbers: its *HFR* (star size), how many stars it has, and how
+*elongated* they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
+its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed``. How far from the best a sub may be
+is yours to set (``GradeRules``): there are no defaults, because it depends on your optics, your seeing and how many
+subs you can spare. On one night of M42 (3.2 s subs), allowing stars 15 % larger than the best kept 75 subs; allowing
+30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the
+card (:func:`~rawsky.grade.read_raw_green`, at the field, before any processing), or on Siril's calibrated FITS
+files; both give the same numbers. :func:`~rawsky.grade.measure_transparency` measures how much light each sub lost
+to cloud by comparing its stars' brightness with a reference sub's, and :func:`~rawsky.grade.write_csv` writes one
+row per sub.
+
+*How.* The sky is fitted and subtracted (photutils' ``Background2D``), stars are found as local peaks, and a 2D
+Gaussian fitted to each isolated, unclipped star gives its width and elongation. Star size is the HFR rather than
+the Gaussian's width: the HFR is the radius holding half the star's light, so it includes the wings that poor
+focus and seeing spread light into, which a Gaussian fit ignores. It is measured on the brightest unclipped stars
+(photutils' ``CurveOfGrowth``). The night's best HFR is the median of its 10 sharpest subs, and the clear-sky star
+count the median of its highest counts. For cloud, lost light is a better measure than lost stars: on a night of bad
+seeing, faint stars blur below the detection limit without any light being lost, and a star count reads that as
+thin cloud. So given each sub's transparency, ``judge`` uses that instead.
+
+Checked against the author's own sorting scripts on 118 subs of M33 (8 Dec 2026): star size agreed within about 1 %,
+star counts within 1.4 %, and 5 of 118 verdicts changed, all within 0.02 px of the softness limit. Transparency,
+measured on the raw subs, agreed with the scripts' own (measured on registered, calibrated subs) within 0.8 % on 137
+subs of a clear night; on 35 subs of a cloudy one (0.28 to 1.00) the robust spread was 0.36 %, with one sub 8.8 %
+high.
+
+**Where it fails.** It grades a night against its own best subs, so on a night with no good subs the least bad are
+kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. Star size is
+comparable only within one target and framing: it is measured on the brightest unclipped stars, which are bright in
+a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on one night the best HFR was 2.08 px
+on the Pleiades and 2.80 px on M33). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
+core or a nebula filling the frame reads as huge stars unless masked out (``exclude``).
+
 References
 ----------
 
