@@ -115,8 +115,8 @@ HFR_STEP_PX = 0.25  # the curve of growth's radius step, from HFR_START_PX
 HFR_START_PX = 0.5  # the frozen scripts' first radius
 SKY_SIGMA_STEP = 3  # the sky sigma is the MAD of every third pixel: the frozen scripts' value, for speed
 MIN_ANGLE_STARS = 6  # a trail direction needs this many elongated stars: the frozen scripts' value
-FEW_STARS = 2  # `measure` warns when it fits fewer than this many times `hfr_stars`: on the M42 example's crop (61-77
-#                stars a sub) HFR over 60 stars read twice its value over 20, its brightest 60 peaks not all stars
+FEW_STARS = 2  # `measure` warns when it fits fewer than this many times `hfr_stars`: a judgement, not a measured
+#                line. On the M42 example's crop (61-77 stars a sub) HFR over 60 stars read twice its value over 20.
 
 
 class Reason(StrEnum):
@@ -201,6 +201,8 @@ def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=Non
     """
     hfr, nstars, elong, frac_elong = (np.asarray(a, float) for a in (hfr, nstars, elong, frac_elong))
     _check.one_length(hfr=hfr, nstars=nstars, elong=elong, frac_elong=frac_elong)
+    if not len(hfr):
+        return []
     r = rules
     if transparency is not None:
         if r.cloud_transparency is None or r.thin_transparency is None:
@@ -290,8 +292,8 @@ class FrameStats:
     elong: median 2D Gaussian FWHM and elongation. frac_elong: share of stars more elongated than
     `MeasureSettings.elongated`. HFR has no detection threshold, as in the frozen scripts: on a clouded-out sub the
     brightest peaks are noise and its HFR comes out huge, which `judge` calls cloud. angle: trail direction, deg (0
-    along rows, 90 along columns), NaN with five or fewer
-    elongated stars. nstars: stars fitted. sky, sigma: median sky level and sky noise (same units as the image).
+    along rows, 90 along columns), NaN with fewer than `MIN_ANGLE_STARS` stars more elongated than
+    `MeasureSettings.angle_elong`. nstars: stars fitted. sky, sigma: median sky level and sky noise (same units as the image).
     xy, flux: the fitted stars' positions and aperture fluxes, which `transparency` matches between subs.
     """
 
@@ -311,7 +313,9 @@ class FrameStats:
 def read_raw_green(path, *, sat_fraction: float = SAT_FRACTION):
     """The green channel of a raw file (rawpy), in ADU above black, with the red and blue sites filled from their four
     green neighbours, and the mask of saturated pixels (any channel at or above `sat_fraction` of the range above
-    black). Needs the ``raw`` extra (``pip install "rawsky[raw]"``).
+    black). Needs the ``raw`` extra (``pip install "rawsky[raw]"``). Only 2x2 Bayer raws (not X-Trans, mono or
+    Foveon: ValueError). `SAT_FRACTION` was measured on the Panasonic G9 only: if your camera clips below rawpy's
+    white level, check a clipped star's peak and set `sat_fraction` to match.
 
     >>> green, saturated = read_raw_green("P1066292.RW2")
     """
@@ -322,6 +326,9 @@ def read_raw_green(path, *, sat_fraction: float = SAT_FRACTION):
     from scipy import ndimage as ndi
 
     with rawpy.imread(str(path)) as r:
+        if r.raw_pattern is None or np.shape(r.raw_pattern) != (2, 2):
+            raise ValueError(f"read_raw_green needs a 2x2 Bayer raw; {path} has colour pattern "
+                             f"{None if r.raw_pattern is None else np.shape(r.raw_pattern)}")
         black = float(np.mean(r.black_level_per_channel))
         v = r.raw_image_visible.astype(np.float32) - black
         sat = sat_fraction * (r.white_level - black)

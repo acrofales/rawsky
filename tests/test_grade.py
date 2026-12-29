@@ -383,6 +383,30 @@ class FakeRaw:
         return False
 
 
+@pytest.mark.parametrize("pattern", [None, np.zeros((6, 6), int)])
+def test_read_raw_green_refuses_other_than_bayer(monkeypatch, pattern):
+    pytest.importorskip("scipy")
+    import sys
+    import types
+
+    raw = FakeRaw(np.zeros((12, 12), np.uint16))
+    raw.raw_pattern = pattern  # mono or Foveon (None), X-Trans (6 x 6)
+    monkeypatch.setitem(sys.modules, "rawpy", types.SimpleNamespace(imread=lambda p: raw))
+    with pytest.raises(ValueError, match="2x2 Bayer"):
+        grade.read_raw_green("x.RAF")
+
+
+def test_judge_an_empty_group():
+    assert grade.judge([], [], [], [], FROZEN) == []
+
+
+def test_measure_feeds_measure_transparency():
+    """The documented chain: measure two subs, then the second's transparency against the first."""
+    a = grade.measure(star_field()[0])
+    b = grade.measure(np.roll(star_field(amp=1600.0)[0], (7, -11), axis=(0, 1)))
+    assert grade.measure_transparency(a, b) == pytest.approx(0.8, abs=0.005)
+
+
 def test_read_raw_green(monkeypatch, tmp_path):
     import sys
     import types

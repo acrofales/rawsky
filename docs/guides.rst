@@ -308,11 +308,12 @@ high.
 **Where it fails.** It grades a night against its own best subs, so on a night with no good subs the least bad are
 kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. HFR reads a few
 percent larger under a brighter or hazier sky at the same focus (the sky's noise adds to the star's light; on
-synthetic stars, 1.91 px at the tests' sky noise and 2.19 px at three times it), so compare subs taken under a
+synthetic stars, 1.91 px at sky noise 3 and 2.19 px at 10), so compare subs taken under a
 similar sky. Star size is
 comparable only within one target and framing: it is measured on the brightest unclipped stars, which are bright in
-a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on one night the best HFR was 2.08 px
-on the Pleiades and 2.80 px on M33, measured outside the test suite). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
+a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on synthetic stars of one size, 1.91 px,
+and 2.28 px with the stars four times fainter; on one night, measured outside the test suite, the best HFR was
+2.08 px on the Pleiades and 2.80 px on M33, part of it seeing or focus, which those numbers cannot separate). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
 core or a nebula filling the frame reads as huge stars unless masked out (``exclude``).
 Star size is the median over each sub's 60 brightest unclipped stars, with no detection threshold: a crop or a
 short sub with fewer real stars than that fills the 60 with noise and reads far too large. Set
