@@ -271,7 +271,8 @@ is fainter. Poor focus and poor seeing make them bigger. Trailing stretches them
 **Fix.** :mod:`rawsky.grade` measures every sub's stars and keeps or rejects it against the night's own best subs.
 :func:`~rawsky.grade.measure` gives a sub's numbers: its :term:`HFR` (star size), how many stars it has, and how
 :term:`elongated <elongated, elongation>` they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
-its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed``. How far from the best a sub may be
+its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed`` (``defocused`` means much larger
+stars than the best, from poor focus or from bad seeing alike: check the focus before refocusing). How far from the best a sub may be
 is yours to set (:class:`~rawsky.grade.GradeRules`): there are no defaults, because it depends on your optics, your seeing and how many
 subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best (``soft=1.15``) kept 75 subs; allowing
 30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the

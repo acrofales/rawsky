@@ -13,7 +13,11 @@ with the night's sharpest subs (the median of the `n_best` lowest HFRs is the ni
 
 - ``cloud``: HFR above `cloud_hfr` x best (with transparency given too: so large an HFR comes from noise peaks, as
   on a clouded-out sub), or (by star count) fewer than `cloud_stars` x the clear-sky count;
-- ``defocused``: HFR above `defocused` x best; ``soft``: HFR above `soft` x best (only the first of these three);
+- ``defocused``: HFR above `defocused` x best; ``soft``: HFR above `soft` x best (only the first of these three).
+  ``defocused`` names the frozen scripts' cut, and means much larger stars, from defocus or from bad seeing: on the
+  frozen nights the subs it rejected kept the best subs' star shape (FWHM/HFR 0.88-1.15 times theirs, from the
+  numbers in ``tests/data/grade``; not a test), so they were blurred, not out of focus (telling the two apart is
+  rawsky issue 17 on GitHub);
 - ``thin cloud``: fewer than `thin_stars` x the clear-sky count (`thin_stars_defocused` x for a defocused sub);
 - ``trailed``: elongation above `elong_max`, or share of elongated stars above `frac_elong_max`, each raised to the
   sharpest subs' median plus a margin when one is given (sharp stars show the optics' own elongation).
