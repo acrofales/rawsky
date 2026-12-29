@@ -5,7 +5,7 @@
 """Keep or reject each sub of a night, judged against that night's best subs.
 
 The frozen sorting scripts named below are the author's earlier per-night scripts (not published), kept unchanged
-as the reference this module was ported from and checked against; their verdicts on five nights are in
+as the reference this module was ported from and checked against; their verdicts on four nights are in
 ``tests/data/grade``, which the tests reproduce.
 
 Method: `judge` takes each sub's star size (half-flux radius, HFR), star count and elongation, and compares them
@@ -27,8 +27,8 @@ and in focus, so that its best subs are a fair reference (otherwise pass `refere
 
 Where it fails: a night with no good subs grades its least bad as keepers, unless `reference_hfr` is given.
 HFR is comparable between subs of one target, not between targets: it is measured on the brightest unclipped stars,
-which are bright in a cluster and faint in a galaxy field, and a faint star's HFR reads larger. On one night (9 Dec
-2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33 (Gaussian FWHM 3.11 and 4.51 px, so
+which are bright in a cluster and faint in a galaxy field, and a faint star's HFR reads larger. Measured outside
+the test suite, on one night (9 Dec 2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33 (Gaussian FWHM 3.11 and 4.51 px, so
 part of that was seeing or focus, which these numbers cannot separate). So pass `reference_hfr` only from another
 night of the same target and framing.
 Seeing and focus look alike to HFR: M33 on 26 Dec 2026 (bright moon, turbulent seeing) keeps 51 of its 79 subs
@@ -56,7 +56,7 @@ flat, whose clip level is the same everywhere; after a flat it varies with the v
 
 `measure_transparency` compares each sub's star fluxes with a reference sub's, matching the stars by the rotation and
 shift between the two subs, so cloud can be judged by lost light rather than lost stars, at the field, before any
-registration. Against the frozen per-sub transparency (measured on registered, calibrated subs) of two M31 sets: 137
+registration. Measured outside the test suite, against the frozen per-sub transparency (measured on registered, calibrated subs) of two M31 sets: 137
 subs of a clear night (10 Dec 2026, 0.87 to 1.00), the ratio of the two within 0.8 % (robust spread 0.26 %); 35 subs
 of a cloudy one (Ager, Nov 2026, 0.28 to 1.00), correlation 0.9997, robust spread 0.36 %, one sub 8.8 % high. The one
 sub the frozen measure left out matched nothing here either (NaN).
@@ -92,15 +92,14 @@ N_MATCH = 50  # the brightest this many stars of each sub find the rotation and 
 SCAN_PX = 8.0  # the rotation search bins star offsets this coarsely, px; its angle step moves the outermost star by half
 
 # How `measure` finds and fits stars: the frozen sorting scripts' values (stars.py, hfr.py), which graded every night
-# in ``tests/data/grade``; none was tuned here.
+# in ``tests/data/grade``; none was tuned here. They suit stars of HFR about 2-4 px (the author's 1.9"/px); the two
+# that most depend on the sampling, the HFR stars' band and clipped-pixel box, are `MeasureSettings`.
 DETECT_SMOOTH_PX = 1.0  # stars are found on the sky-subtracted sub smoothed by a Gaussian of this sigma
 FIT_SAT_BOX_PX = 3  # a fitted star is left out with a clipped pixel within this many px of its peak
 FIT_SIGMA0_PX = 1.5  # the Gaussian fit starts at this sigma on both axes
 FIT_SHIFT_PX = 3.0  # the fitted centre stays within this many px of the peak
 FIT_SIGMA_RANGE_PX = (0.4, 8.0)  # and its sigmas within this range
-HFR_DOG_PX = (3.0, 20.0)  # HFR stars are peaks of this difference of Gaussians (sigmas): stars, not nebula or noise
 HFR_BORDER_PX = 5  # and lie at least `hfr_radius` plus this from the frame's edge
-HFR_SAT_BOX_PX = 15  # an HFR star is left out with a clipped pixel within this many px: its halo reaches that far
 HFR_RING_PX = 4  # the cutout's outer ring this wide sets its sky; the curve of growth stops inside it
 HFR_STEP_PX = 0.25  # the curve of growth's radius step, from 0.5 px
 FEW_STARS = 2  # `measure` warns when it fits fewer than this many times `hfr_stars`: on the M42 example's crop (61-77
@@ -180,10 +179,11 @@ def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=Non
             raise ValueError("judging by transparency needs rules.cloud_transparency and rules.thin_transparency")
         transparency = np.asarray(transparency, float)
         _check.one_length(hfr=hfr, transparency=transparency)
-    sharp = np.argsort(hfr, kind="stable")[:r.n_best]
-    best = float(np.median(hfr[sharp])) if reference_hfr is None else float(reference_hfr)
-    elim = _limit(r.elong_max, elong[sharp], r.elong_margin)
-    flim = _limit(r.frac_elong_max, frac_elong[sharp], r.frac_elong_margin)
+    finite = np.flatnonzero(np.isfinite(hfr))  # a sub without HFR (NaN) never sets the best
+    sharp = finite[np.argsort(hfr[finite], kind="stable")][:r.n_best]
+    best = (float(np.median(hfr[sharp])) if len(sharp) else np.nan) if reference_hfr is None else float(reference_hfr)
+    elim = _limit(r.elong_max, elong[sharp], r.elong_margin) if len(sharp) else r.elong_max
+    flim = _limit(r.frac_elong_max, frac_elong[sharp], r.frac_elong_margin) if len(sharp) else r.frac_elong_max
     clear = hfr < r.soft * best
     counts = nstars[clear] if clear.any() else nstars  # no sub sharp enough: the clear-sky count from all of them
     nclear = float(np.median(np.sort(counts)[-r.n_clear:]))
@@ -228,7 +228,10 @@ class MeasureSettings:
     pixels or cosmic rays. elongated: a star more elongated than this counts in `frac_elong`; angle_elong: stars
     more elongated than this set the trail angle. hfr_radius: half-size of the cutout HFR is measured in; hfr_stars:
     the brightest this many unclipped stars give the median HFR: keep it at most half the stars a sub has (crops and
-    short subs have few), or the median takes in peaks that are not stars (`measure` warns).
+    short subs have few), or the median takes in peaks that are not stars (`measure` warns). hfr_band_px: HFR stars
+    are peaks of the difference of Gaussians of these two sigmas, which passes stars and not nebula or noise;
+    hfr_sat_box_px: an HFR star with a clipped pixel this close is left out (its halo reaches that far). Scale both
+    with the star size if yours are much larger than HFR 2-4 px.
     """
 
     background_box: int = 16
@@ -242,6 +245,8 @@ class MeasureSettings:
     angle_elong: float = 1.15
     hfr_radius: int = 30
     hfr_stars: int = 60
+    hfr_band_px: tuple[float, float] = (3.0, 20.0)
+    hfr_sat_box_px: int = 15
 
     def __post_init__(self):
         if self.stamp_px < FIT_SAT_BOX_PX or self.hfr_radius <= HFR_RING_PX + 2 or self.hfr_stars < 1:
@@ -355,6 +360,9 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     >>> stats.hfr, stats.nstars
     >>> cfa, hdr = siril.read_fits("pp_light_00001.fit")  # calibrated by Siril (dark, no flat), still CFA
     >>> stats = measure(debayer.bilinear(cfa, hdr["BAYERPAT"])[..., 1], saturated=cfa >= 0.95 * cfa.max())
+
+    The last mask assumes the frame has clipped stars; on one without, it marks the brightest real stars, which HFR
+    then leaves out: take the camera's clip level instead (for the G9's raw files, 3900 ADU before calibration).
     """
     from astropy.stats import mad_std
     from photutils.background import Background2D, MedianBackground
@@ -369,6 +377,7 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     if dark is not None:
         _check.one_shape(image=image, dark=dark)
         g = g - np.asarray(dark, np.float32)
+    _check.one_shape(image=image, **{k: v for k, v in (("saturated", saturated), ("exclude", exclude)) if v is not None})
     sat = np.zeros(g.shape, bool) if saturated is None else np.asarray(saturated, bool)
     bg = Background2D(g, st.background_box, filter_size=st.background_filter, bkg_estimator=MedianBackground()).background
     s = g - bg
@@ -415,11 +424,11 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
 
 
 def _hfrs(g, sat, exclude, st):
-    """HFRs of the brightest isolated unclipped stars, found on a difference of Gaussians (`HFR_DOG_PX`)."""
+    """HFRs of the brightest isolated unclipped stars, found on a difference of Gaussians (`hfr_band_px`)."""
     from scipy import ndimage as ndi
 
     R = st.hfr_radius
-    sm = ndi.gaussian_filter(g, HFR_DOG_PX[0]) - ndi.gaussian_filter(g, HFR_DOG_PX[1])
+    sm = ndi.gaussian_filter(g, st.hfr_band_px[0]) - ndi.gaussian_filter(g, st.hfr_band_px[1])
     pk = sm == ndi.maximum_filter(sm, 2 * R + 1)
     edge = R + HFR_BORDER_PX
     pk[:edge] = pk[-edge:] = False
@@ -430,7 +439,7 @@ def _hfrs(g, sat, exclude, st):
     out = []
     for i in np.argsort(sm[ys, xs])[::-1]:
         y, x = ys[i], xs[i]
-        b = HFR_SAT_BOX_PX
+        b = st.hfr_sat_box_px
         if sat[max(y - b, 0):y + b + 1, max(x - b, 0):x + b + 1].any():  # near the edge: the box stops at it
             continue
         h = _hfr_of(g[y - R:y + R + 1, x - R:x + R + 1], R)

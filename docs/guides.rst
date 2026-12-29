@@ -269,15 +269,15 @@ than stacking only the good ones; finding them by eye in hundreds of subs takes 
 is fainter. Poor focus and poor seeing make them bigger. Trailing stretches them in one direction.
 
 **Fix.** :mod:`rawsky.grade` measures every sub's stars and keeps or rejects it against the night's own best subs.
-:func:`~rawsky.grade.measure` gives a sub's numbers: its *HFR* (star size), how many stars it has, and how
-*elongated* they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
+:func:`~rawsky.grade.measure` gives a sub's numbers: its :term:`HFR` (star size), how many stars it has, and how
+:term:`elongated <elongated, elongation>` they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
 its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed``. How far from the best a sub may be
-is yours to set (``GradeRules``): there are no defaults, because it depends on your optics, your seeing and how many
+is yours to set (:class:`~rawsky.grade.GradeRules`): there are no defaults, because it depends on your optics, your seeing and how many
 subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best kept 75 subs; allowing
 30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the
 card (:func:`~rawsky.grade.read_raw_green`, at the field, before any processing), or on Siril's calibrated FITS
-files (on four subs calibrated with a dark and no flat, both gave HFR to within 0.001 px; after a flat, take the
-clipped pixels from the raw file). :func:`~rawsky.grade.measure_transparency` measures how much light each sub lost
+files (on four subs calibrated with a dark and no flat, both gave HFR to within 0.001 px, measured outside the
+test suite; after a flat, take the clipped pixels from the raw file). :func:`~rawsky.grade.measure_transparency` measures how much light each sub lost
 to cloud by comparing its stars' brightness with a reference sub's, and :func:`~rawsky.grade.write_csv` writes one
 row per sub.
 
@@ -288,7 +288,8 @@ kept and the most trailed sub.
 *How.* The sky is fitted and subtracted (photutils' ``Background2D``), stars are found as local peaks, and a 2D
 Gaussian fitted to each isolated, unclipped star gives its width and elongation. Star size is the HFR rather than
 the Gaussian's width: the HFR is the radius holding half the star's light, so it includes the wings that poor
-focus and seeing spread light into, which a Gaussian fit ignores. On a night with a defocused stretch (M31
+focus and seeing spread light into, which a Gaussian fit ignores. Measured outside the test suite, on a night with
+a defocused stretch (M31
 at a dark site, Nov 2026: 35 subs in focus, 122 defocused, the worst already thrown out), the defocused subs' HFR
 was 2.2 times the best and none overlapped the focused ones; their Gaussian FWHM was 1.24 times the best, and 52 of
 the 122 fell within the focused subs' range. It is measured on the brightest unclipped stars
@@ -307,13 +308,15 @@ high.
 kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. Star size is
 comparable only within one target and framing: it is measured on the brightest unclipped stars, which are bright in
 a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on one night the best HFR was 2.08 px
-on the Pleiades and 2.80 px on M33). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
+on the Pleiades and 2.80 px on M33, measured outside the test suite). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
 core or a nebula filling the frame reads as huge stars unless masked out (``exclude``).
 Star size is the median over each sub's 60 brightest unclipped stars, with no detection threshold: a crop or a
-short sub with fewer real stars than that fills the 60 with noise and reads far too large (on 15 s subs cropped to
-1300 px, about 17 stars, 14 px instead of 5 with 12). Set ``MeasureSettings.hfr_stars`` below the fewest stars a
-sub has, at most half: the example above uses 20 for subs of 60 to 77 stars, and ``measure`` warns when a sub has
-fewer than twice ``hfr_stars``.
+short sub with fewer real stars than that fills the 60 with noise and reads far too large. Set
+``MeasureSettings.hfr_stars`` to at most half the fewest stars a sub has (``measure`` warns otherwise): the example
+above uses 20 for subs of 61 to 77 stars. With very few stars no setting is reliable: on the 15 s subs of the
+``horsehead`` dataset (a 1300 px crop, about 17 stars a sub; measured outside the test suite) the median HFR was
+14.6 px at the default, 5.4 px at 12 and 4.6 px at 8, still falling. Grade such subs on a larger crop or the full
+frame.
 
 References
 ----------

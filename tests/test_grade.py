@@ -122,6 +122,16 @@ def test_a_sub_without_hfr_is_cloud():
     assert not v.keep and v.reasons == (grade.Reason.CLOUD,)
 
 
+def test_a_sub_without_hfr_does_not_set_the_best():
+    """In a group of n_best subs or fewer, a NaN HFR is not taken for the best: the others are judged as usual."""
+    hfr, nstars, elong, frac = frames(n=10)
+    hfr[3] = np.nan
+    v = grade.judge(hfr, nstars, elong, frac, FROZEN)
+    assert not v[3].keep and v[3].reasons == (grade.Reason.CLOUD,)
+    assert all(x.keep for i, x in enumerate(v) if i != 3)
+    assert all(x.reasons == (grade.Reason.CLOUD,) for x in grade.judge(np.full(4, np.nan), *(a[:4] for a in (nstars, elong, frac)), FROZEN))
+
+
 def test_trailing_without_margins_is_absolute():
     hfr, nstars, elong, frac = frames()
     elong[:] = 1.35  # optics' baseline elongation: relative limits allow it, absolute ones do not
@@ -161,7 +171,7 @@ def test_measure_round_stars():
     assert st.nstars == len(xy)
     # a Gaussian's half-flux radius is 1.177 sigma; sampled on pixels, with the noise clipped at 0 in the cutout, it
     # measures about 8 % more, as the frozen method did too
-    assert st.hfr == pytest.approx(1.5 * np.sqrt(2 * np.log(2)), rel=0.12)
+    assert st.hfr / (1.5 * np.sqrt(2 * np.log(2))) == pytest.approx(1.08, abs=0.02)
     assert grade.measure(star_field(sx=3.0, sy=3.0)[0]).hfr / st.hfr == pytest.approx(2, rel=0.1)  # scales with size
     assert st.fwhm == pytest.approx(1.5 * 2 * np.sqrt(2 * np.log(2)), rel=0.05)
     assert st.elong < 1.1 and st.frac_elong == 0 and np.isnan(st.angle)  # too few elongated stars for an angle
@@ -179,12 +189,12 @@ def test_measure_trailed_stars():
 def test_measure_leaves_out_saturated_and_excluded_stars():
     img, xy = star_field()
     sat = np.zeros(img.shape, bool)
-    sat[int(xy[0, 1]), int(xy[0, 0])] = True
+    sat[int(xy[-1, 1]), int(xy[-1, 0])] = True  # the last star, in the bottom row
     exclude = np.zeros(img.shape, bool)
     exclude[:300] = True  # top half: no HFR stars there
     st = grade.measure(img, saturated=sat, exclude=exclude)
     assert st.nstars == len(xy) - 1
-    assert st.n_hfr == 32 - 0  # 4 of 8 rows lie below row 300; the saturated star is in the excluded half
+    assert st.n_hfr == 31  # the 32 stars of the 4 rows below row 300, less the saturated one
 
 
 def test_measure_leaves_out_hot_pixels_and_saturated_hfr_stars():
@@ -244,6 +254,27 @@ def test_a_clipped_star_near_the_edge_is_left_out_of_hfr():
     star = grade.measure(img, settings=one).hfr
     assert star == pytest.approx(1.5 * np.sqrt(2 * np.log(2)), rel=0.15)  # a Gaussian's HFR: sigma sqrt(2 ln 2)
     assert abs(grade.measure(img, saturated=sat, settings=one).hfr - star) > 0.3  # the next peak is noise, not it
+
+
+@pytest.mark.parametrize("name", ["saturated", "exclude"])
+def test_measure_refuses_masks_of_another_shape(name):
+    img, _ = star_field(n=1, size=200)
+    with pytest.raises(ValueError, match=name):
+        grade.measure(img, **{name: np.zeros((200, 199), bool)})
+
+
+def test_hfr_band_and_clipped_box_are_settings():
+    """A clipped-pixel box too small to reach the clipped pixel keeps the star in HFR; the default box leaves it out."""
+    img, xy = star_field(n=1, size=200)
+    sat = np.zeros(img.shape, bool)
+    x, y = np.rint(xy[0]).astype(int)
+    sat[y, x + 10] = True  # 10 px from the star: inside the default 15 px box
+    one = grade.MeasureSettings(hfr_stars=1)
+    star = grade.measure(img, settings=one).hfr
+    assert grade.measure(img, saturated=sat, settings=grade.MeasureSettings(hfr_stars=1, hfr_sat_box_px=5)).hfr == star
+    assert grade.measure(img, saturated=sat, settings=one).hfr != star
+    wide = grade.MeasureSettings(hfr_stars=1, hfr_band_px=(6.0, 30.0))
+    assert np.isfinite(grade.measure(img, settings=wide).hfr)
 
 
 def test_measure_empty_frame():

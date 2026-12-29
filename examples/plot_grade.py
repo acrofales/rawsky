@@ -29,7 +29,7 @@ from rawsky.debayer import bilinear
 EVERY = 3  # grade every third sub: the example's running time, not a property of the method
 # HFR is the median over each sub's brightest unclipped stars, with no detection threshold (as in the sorting
 # scripts): over the default 60 here, the faintest are noise, and the HFR reads about twice what it is (6.2-8.2 px
-# against 3.1-4.1). This crop has 60-77 stars a sub; 20 keeps the median on real stars.
+# against 3.1-4.1). This crop has 61-77 stars a sub; 20, under half of that, keeps the median on real stars.
 SETTINGS = grade.MeasureSettings(hfr_stars=20)
 SAT_ADU = 3900  # clipped: 0.95 of the Panasonic G9's raw range above black (grade.SAT_FRACTION; black 148, white 4095)
 
@@ -150,10 +150,10 @@ plt.show()
 # Where it fails
 # --------------
 # Each sub's HFR is the median over its brightest unclipped stars (``MeasureSettings.hfr_stars``, 60 by default),
-# with no detection threshold. On a crop or a short sub with few stars that number has to come down, as above: the
-# Horsehead run's 15 s subs (a 1300 px crop, about 17 stars) read an HFR of about 14 px at the default, about 5 px at
-# 12. A full frame has hundreds of stars, and the default suits it; `measure` warns when a sub has fewer than twice
-# ``hfr_stars``.
+# with no detection threshold. On a crop or a short sub with few stars that number has to come down, as above, to
+# at most half the stars (`measure` warns otherwise). With very few, no setting is reliable: the ``horsehead``
+# dataset's 15 s subs (a 1300 px crop, about 17 stars) read a median HFR of 14.6 px at the default, 5.4 px at 12
+# and 4.6 px at 8, still falling. A full frame has hundreds of stars, and the default suits it.
 #
 # And the verdicts are relative to this night's best: on a night with no good subs, the least bad are kept, unless
 # ``reference_hfr`` from a good night of the same target is given to `judge`.
