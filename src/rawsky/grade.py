@@ -28,7 +28,8 @@ which are bright in a cluster and faint in a galaxy field, and a faint star's HF
 part of that was seeing or focus, which these numbers cannot separate). So pass `reference_hfr` only from another
 night of the same target and framing.
 
-`measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`): the sky with
+`measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`, or of a Siril-calibrated
+CFA FITS, `rawsky.debayer.bilinear`, which fills the green the same way): the sky with
 photutils' `Background2D`, stars with photutils' `find_peaks`, a 2D Gaussian fitted to each isolated unclipped star
 (FWHM, elongation, direction), and the half-flux radius of the brightest stars with photutils' `CurveOfGrowth`.
 Against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on disk, about 1000 stars each: HFR
@@ -36,7 +37,11 @@ Against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on 
 same (median; within 1.4 %), elongation within 0.4 %, share of elongated stars within 0.016. Judged with the same
 rules, 5 of 118 verdicts changed, all at the softness cut: 3 soft+trailed became trailed (still rejected), 2 soft
 became keepers, their HFR within 0.02 px of the limit either way. About 15 s per 20 Mpx sub on one core, as the
-scripts took; run subs in parallel for a night's worth.
+scripts took; run subs in parallel for a night's worth. Raw or FITS gives the same numbers: on the four full-frame
+raws of the ``horsehead_raw`` dataset (ISO 800 and 1600), calibrated with the same two darks either way, HFR agreed
+to 0.001 px, star counts within one star of ~300, elongation within 0.001, share of elongated stars within 0.003,
+with the raw file's saturation mask or the FITS's own (0.95 of its maximum: right for a frame calibrated without a
+flat, whose clip level is the same everywhere; after a flat it varies with the vignetting, so use the raw's).
 
 `measure_transparency` compares each sub's star fluxes with a reference sub's, matching the stars by the rotation and
 shift between the two subs, so cloud can be judged by lost light rather than lost stars, at the field, before any
@@ -303,7 +308,8 @@ def _hfr_of(stamp, half):
 def measure(image, *, saturated=None, dark=None, exclude=None, settings: MeasureSettings = MeasureSettings()) -> FrameStats:
     """Star size, elongation and count of one sub, for `judge`.
 
-    image: (H, W) one channel, linear (the green channel of a raw file, `read_raw_green`, or of a calibrated FITS).
+    image: (H, W) one channel, linear (the green channel of a raw file, `read_raw_green`, or of a calibrated CFA FITS,
+    ``rawsky.debayer.bilinear(cfa, header["BAYERPAT"])[..., 1]``).
     saturated: (H, W) bool, True where a pixel is clipped; stars touching it are left out. dark: (H, W) master dark
     of the same exposure and ISO, subtracted first (none for a calibrated frame). exclude: (H, W) bool, True where no
     star is used for HFR (a galaxy's core reads as one huge star).
@@ -311,6 +317,8 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     >>> green, saturated = read_raw_green("P1066292.RW2")
     >>> stats = measure(green, saturated=saturated, dark=master_dark)
     >>> stats.hfr, stats.nstars
+    >>> cfa, hdr = siril.read_fits("pp_light_00001.fit")  # calibrated by Siril (dark, no flat), still CFA
+    >>> stats = measure(debayer.bilinear(cfa, hdr["BAYERPAT"])[..., 1], saturated=cfa >= 0.95 * cfa.max())
     """
     from astropy.stats import mad_std
     from photutils.background import Background2D, MedianBackground
