@@ -346,6 +346,7 @@ def test_masked_and_nan_pixels_keep_the_input(stacks):
     assert np.isfinite(out[~np.isnan(a).any(2)]).all()
 
 
+@pytest.mark.slow
 def test_frozen_rule(stacks):
     """The rule the M31 three-night final was made with: t = T(base) + sum_j w_j (T_j - T_j+1), weights interpolated
     in log brightness between level centres, here worked out independently with plain OpenCV on a noise-free galaxy."""
