@@ -38,6 +38,7 @@ def lattice_field(synth):
 
 
 SMALL_SHAPE = (1000, 1400)
+PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100: each costs a stamp shift, and the plumbing tests need no precision
 """For the tests of colour_stars' plumbing (the steps run in order, each gets its settings): a fifth of the area,
 stars 100 px apart (stamps of 45 px still do not overlap), about 115 of them, so a third Sun-like is over the 20 a
 white point needs even with a third of the frame blanked."""
@@ -584,8 +585,8 @@ def test_colour_stars_runs_the_steps_in_order(small_field):
     img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)  # a third Sun-like: the white point
-    res = SC.colour_stars(img, stars, score_g_max=30, psf_settings=PsfSettings(grid=1), sat=NO_CLIP)
-    psf = _psf(img, stars, sat=NO_CLIP, grid=1)
+    res = SC.colour_stars(img, stars, score_g_max=30, psf_settings=PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), sat=NO_CLIP)
+    psf = _psf(img, stars, sat=NO_CLIP, grid=1, stars_per_cell=PLUMBING_STARS)
     f = _fluxes(img, stars, psf, score_g_max=30)
     t0 = SC.colour_t(f.flux)
     white = SC.sun_white(t0, np.asarray(stars["bp_rp"])[f.index], f.nn)
@@ -596,7 +597,7 @@ def test_colour_stars_runs_the_steps_in_order(small_field):
     assert res.t_map[y, x] == res.t[0]  # a star's own pixel has its colour
     assert res.image.shape == img.shape and np.all(np.isfinite(res.image))
     layer = np.clip(img - 100.0, 0, None)  # a star layer without sky
-    on_layer = SC.colour_stars(img, stars, score_g_max=30, star_layer=layer, psf_settings=PsfSettings(grid=1), sat=NO_CLIP)
+    on_layer = SC.colour_stars(img, stars, score_g_max=30, star_layer=layer, psf_settings=PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), sat=NO_CLIP)
     assert np.array_equal(on_layer.image, SC.Painter.apply(layer, res.t_map))
 
 
@@ -606,7 +607,7 @@ def test_colour_stars_takes_the_white_star_settings_its_error_names(small_field)
     img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.full(len(stars), 1.0)  # redder than SUN_RANGE
-    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP}
+    kw = {"psf_settings": PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), "sat": NO_CLIP}
     with pytest.raises(ValueError, match="WhiteSettings"):
         SC.colour_stars(img, stars, score_g_max=30, **kw)
     ws = SC.WhiteSettings(sun_range=(0.9, 1.1), isolation_px=10.0, min_stars=5)
@@ -740,7 +741,7 @@ def test_colour_stars_keeps_real_zeros_in_every_step(small_field):
     img = img.copy()
     img[:, : img.shape[1] // 3] = 0  # a third of the frame clipped to 0 in every channel
     tiny = np.where(img == 0, np.float32(1e-30), img)
-    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP, "score_g_max": 30}
+    kw = {"psf_settings": PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), "sat": NO_CLIP, "score_g_max": 30}
     kept = SC.colour_stars(img, stars, mask_zeros=False, **kw)
     ref = SC.colour_stars(tiny, stars, **kw)
     np.testing.assert_allclose(kept.psf.noise, ref.psf.noise, rtol=1e-5)
