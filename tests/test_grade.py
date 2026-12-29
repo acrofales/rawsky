@@ -86,6 +86,19 @@ def test_reference_hfr_grades_against_another_night():
     assert not any(grade.Reason.THIN_CLOUD in x.reasons for x in v)  # clear-sky star count still from this night
 
 
+def test_a_moonlit_turbulent_night_against_a_good_one():
+    """M33 on 26 Dec 2026 (bright moon, turbulent seeing) graded on its own keeps 51 of 79 subs; against 8 Dec's best
+    HFR (2.13 px, its own 3.57) it keeps none, and most read defocused: HFR cannot tell seeing from focus."""
+    night = [np.asarray(x) for x in arrays(groups("m33_2026-12-26.csv")["m33"])]
+    good = np.asarray(next(arrays(groups("m33_2026-12-08.csv")["m33"])))
+    best = float(np.median(np.sort(good)[:10]))
+    assert round(best, 2) == 2.13
+    assert sum(v.keep for v in grade.judge(*night, FROZEN)) == 51
+    v = grade.judge(*night, FROZEN, reference_hfr=best)
+    assert not any(x.keep for x in v)
+    assert sum(grade.Reason.DEFOCUSED in x.reasons for x in v) == 76
+
+
 def test_trailing_without_margins_is_absolute():
     hfr, nstars, elong, frac = frames()
     elong[:] = 1.35  # optics' baseline elongation: relative limits allow it, absolute ones do not

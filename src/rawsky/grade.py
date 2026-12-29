@@ -27,6 +27,8 @@ which are bright in a cluster and faint in a galaxy field, and a faint star's HF
 2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33 (Gaussian FWHM 3.11 and 4.51 px, so
 part of that was seeing or focus, which these numbers cannot separate). So pass `reference_hfr` only from another
 night of the same target and framing.
+Seeing and focus look alike to HFR: M33 on 26 Dec 2026 (bright moon, turbulent seeing) keeps 51 of its 79 subs
+graded on its own, and none against 8 Dec's best HFR (2.13 px against 3.57), 76 of them as ``defocused``.
 
 `measure` gives the numbers, on one channel of a sub (the green of a raw file, `read_raw_green`, or of a Siril-calibrated
 CFA FITS, `rawsky.debayer.bilinear`, which fills the green the same way): the sky with
