@@ -14,10 +14,8 @@ with the night's sharpest subs (the median of the `n_best` lowest HFRs is the ni
 - ``cloud``: HFR above `cloud_hfr` x best (with transparency given too: so large an HFR comes from noise peaks, as
   on a clouded-out sub), or (by star count) fewer than `cloud_stars` x the clear-sky count;
 - ``defocused``: HFR above `defocused` x best; ``soft``: HFR above `soft` x best (only the first of these three).
-  ``defocused`` names the frozen scripts' cut, and means much larger stars, from defocus or from bad seeing: on the
-  frozen nights the subs it rejected kept the best subs' star shape (FWHM/HFR 0.88-1.15 times theirs, from the
-  numbers in ``tests/data/grade``; not a test), so they were blurred, not out of focus (telling the two apart is
-  rawsky issue 17 on GitHub);
+  ``defocused`` names the frozen scripts' cut, and means much larger stars, from poor focus or from bad seeing
+  alike (telling the two apart is rawsky issue 17 on GitHub);
 - ``thin cloud``: fewer than `thin_stars` x the clear-sky count (`thin_stars_defocused` x for a defocused sub);
 - ``trailed``: elongation above `elong_max`, or share of elongated stars above `frac_elong_max`, each raised to the
   sharpest subs' median plus a margin when one is given (sharp stars show the optics' own elongation).
@@ -332,17 +330,18 @@ def read_raw_green(path, *, sat_fraction: float = SAT_FRACTION):
     from scipy import ndimage as ndi
 
     with rawpy.imread(str(path)) as r:
-        if r.raw_pattern is None or np.shape(r.raw_pattern) != (2, 2):
+        try:
+            pattern = r.raw_pattern
+        except NotImplementedError:  # rawpy, for a colour layout it cannot describe
+            pattern = None
+        if pattern is None or np.shape(pattern) != (2, 2):
             raise ValueError(f"read_raw_green needs a 2x2 Bayer raw; {path} has colour pattern "
-                             f"{None if r.raw_pattern is None else np.shape(r.raw_pattern)}")
+                             f"{None if pattern is None else np.shape(pattern)}")
         black = float(np.mean(r.black_level_per_channel))
         v = r.raw_image_visible.astype(np.float32) - black
         sat = sat_fraction * (r.white_level - black)
-        green_sites = np.zeros(v.shape, bool)
-        for i in range(2):
-            for j in range(2):
-                if r.color_desc[r.raw_pattern[i, j]] == ord("G"):
-                    green_sites[i::2, j::2] = True
+        # each visible pixel's colour (raw_pattern is laid out on the full sensor, margins included)
+        green_sites = np.isin(r.raw_colors_visible, [k for k, c in enumerate(r.color_desc) if c == ord("G")])
     cross = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.float32) / 4  # the four green neighbours of a red/blue site
     filled = ndi.convolve(np.where(green_sites, v, 0), cross, mode="mirror")  # at the border, greens across it
     return np.where(green_sites, v, filled), v >= sat

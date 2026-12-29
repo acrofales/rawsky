@@ -382,6 +382,7 @@ class FakeRaw:
         self.white_level = 4095
         self.raw_pattern = np.array([[0, 1], [3, 2]])
         self.color_desc = b"RGBG"
+        self.raw_colors_visible = np.tile(np.array([[0, 1], [3, 2]]), (raw.shape[0] // 2, raw.shape[1] // 2))
 
     def __enter__(self):
         return self
@@ -427,6 +428,39 @@ def test_read_raw_green(monkeypatch, tmp_path):
     assert green[2, 2] == pytest.approx((500 + 500 + 500 + 3995) / 4)  # red site: mean of its four greens
     assert green[1, 1] == pytest.approx(500)  # blue site (pattern index 2 at [1, 1]) filled from greens alike
     assert green[0, 1] == 500 and sat[2, 3] and sat.sum() == 1
+
+
+def test_read_raw_green_takes_the_colours_of_the_visible_area(monkeypatch, tmp_path):
+    """raw_pattern is laid out on the full sensor; with an odd margin the visible area starts one site over, so the
+    green sites come from raw_colors_visible, not from raw_pattern tiled over the visible image."""
+    import sys
+    import types
+
+    raw = np.full((6, 6), 100, np.uint16)
+    fake = FakeRaw(raw)
+    fake.raw_colors_visible = np.roll(fake.raw_colors_visible, 1, axis=1)  # one-column margin: G R / B G
+    raw[fake.raw_colors_visible % 2 == 1] = 600  # the greens (indices 1 and 3) at 500 above black
+    monkeypatch.setitem(sys.modules, "rawpy", types.SimpleNamespace(imread=lambda p: fake))
+    green, _ = grade.read_raw_green(tmp_path / "x.RW2")
+    assert green == pytest.approx(np.full((6, 6), 500.0))  # every site green or filled from its greens
+
+
+def test_read_raw_green_refuses_an_unknown_pattern(monkeypatch, tmp_path):
+    import sys
+    import types
+
+    class Odd(FakeRaw):
+        @property
+        def raw_pattern(self):
+            raise NotImplementedError  # what rawpy raises for a pattern it cannot describe
+
+        @raw_pattern.setter
+        def raw_pattern(self, v):
+            pass
+
+    monkeypatch.setitem(sys.modules, "rawpy", types.SimpleNamespace(imread=lambda p: Odd(np.zeros((6, 6), np.uint16))))
+    with pytest.raises(ValueError, match="2x2 Bayer"):
+        grade.read_raw_green(tmp_path / "x.RW2")
 
 
 def test_layer_rebuilds_the_m33_sharp_layer():

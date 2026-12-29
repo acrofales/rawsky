@@ -57,7 +57,8 @@ smears that fixed pattern into lines along the drift.
 **Fix.** :mod:`rawsky.pattern` subtracts the stack (shifted back to where each sub sat on the sensor) from every
 calibrated sub, which leaves noise plus the sensor pattern, and averages that over all the subs. Only the part that
 the odd-numbered and the even-numbered subs agree on is kept (*k* says how well they agree): that is the pattern, not
-noise. It is added to the master dark, and the subs are calibrated again with it.
+noise. It is added to the master dark (the median of the night's dark frames, which records the sensor's own
+signal for the exposure and temperature), and the subs are calibrated again with it.
 
 *How.* Siril's registration says where each sub sat on the sensor, so the stack can be shifted and rotated back onto
 the sensor's pixels and subtracted; the sky cancels and noise plus pattern remain. Stars, streaks and bright nebula
@@ -272,7 +273,8 @@ is fainter. Poor focus and poor seeing make them bigger. Trailing stretches them
 :func:`~rawsky.grade.measure` gives a sub's numbers: its :term:`HFR` (star size), how many stars it has, and how
 :term:`elongated <elongated, elongation>` they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
 its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed`` (``defocused`` means much larger
-stars than the best, from poor focus or from bad seeing alike: check the focus before refocusing). How far from the best a sub may be
+stars than the best, from poor focus or from bad seeing alike: check whether the focus really moved before
+refocusing). How far from the best a sub may be
 is yours to set (:class:`~rawsky.grade.GradeRules`): there are no defaults, because it depends on your optics, your seeing and how many
 subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best (``soft=1.15``) kept 75 subs; allowing
 30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the
@@ -310,7 +312,7 @@ high.
 kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. HFR reads a few
 percent larger under a brighter or hazier sky at the same focus, because the sky's noise adds to the star's light:
 measured outside the test suite, a dark night's sharpest subs given a moonlit night's sky read 2 to 13 % larger,
-while their Gaussian FWHM did not change. So when grading against another night, also compare the FWHM
+while their Gaussian FWHM did not change. So when grading against another night, also compare the :term:`FWHM`
 (``FrameStats.fwhm``): if it grew as much as the HFR, the stars really are larger; if only the HFR grew, it is the
 sky. Within one night the sky changes little, and in a stack the effect averages away (the fine detail of the
 nebula is noisier, not softer). Star size is
