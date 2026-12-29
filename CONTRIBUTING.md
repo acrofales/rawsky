@@ -70,12 +70,13 @@ Steps 1 and 2 need the `dev` extra installed (`pip install -e ".[dev]"`, which b
    from the branch `gh-pages`, folder `/ (root)`). A clean checkout matters: sphinx-gallery reuses an example's old
    figures when its source has not changed.
 
-The first release (0.1.0) differs in three ways. The version is already set, so step 1 is skipped. PyPI needs a
+The first release (0.1.0) runs in another order: merge the release PR, publish the docs from `origin/main` (step 3
+with `origin/main` for `vX.Y.Z`), then tag that same commit, `git tag v0.1.0 <commit the docs were built from>`, and
+push the tag (step 2). The version is already set, so step 1 is skipped. PyPI needs a
 *pending* trusted publisher before the first upload (PyPI account, Publishing: project `rawsky`, owner `acrofales`,
 repository `rawsky`, workflow `release.yml`, environment `pypi`). The repository needs that environment (Settings,
 Environments, `pypi`: deployments only from tags `v*`, the maintainer as required reviewer). And the docs are built
-from `main` right after the release PR merges, before tagging (the same commit), so the Documentation link on PyPI
-works from the start: in step 3, use `origin/main` for `vX.Y.Z`.
+first so the Documentation link on PyPI works from the start.
 
 The data release (`data-v1`) is separate from code releases: `rawsky.datasets` names it, and a new one is needed only
 when a dataset changes.
