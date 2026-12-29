@@ -24,6 +24,20 @@ Glossary
       the shape's light adds up while the noise averages down, so it is found far below the noise of one pixel.
       :mod:`rawsky.streaks` averages along lines of the expected streak length.
 
+   HFR
+      Half-flux radius: the radius of the circle round a star that holds half its light, in pixels. A measure of
+      star size that, unlike a Gaussian's width, includes the faint wings that poor focus and seeing spread light
+      into. Smaller is sharper.
+
+   FWHM
+      Full width at half maximum: how wide a star is at half its peak brightness, in pixels, here from a 2D
+      Gaussian fitted to the star. It follows the star's core, so it ignores the faint wings that HFR counts, and,
+      unlike HFR, it does not grow with the sky's noise.
+
+   elongated, elongation
+      How stretched a star is: the ratio of its long axis to its short one (1 is round). Stars elongated all in one
+      direction mean the mount trailed during the sub.
+
    PSF
       Point spread function: the shape a point of light, such as a star, takes in the image, set by the optics,
       focus and seeing. Every star in one area of an image has the same PSF, only brighter or fainter.

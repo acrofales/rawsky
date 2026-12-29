@@ -29,6 +29,19 @@ def _positions(n):
 
 STAR_PEAK, STAR_SIGMA, STAR_MASK = 40.0, 4.0, 8.0
 """Green stars, masked out to where their halo has faded to ~10 % of the disk (M33: StarNet stars grown 7 px)."""
+CUT_SIGMA = 6.0
+"""Knots and stars are drawn out to this many sigma (exp(-18): 1.5e-8 of the peak, far under the noise), not over the
+whole frame, which was most of these tests' time."""
+
+
+def _gauss(xi, yi, sigma, shape):
+    """Unit Gaussian at (xi, yi) inside a box of +-CUT_SIGMA sigma: the box's slices, and its values."""
+    r = int(np.ceil(CUT_SIGMA * sigma))
+    y0, x0 = (min(max(int(c) - r, 0), n) for c, n in ((yi, shape[0]), (xi, shape[1])))
+    y1, x1 = (max(min(int(c) + r + 2, n), lo) for c, n, lo in ((yi, shape[0], y0), (xi, shape[1], x0)))  # empty off frame
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d2 = (xx - xi) ** 2 + (yy - yi) ** 2
+    return (slice(y0, y1), slice(x0, x1)), d2, np.exp(-d2 / (2 * sigma**2))
 
 
 def _field(x=(), y=(), knot_e=(), seed=0, sky=(0.0, 0.0, 0.0), stars=0, peak=KNOT_PEAK, disk_from=1 / 3):
@@ -37,18 +50,17 @@ def _field(x=(), y=(), knot_e=(), seed=0, sky=(0.0, 0.0, 0.0), stars=0, peak=KNO
     reach beyond their mask. Returns a, b, mask."""
     rng = np.random.default_rng(seed)
     h, w = SHAPE
-    yy, xx = np.mgrid[:h, :w]
     clean = np.zeros((h, w, 3))
     clean[:, int(w * disk_from):] = DISK
     for xi, yi, ei, pk in zip(x, y, knot_e, np.broadcast_to(peak, np.shape(knot_e))):
-        g = np.exp(-((xx - xi) ** 2 + (yy - yi) ** 2) / (2 * KNOT_SIGMA**2))
-        clean += pk * g[..., None] * _colour(e=ei)
+        box, _, g = _gauss(xi, yi, KNOT_SIGMA, SHAPE)
+        clean[box] += pk * g[..., None] * _colour(e=ei)
     mask = np.ones(SHAPE, bool)
     for _ in range(stars):
         sx, sy = rng.uniform(w // 3 + 20, w - 20), rng.uniform(20, h - 20)
-        d2 = (xx - sx) ** 2 + (yy - sy) ** 2
-        clean += STAR_PEAK * np.exp(-d2 / (2 * STAR_SIGMA**2))[..., None] * _colour(e=1.0)
-        mask &= d2 > STAR_MASK**2
+        box, d2, g = _gauss(sx, sy, STAR_SIGMA, SHAPE)
+        clean[box] += STAR_PEAK * g[..., None] * _colour(e=1.0)
+        mask[box] &= d2 > STAR_MASK**2
     clean += np.asarray(sky)
     a = clean + rng.normal(0, 1, clean.shape)
     b = clean + rng.normal(0, 1, clean.shape)
@@ -93,6 +105,7 @@ def _crowd_and_isolated(step):
     return np.r_[x, xs[far]], np.r_[y, ys[far]], len(x)
 
 
+@pytest.mark.slow
 def test_crowded_catalogues_keep_the_null_clean():
     """Beside a crowded grid of pink knots, null positions are still found on the free disk and read near zero."""
     x, y, _ = _crowd_and_isolated(20)
@@ -102,6 +115,7 @@ def test_crowded_catalogues_keep_the_null_clean():
     assert _within(p.null_excess, p.null_sigma)
 
 
+@pytest.mark.slow
 def test_a_fully_crowded_catalogue_gives_no_null_rather_than_a_false_one():
     """Every free position's ring would hold catalogued knots: no clean null exists, so none is reported. (Without
     the clear-ring rule, null rings over the pink knots report a null well off zero.)"""
@@ -112,6 +126,7 @@ def test_a_fully_crowded_catalogue_gives_no_null_rather_than_a_false_one():
     assert p.n_null < agreement.MIN_REGIONS and np.isnan(p.null_excess).all()
 
 
+@pytest.mark.slow
 def test_crowded_regions_are_flagged():
     """A region with a catalogued neighbour reaching into its ring is measured against other features, not against
     the disk: it is flagged, and its neighbours' apertures are left out of its ring."""
@@ -127,6 +142,7 @@ def test_crowded_regions_are_flagged():
     assert np.all(ratio > 0.86)  # 0.9 with neighbours' apertures out of the rings, 0.8 with them in
 
 
+@pytest.mark.slow
 def test_regions_whose_rings_are_mostly_neighbours_are_left_out():
     """On a 14 px grid neighbours' apertures cover over half of every ring: what is left is too little surroundings
     to measure against, so those regions are left out (`max_masked` counts neighbours' apertures too)."""
@@ -187,6 +203,7 @@ def test_an_aperture_holding_no_pixel_leaves_its_region_out():
     assert np.isfinite(p.excess).all()
 
 
+@pytest.mark.slow
 def test_null_rings_do_not_overlap_each_other(monkeypatch):
     """A free strip of disk 300 px long: nulls kept a full ring diameter (34 px) apart fit 9 times, too few for a
     null; nulls whose rings overlap would fit 13 times and share their rings' pixels."""
@@ -203,6 +220,7 @@ def test_null_rings_do_not_overlap_each_other(monkeypatch):
     assert p.n_null < agreement.MIN_REGIONS and np.isnan(p.null_excess).all()
 
 
+@pytest.mark.slow
 def test_null_positions_do_not_overlap_each_other(monkeypatch):
     """Room on the free disk for only a couple of null positions: overlapping ones would count the same pixels as
     independent, so too few are found and no null is reported."""
@@ -338,6 +356,7 @@ def test_knot_noise_alone_does_not_correlate():
     assert abs(p.r[1]) < 3 * p.scatter[1]
 
 
+@pytest.mark.slow
 def test_without_room_for_random_positions_the_null_is_missing_not_zero():
     yy, xx = np.mgrid[12:768:24, 12:768:24]  # regions everywhere: no free position for the null
     a, b, _ = _field()

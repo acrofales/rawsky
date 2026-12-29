@@ -24,6 +24,9 @@ Before a night, and per sub:
   white-balancing before them still pulls coloured stars 4-19 % towards white.
 - `rawsky.transparency`: each sub's transparency from its stars, and the scale
   that puts hazy subs on one flux scale before Siril stacks them.
+- `rawsky.grade`: keep or reject each sub against the night's best (star size,
+  star count, trailing, lost light), from the raw files at the field or from
+  Siril's calibrated FITS.
 
 On the stacks:
 
@@ -65,6 +68,8 @@ python -m venv .venv
 
 `pip install "rawsky[gaia]"` adds `astroquery`, which `rawsky.stars.gaia.stars`
 needs to query the Gaia archive (not needed with a cache file).
+`pip install "rawsky[raw]"` adds `rawpy`, which `rawsky.grade.read_raw_green`
+needs to read camera raw files (grading Siril's FITS files does not).
 
 ## Example: mask the streaks of one sub
 

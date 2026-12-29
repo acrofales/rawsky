@@ -41,6 +41,7 @@ napoleon_google_docstring = False
 # napoleon reads an attribute docstring's first line as "type: description", splitting at its first colon; ours are
 # prose (the types are in the code), so read them whole. ponytail: private napoleon API (Sphinx 9.2); if a Sphinx
 # release renames it, the build fails here rather than garbling 70-odd entries.
+assert hasattr(NumpyDocstring, "_parse_attribute_docstring"), "napoleon changed: see the comment above"
 NumpyDocstring._parse_attribute_docstring = lambda self: NumpyDocstring(self._consume_to_end(), self._config).lines()
 napoleon_use_param = False  # types such as "(n,) array" read as text, not as links to some field called n
 napoleon_use_rtype = False
