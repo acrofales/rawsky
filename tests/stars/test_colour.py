@@ -37,6 +37,19 @@ def lattice_field(synth):
     return synth.render(xy, flux, SHAPE), _stars(xy, flux)
 
 
+SMALL_SHAPE = (1000, 1400)
+"""For the tests of colour_stars' plumbing (the steps run in order, each gets its settings): a fifth of the area,
+stars 100 px apart (stamps of 45 px still do not overlap), about 115 of them, so a third Sun-like is over the 20 a
+white point needs even with a third of the frame blanked."""
+
+
+@pytest.fixture(scope="module")
+def small_field(synth):
+    xy = synth.lattice(SMALL_SHAPE, spacing=100)
+    flux = 10 ** np.random.default_rng(2).uniform(4.3, 5.0, len(xy))
+    return synth.render(xy, flux, SMALL_SHAPE), _stars(xy, flux)
+
+
 def _rings(p):
     R = p.shape[0] // 2
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1]
@@ -566,9 +579,9 @@ def test_painter_paint_is_colour_map_then_apply(exact_psf, colour_map):
 # --- colour_stars -------------------------------------------------------------------------------------------------------
 
 
-def test_colour_stars_runs_the_steps_in_order(lattice_field):
+def test_colour_stars_runs_the_steps_in_order(small_field):
     """The one-call method gives what the steps give one by one."""
-    img, stars = lattice_field
+    img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)  # a third Sun-like: the white point
     res = SC.colour_stars(img, stars, score_g_max=30, psf_settings=PsfSettings(grid=1), sat=NO_CLIP)
@@ -587,10 +600,10 @@ def test_colour_stars_runs_the_steps_in_order(lattice_field):
     assert np.array_equal(on_layer.image, SC.Painter.apply(layer, res.t_map))
 
 
-def test_colour_stars_takes_the_white_star_settings_its_error_names(lattice_field):
+def test_colour_stars_takes_the_white_star_settings_its_error_names(small_field):
     """No star Sun-like by the default range: the error says what to change, and changing it through colour_stars works,
     giving the white and gains sun_white and sun_gains give with the same settings."""
-    img, stars = lattice_field
+    img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.full(len(stars), 1.0)  # redder than SUN_RANGE
     kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP}
@@ -719,9 +732,9 @@ def test_fit_settings_refuse_a_radius_that_is_not_positive():
             FitSettings(fit_radius=bad)
 
 
-def test_colour_stars_keeps_real_zeros_in_every_step(lattice_field):
+def test_colour_stars_keeps_real_zeros_in_every_step(small_field):
     """mask_zeros=False reaches the PSF's sky too: an exact 0 then counts as the value it is, as 1e-30 would."""
-    img, stars = lattice_field
+    img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)
     img = img.copy()
