@@ -47,10 +47,11 @@ def grid_psf(lattice_field):
 
 SMALL_SHAPE = (1000, 1400)
 """For the tests of colour_stars' plumbing (the steps run in order, each gets its settings): a fifth of the area,
-stars 100 px apart (at least 80 with the lattice's jitter: neighbouring 45 px stamps overlap at their edges, which
-both sides of each comparison share), 117 of them, so a third Sun-like is over the 20 a white point needs even with a
+stars 100 px apart (at least 80 with the lattice's jitter, so a neighbour's halo reaches a stamp's local-sky ring at
+radius 45, the same on both sides of each comparison), 117 of them, so a third Sun-like is over the 20 a white point needs even with a
 third of the frame blanked."""
-PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100: each costs a stamp shift, and the plumbing tests need no precision
+PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100 (each costs a stamp shift); it also lowers the PSF's
+# minimum of usable stars to 20, so these tests do not cover the default minimum
 
 
 @pytest.fixture(scope="module")

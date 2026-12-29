@@ -30,7 +30,7 @@ def _positions(n):
 STAR_PEAK, STAR_SIGMA, STAR_MASK = 40.0, 4.0, 8.0
 """Green stars, masked out to where their halo has faded to ~10 % of the disk (M33: StarNet stars grown 7 px)."""
 CUT_SIGMA = 6.0
-"""Knots and stars are drawn out to this many sigma (exp(-18): 1e-6 of the peak, far under the noise), not over the
+"""Knots and stars are drawn out to this many sigma (exp(-18): 1.5e-8 of the peak, far under the noise), not over the
 whole frame, which was most of these tests' time."""
 
 
