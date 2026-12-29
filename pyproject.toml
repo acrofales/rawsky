@@ -38,4 +38,4 @@ dev = ["rawsky[gaia,examples]", "pytest", "coverage", "ruff", "colour-demosaicin
 packages = ["src/rawsky"]
 
 [tool.pytest.ini_options]
-markers = ["siril: needs a Siril install (RAWSKY_SIRIL)"]
+markers = ["siril: needs a Siril install (RAWSKY_SIRIL)", "slow: takes 3 s or more; skip with -m \"not slow\" while working, CI runs them"]
