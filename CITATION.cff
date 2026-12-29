@@ -1,9 +1,24 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "rawsky"
-version: 0.0.1.dev0
+title: "rawsky: measured corrections for deep-sky astrophotography stacks"
+type: software
+abstract: >-
+  A Python library, written by an amateur astrophotographer for amateur astrophotographers, that measures what is in the subs and stacks of deep-sky astrophotographs, taken with a camera on
+  a small tracker, and prepares what the stacker Siril consumes: sub length from the sky and read noise, masks for
+  faint satellite streaks, the sensor's walking-noise pattern, per-sub transparency, HDR merges of short and long
+  exposures, star colours measured on the image (Gaia gives only positions), optical rays round bright stars, and
+  which colour detail two independent stacks agree on.
+keywords:
+  - astrophotography
+  - astronomy
+  - image processing
+  - Siril
+  - star colour
+  - satellite streaks
+version: 0.1.0
 license: MPL-2.0
 repository-code: "https://github.com/acrofales/rawsky"
+url: "https://acrofales.github.io/rawsky/"
 authors:
   - given-names: "Andrew"
     family-names: "Koster"

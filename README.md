@@ -1,6 +1,9 @@
+<img src="https://raw.githubusercontent.com/acrofales/rawsky/main/docs/_static/rawsky-hex.png" alt="rawsky logo" width="180" align="right">
+
 # rawsky
 
-Measured corrections for deep-sky stacks from a camera on a small tracker.
+Measured corrections for deep-sky stacks from a camera on a small tracker,
+written by an amateur astrophotographer for amateur astrophotographers.
 [Siril](https://siril.org) calibrates, registers and stacks; rawsky measures
 what is in the frames and prepares what Siril consumes. The one thing painted in
 is star colour, and each star's colour is measured on the image: Gaia only says
@@ -47,9 +50,15 @@ On the stacks:
 Stretching and a stacker are out of scope. Each module's docstring gives its
 method, assumptions, failure cases and usage (`help(rawsky.streaks)`).
 
-Status: pre-alpha (`0.0.1.dev0`).
+Status: pre-alpha.
 
 ## Install
+
+```
+pip install "rawsky[examples]"
+```
+
+`examples` adds what the datasets and the gallery need (pooch, matplotlib). To work on rawsky itself, from a clone:
 
 ```
 python -m venv .venv
@@ -59,6 +68,8 @@ python -m venv .venv
 
 `pip install "rawsky[gaia]"` adds `astroquery`, which `rawsky.stars.gaia.stars`
 needs to query the Gaia archive (not needed with a cache file).
+`pip install "rawsky[raw]"` adds `rawpy`, which `rawsky.grade.read_raw_green`
+needs to read camera raw files (grading Siril's FITS files does not).
 
 ## Example: mask the streaks of one sub
 
@@ -92,7 +103,8 @@ siril.write_fits("m_db_pp_light_00001.fit", masked, header, expect_zeros=True)
 ## Documentation
 
 A quickstart, a gallery of worked examples on small real datasets, one guide per
-problem, a glossary and the API reference. Until they are hosted, build them:
+problem, a glossary and the API reference: https://acrofales.github.io/rawsky/. To build them yourself, in a clone of
+the repository:
 
 ```
 .venv/Scripts/pip install -e ".[docs]"   # Linux/macOS: .venv/bin/pip
@@ -121,3 +133,5 @@ Code: MPL-2.0, see `LICENSE`.
 Example data (the `data-v1` release that `rawsky.datasets` downloads): the author's own images and masks are
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Gaia catalogue caches and the VizieR H II region
 table in `m33.zip` keep their sources' terms; cite them as each dataset's manifest notes say.
+
+Logo (its M31 is the author's own stack): use it unmodified to refer to rawsky.

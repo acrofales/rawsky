@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rawsky"
-version = "0.0.1.dev0"
+version = "0.1.0"
 description = "Measured corrections for deep-sky stacks with Siril: sub length, streak masks, walking noise, transparency, HDR, star colour and colour agreement"
 readme = "README.md"
 license = "MPL-2.0"
@@ -14,8 +14,14 @@ authors = [{ name = "Andrew Koster" }]
 keywords = ["astrophotography", "astronomy", "siril", "image processing"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Astronomy",
     "Topic :: Scientific/Engineering :: Image Processing",
 ]
@@ -25,6 +31,7 @@ classifiers = [
 dependencies = ["numpy>=2", "astropy>=6.1", "opencv-python-headless", "scipy>=1.13", "photutils>=2.3"]
 
 [project.urls]
+Documentation = "https://acrofales.github.io/rawsky/"
 Repository = "https://github.com/acrofales/rawsky"
 Issues = "https://github.com/acrofales/rawsky/issues"
 
@@ -32,8 +39,36 @@ Issues = "https://github.com/acrofales/rawsky/issues"
 gaia = ["astroquery"]  # rawsky.stars.gaia.stars without a cache file
 raw = ["rawpy"]  # rawsky.grade.read_raw_green: grade raw files straight off the card
 examples = ["pooch>=1.9", "matplotlib"]  # rawsky.datasets and the gallery examples
-docs = ["rawsky[examples]", "sphinx", "sphinx-gallery", "pydata-sphinx-theme"]  # sphinx-build -W --keep-going -b html docs docs/_build/html
-dev = ["rawsky[gaia,raw,examples]", "pytest", "coverage", "ruff", "colour-demosaicing"]  # colour-demosaicing: reference bilinear for a cross-check test
+docs = ["rawsky[examples]", "sphinx", "sphinx-gallery", "pydata-sphinx-theme", "ghp-import"]  # sphinx-build -W --keep-going -b html docs docs/_build/html
+dev = ["rawsky[gaia,raw,examples]", "pytest", "coverage", "ruff", "colour-demosaicing", "bump-my-version", "build", "twine"]  # colour-demosaicing: reference bilinear for a cross-check test
+
+# Releases: bump-my-version bump patch|minor|major (see CONTRIBUTING). It edits the files below, and commits; the tag comes after the release PR merges.
+[tool.bumpversion]
+current_version = "0.1.0"
+commit = true
+tag = false  # the tag goes on main after the release PR merges (see CONTRIBUTING)
+message = "release {new_version}"
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "src/rawsky/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+regex = true  # anchored: "cff-version: 1.2.0" (the schema's version) must not match
+search = "^version: {current_version}"
+replace = "version: {new_version}"
+
+[tool.hatch.build.targets.sdist]
+# An allow-list: a local build also sees untracked folders (hatchling reads .gitignore, not .git/info/exclude).
+only-include = ["src", "tests", "docs", "examples", "LICENSE", "README.md", "CITATION.cff", "CONTRIBUTING.md",
+                "CODE_OF_CONDUCT.md", ".coveragerc"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rawsky"]
