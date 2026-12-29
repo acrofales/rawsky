@@ -37,6 +37,30 @@ def lattice_field(synth):
     return synth.render(xy, flux, SHAPE), _stars(xy, flux)
 
 
+@pytest.fixture(scope="module")
+def grid_psf(lattice_field):
+    """The 3x3-grid PSF of the lattice field, measured once for the tests that read it (each measure takes ~20 s).
+    Its cost shows as the setup of the first test that asks for it, not as a call: only tests marked slow use it."""
+    img, stars = lattice_field
+    return _psf(img, stars, grid=3, sat=NO_CLIP)
+
+
+SMALL_SHAPE = (1000, 1400)
+"""For the tests of colour_stars' plumbing (the steps run in order, each gets its settings): a fifth of the area,
+stars 100 px apart (at least 80 with the lattice's jitter, so a neighbour's halo reaches a stamp's local-sky ring at
+radius 45, the same on both sides of each comparison), 117 of them, so a third Sun-like is over the 20 a white point needs even with a
+third of the frame blanked."""
+PLUMBING_STARS = 20  # the PSF stacks this many stars, not 100 (each costs a stamp shift); it also lowers the PSF's
+# minimum of usable stars to 20, so these tests do not cover the default minimum
+
+
+@pytest.fixture(scope="module")
+def small_field(synth):
+    xy = synth.lattice(SMALL_SHAPE, spacing=100)
+    flux = 10 ** np.random.default_rng(2).uniform(4.3, 5.0, len(xy))
+    return synth.render(xy, flux, SMALL_SHAPE), _stars(xy, flux)
+
+
 def _rings(p):
     R = p.shape[0] // 2
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1]
@@ -51,10 +75,11 @@ def _true_mean(synth, xy, idx, yy, xx):
     return p - np.median(p[np.hypot(yy, xx) > synth.stamp_radius - PsfSettings().edge_ring], 0)
 
 
-def test_psf_measure_recovers_each_grid_points_psf(lattice_field, synth):
+@pytest.mark.slow
+def test_psf_measure_recovers_each_grid_points_psf(lattice_field, grid_psf, synth):
     """Each grid point's ePSF is the mean PSF of the stars nearest it; its rings match within 2 %."""
-    img, stars = lattice_field
-    m = _psf(img, stars, grid=3, sat=NO_CLIP)
+    stars = lattice_field[1]
+    m = grid_psf
     R = synth.stamp_radius
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
     xy = np.c_[stars["x"], stars["y"]]
@@ -69,10 +94,11 @@ def test_psf_measure_recovers_each_grid_points_psf(lattice_field, synth):
             assert np.all(np.abs(got - want)[~big] <= 0.002), (x0, y0, c, got, want)
 
 
-def test_psf_measure_follows_the_halo_across_the_field(lattice_field, synth):
+@pytest.mark.slow
+def test_psf_measure_follows_the_halo_across_the_field(lattice_field, grid_psf, synth):
     """Blue halo (8-45 px) stronger at the centre than in the corner, by at least half the true difference."""
-    img, stars = lattice_field
-    m = _psf(img, stars, grid=3, sat=NO_CLIP)
+    stars = lattice_field[1]
+    m = grid_psf
     R = synth.stamp_radius
     yy, xx = np.mgrid[-R : R + 1, -R : R + 1].astype(float)
     xy = np.c_[stars["x"], stars["y"]]
@@ -86,6 +112,7 @@ def test_psf_measure_follows_the_halo_across_the_field(lattice_field, synth):
     assert got[0] - got[1] > 0.5 * (want[0] - want[1]) > 0
 
 
+@pytest.mark.slow
 def test_psf_measure_measures_noise_and_saturation(lattice_field):
     img, stars = lattice_field
     m = _psf(img, stars, grid=1, sat=NO_CLIP)
@@ -94,6 +121,7 @@ def test_psf_measure_measures_noise_and_saturation(lattice_field):
     assert _psf(img, stars, grid=1, sat=(1e4, 1e4, 1e4)).sat.tolist() == [1e4, 1e4, 1e4]
 
 
+@pytest.mark.slow
 def test_hfr_of_a_gaussian(synth):
     xy = synth.lattice(SHAPE)
     flux = 10 ** np.random.default_rng(2).uniform(4.3, 5.0, len(xy))
@@ -218,6 +246,7 @@ def test_starfit_position_check_skips_stars_at_the_edge(synth, exact_psf):
     assert len(f.index) == 7
 
 
+@pytest.mark.slow
 def test_psf_measure_sparse_field_stacks_the_stars_it_has(lattice_field):
     img, stars = lattice_field
     m = _psf(img, stars[:60], grid=1, sat=NO_CLIP)  # fewer than STARS_PER_CELL, more than MIN_PSF_STARS
@@ -489,6 +518,7 @@ def test_psf_render_uses_the_halo_beyond_halo_from(synth, exact_psf):
     assert m.halo_from == FitSettings().fit_radius
 
 
+@pytest.mark.slow
 def test_starfit_faint_star_in_a_bright_glow_keeps_its_colour(synth, halo_field):
     """A star 600x fainter, 25 px from a clipped bright star, against the same star far from it, both measured with the
     PSF and halo Psf.measure builds from the field: R, G, B agree within 2 % (on the Double Cluster, stars inside bright
@@ -566,13 +596,14 @@ def test_painter_paint_is_colour_map_then_apply(exact_psf, colour_map):
 # --- colour_stars -------------------------------------------------------------------------------------------------------
 
 
-def test_colour_stars_runs_the_steps_in_order(lattice_field):
+@pytest.mark.slow
+def test_colour_stars_runs_the_steps_in_order(small_field):
     """The one-call method gives what the steps give one by one."""
-    img, stars = lattice_field
+    img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)  # a third Sun-like: the white point
-    res = SC.colour_stars(img, stars, score_g_max=30, psf_settings=PsfSettings(grid=1), sat=NO_CLIP)
-    psf = _psf(img, stars, sat=NO_CLIP, grid=1)
+    res = SC.colour_stars(img, stars, score_g_max=30, psf_settings=PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), sat=NO_CLIP)
+    psf = _psf(img, stars, sat=NO_CLIP, grid=1, stars_per_cell=PLUMBING_STARS)
     f = _fluxes(img, stars, psf, score_g_max=30)
     t0 = SC.colour_t(f.flux)
     white = SC.sun_white(t0, np.asarray(stars["bp_rp"])[f.index], f.nn)
@@ -583,17 +614,18 @@ def test_colour_stars_runs_the_steps_in_order(lattice_field):
     assert res.t_map[y, x] == res.t[0]  # a star's own pixel has its colour
     assert res.image.shape == img.shape and np.all(np.isfinite(res.image))
     layer = np.clip(img - 100.0, 0, None)  # a star layer without sky
-    on_layer = SC.colour_stars(img, stars, score_g_max=30, star_layer=layer, psf_settings=PsfSettings(grid=1), sat=NO_CLIP)
+    on_layer = SC.colour_stars(img, stars, score_g_max=30, star_layer=layer, psf_settings=PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), sat=NO_CLIP)
     assert np.array_equal(on_layer.image, SC.Painter.apply(layer, res.t_map))
 
 
-def test_colour_stars_takes_the_white_star_settings_its_error_names(lattice_field):
+@pytest.mark.slow
+def test_colour_stars_takes_the_white_star_settings_its_error_names(small_field):
     """No star Sun-like by the default range: the error says what to change, and changing it through colour_stars works,
     giving the white and gains sun_white and sun_gains give with the same settings."""
-    img, stars = lattice_field
+    img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.full(len(stars), 1.0)  # redder than SUN_RANGE
-    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP}
+    kw = {"psf_settings": PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), "sat": NO_CLIP}
     with pytest.raises(ValueError, match="WhiteSettings"):
         SC.colour_stars(img, stars, score_g_max=30, **kw)
     ws = SC.WhiteSettings(sun_range=(0.9, 1.1), isolation_px=10.0, min_stars=5)
@@ -605,6 +637,7 @@ def test_colour_stars_takes_the_white_star_settings_its_error_names(lattice_fiel
     np.testing.assert_array_equal(res.gains, SC.sun_gains(f.flux, bp, f.nn, **args))
 
 
+@pytest.mark.slow
 def test_psf_sky_ignores_stars_off_the_image(lattice_field):
     img, stars = lattice_field
     xy = np.c_[stars["x"], stars["y"]]
@@ -719,15 +752,16 @@ def test_fit_settings_refuse_a_radius_that_is_not_positive():
             FitSettings(fit_radius=bad)
 
 
-def test_colour_stars_keeps_real_zeros_in_every_step(lattice_field):
+@pytest.mark.slow
+def test_colour_stars_keeps_real_zeros_in_every_step(small_field):
     """mask_zeros=False reaches the PSF's sky too: an exact 0 then counts as the value it is, as 1e-30 would."""
-    img, stars = lattice_field
+    img, stars = small_field
     stars = stars.copy()
     stars["bp_rp"] = np.where(np.arange(len(stars)) % 3 == 0, 0.82, 1.5)
     img = img.copy()
     img[:, : img.shape[1] // 3] = 0  # a third of the frame clipped to 0 in every channel
     tiny = np.where(img == 0, np.float32(1e-30), img)
-    kw = {"psf_settings": PsfSettings(grid=1), "sat": NO_CLIP, "score_g_max": 30}
+    kw = {"psf_settings": PsfSettings(grid=1, stars_per_cell=PLUMBING_STARS), "sat": NO_CLIP, "score_g_max": 30}
     kept = SC.colour_stars(img, stars, mask_zeros=False, **kw)
     ref = SC.colour_stars(tiny, stars, **kw)
     np.testing.assert_allclose(kept.psf.noise, ref.psf.noise, rtol=1e-5)
