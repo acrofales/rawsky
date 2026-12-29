@@ -28,6 +28,19 @@ def _positions(n):
 
 
 STAR_PEAK, STAR_SIGMA, STAR_MASK = 40.0, 4.0, 8.0
+CUT_SIGMA = 6.0
+"""Knots and stars are drawn out to this many sigma (exp(-18): 1e-6 of the peak, far under the noise), not over the
+whole frame, which was most of these tests' time."""
+
+
+def _gauss(xi, yi, sigma, shape):
+    """Unit Gaussian at (xi, yi) inside a box of +-CUT_SIGMA sigma: the box's slices, and its values."""
+    r = int(np.ceil(CUT_SIGMA * sigma))
+    y0, x0 = (min(max(int(c) - r, 0), n) for c, n in ((yi, shape[0]), (xi, shape[1])))
+    y1, x1 = (max(min(int(c) + r + 2, n), lo) for c, n, lo in ((yi, shape[0], y0), (xi, shape[1], x0)))  # empty off frame
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d2 = (xx - xi) ** 2 + (yy - yi) ** 2
+    return (slice(y0, y1), slice(x0, x1)), d2, np.exp(-d2 / (2 * sigma**2))
 """Green stars, masked out to where their halo has faded to ~10 % of the disk (M33: StarNet stars grown 7 px)."""
 
 
@@ -37,18 +50,17 @@ def _field(x=(), y=(), knot_e=(), seed=0, sky=(0.0, 0.0, 0.0), stars=0, peak=KNO
     reach beyond their mask. Returns a, b, mask."""
     rng = np.random.default_rng(seed)
     h, w = SHAPE
-    yy, xx = np.mgrid[:h, :w]
     clean = np.zeros((h, w, 3))
     clean[:, int(w * disk_from):] = DISK
     for xi, yi, ei, pk in zip(x, y, knot_e, np.broadcast_to(peak, np.shape(knot_e))):
-        g = np.exp(-((xx - xi) ** 2 + (yy - yi) ** 2) / (2 * KNOT_SIGMA**2))
-        clean += pk * g[..., None] * _colour(e=ei)
+        box, _, g = _gauss(xi, yi, KNOT_SIGMA, SHAPE)
+        clean[box] += pk * g[..., None] * _colour(e=ei)
     mask = np.ones(SHAPE, bool)
     for _ in range(stars):
         sx, sy = rng.uniform(w // 3 + 20, w - 20), rng.uniform(20, h - 20)
-        d2 = (xx - sx) ** 2 + (yy - sy) ** 2
-        clean += STAR_PEAK * np.exp(-d2 / (2 * STAR_SIGMA**2))[..., None] * _colour(e=1.0)
-        mask &= d2 > STAR_MASK**2
+        box, d2, g = _gauss(sx, sy, STAR_SIGMA, SHAPE)
+        clean[box] += STAR_PEAK * g[..., None] * _colour(e=1.0)
+        mask[box] &= d2 > STAR_MASK**2
     clean += np.asarray(sky)
     a = clean + rng.normal(0, 1, clean.shape)
     b = clean + rng.normal(0, 1, clean.shape)
