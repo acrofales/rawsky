@@ -151,7 +151,9 @@ def test_smear_baseline_skips_unmeasured_subs():
     assert np.isfinite(base) and extra[1:] == pytest.approx(0)
 
 
-@pytest.mark.parametrize("kw", [{"n_best": 0}, {"n_clear": 0}, {"soft": 2.0}])
+@pytest.mark.parametrize("kw", [{"n_best": 0}, {"n_clear": 0}, {"soft": 2.0}, {"cloud_stars": 0.9},
+                                {"thin_stars_defocused": 0.9},
+                                {"cloud_transparency": 0.9, "thin_transparency": 0.5}])
 def test_grade_rules_are_validated(kw):
     with pytest.raises(ValueError):
         grade.GradeRules(**{**FROZEN.__dict__, **kw})
@@ -173,10 +175,10 @@ def test_judge_rejects_mismatched_lengths():
 
 # --- measure, read_raw_green, measure_transparency ----------------------------------------------------------------
 
-def star_field(sx=1.5, sy=1.5, theta=0.0, amp=2000.0, n=8, size=600, seed=2):
-    """Sky 100 with noise 3, an n x n grid of 2D Gaussian stars 60 px apart (isolated, clear of the edges)."""
+def star_field(sx=1.5, sy=1.5, theta=0.0, amp=2000.0, n=8, size=600, seed=2, noise=3.0):
+    """Sky 100 with noise `noise` (3), an n x n grid of 2D Gaussian stars 60 px apart (isolated, clear of the edges)."""
     rng = np.random.default_rng(seed)
-    img = 100 + 3 * rng.standard_normal((size, size))
+    img = 100 + noise * rng.standard_normal((size, size))
     yy, xx = np.mgrid[:size, :size]
     xy = []
     for gy in range(n):
@@ -230,7 +232,7 @@ def test_measure_leaves_out_hot_pixels_and_saturated_hfr_stars():
     sat[y + 10, x + 10] = True  # inside the HFR cutout's saturation check, outside the fit's
     many = grade.MeasureSettings(hfr_stars=1000)  # every candidate counts, noise peaks too
     st = grade.measure(img, saturated=sat, settings=many)
-    assert st.nstars == len(xy) and st.n_hfr == grade.measure(img, settings=many).n_hfr - 1
+    assert st.nstars == len(xy) and st.n_hfr == 64  # the 64 stars and the hot pixel are HFR candidates, less the clipped star
 
 
 def test_measure_when_fits_and_hfr_fail(monkeypatch):
@@ -295,11 +297,21 @@ def test_hfr_band_and_clipped_box_are_settings():
     x, y = np.rint(xy[0]).astype(int)
     sat[y, x + 10] = True  # 10 px from the star: inside the default 15 px box
     one = grade.MeasureSettings(hfr_stars=1)
-    star = grade.measure(img, settings=one).hfr
-    assert grade.measure(img, saturated=sat, settings=grade.MeasureSettings(hfr_stars=1, hfr_sat_box_px=5)).hfr == star
-    assert grade.measure(img, saturated=sat, settings=one).hfr != star
+    small_box = grade.MeasureSettings(hfr_stars=1, hfr_sat_box_px=5)
+    assert grade.measure(img, saturated=sat, settings=small_box).hfr == pytest.approx(1.91, abs=0.01)  # the star
+    assert grade.measure(img, saturated=sat, settings=one).hfr > 10  # the star left out: a noise peak instead
+    yy, xx = np.mgrid[:200, :200]
+    img = img + 300 * np.exp(-0.5 * ((xx - 150) ** 2 + (yy - 150) ** 2) / 6.0 ** 2)  # a faint nebula knot, sigma 6
+    assert grade.measure(img, settings=one).hfr == pytest.approx(1.91, abs=0.01)  # the default band picks the star
     wide = grade.MeasureSettings(hfr_stars=1, hfr_band_px=(6.0, 30.0))
-    assert np.isfinite(grade.measure(img, settings=wide).hfr)
+    assert grade.measure(img, settings=wide).hfr == pytest.approx(7.14, abs=0.05)  # a wider band picks the knot
+
+
+def test_hfr_reads_larger_on_fainter_stars_and_a_noisier_sky():
+    """The curve of growth sums the sky's noise above zero with the star's light: the same stars read larger."""
+    twenty = grade.MeasureSettings(hfr_stars=20)
+    hfr = [grade.measure(star_field(**kw)[0], settings=twenty).hfr for kw in ({}, {"amp": 500.0}, {"noise": 10.0})]
+    assert hfr == pytest.approx([1.91, 2.28, 2.19], abs=0.02)  # true HFR 1.77 px
 
 
 def test_measure_empty_frame():

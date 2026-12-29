@@ -6,7 +6,8 @@
 Which subs to keep: grading a night of M42
 ==========================================
 
-A run of 20 s subs of the Orion Nebula's core, graded sub by sub with `rawsky.grade`:
+A run of 20 s subs of the Orion Nebula's core (10 Dec 2026, a crop of the frame with 61 to 77 stars a sub), graded
+sub by sub with `rawsky.grade`; its cut factors below are a starting set for your own:
 
 1. measure each sub's stars: their size (half-flux radius, HFR), how many there are, how elongated they are;
 2. judge each sub against the night's best subs: keep it, or reject it and say why;
@@ -47,7 +48,7 @@ RULES = grade.GradeRules(soft=1.30, defocused=1.6, cloud_hfr=3.0, cloud_stars=0.
 # (`rawsky.debayer.bilinear`). Pixels at the clip level mark stars too bright to measure.
 
 d = datasets.fetch("m42")
-dark = siril.read_fits(d.darks[0])[0]
+dark = siril.read_fits(next(p for p in d.darks if str(p).endswith("master_dark.fit")))[0]
 files = d.lights[::EVERY]
 stats, times = [], []
 for f in files:

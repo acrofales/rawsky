@@ -11,7 +11,8 @@ as the reference this module was ported from and checked against; their verdicts
 Method: `judge` takes each sub's star size (half-flux radius, HFR), star count and elongation, and compares them
 with the night's sharpest subs (the median of the `n_best` lowest HFRs is the night's best HFR):
 
-- ``cloud``: HFR above `cloud_hfr` x best, or (by star count) fewer than `cloud_stars` x the clear-sky count;
+- ``cloud``: HFR above `cloud_hfr` x best (with transparency given too: so large an HFR comes from noise peaks, as
+  on a clouded-out sub), or (by star count) fewer than `cloud_stars` x the clear-sky count;
 - ``defocused``: HFR above `defocused` x best; ``soft``: HFR above `soft` x best (only the first of these three);
 - ``thin cloud``: fewer than `thin_stars` x the clear-sky count (`thin_stars_defocused` x for a defocused sub);
 - ``trailed``: elongation above `elong_max`, or share of elongated stars above `frac_elong_max`, each raised to the
@@ -26,6 +27,12 @@ Assumptions: one group of subs of one target, exposure and ISO (grade each group
 and in focus, so that its best subs are a fair reference (otherwise pass `reference_hfr` from a good night).
 
 Where it fails: a night with no good subs grades its least bad as keepers, unless `reference_hfr` is given.
+HFR reads larger when the stars are faint against the sky noise, even at the same focus and seeing: the curve of
+growth sums the sky's noise left above zero in its cutout along with the star's light. On the tests' synthetic stars
+(true HFR 1.77 px) it read 1.91 px, and 2.28 px with the stars four times fainter; sky sigma 3 to 10 gave 1.91 to
+2.19 px. So a moonlit or hazy sub reads a few percent softer than a dark, clear one at the same focus, on the
+scale of the `soft` cut: compare subs taken under a similar sky, and grade a moonlit night against its own best
+before grading it against a dark night's (the frozen scripts measure HFR the same way).
 HFR is comparable between subs of one target, not between targets: it is measured on the brightest unclipped stars,
 which are bright in a cluster and faint in a galaxy field, and a faint star's HFR reads larger. Measured outside
 the test suite, on one night (9 Dec 2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33
@@ -104,7 +111,10 @@ FIT_SHIFT_PX = 3.0  # the fitted centre stays within this many px of the peak
 FIT_SIGMA_RANGE_PX = (0.4, 8.0)  # and its sigmas within this range
 HFR_BORDER_PX = 5  # and lie at least `hfr_radius` plus this from the frame's edge
 HFR_RING_PX = 4  # the cutout's outer ring this wide sets its sky; the curve of growth stops inside it
-HFR_STEP_PX = 0.25  # the curve of growth's radius step, from 0.5 px
+HFR_STEP_PX = 0.25  # the curve of growth's radius step, from HFR_START_PX
+HFR_START_PX = 0.5  # the frozen scripts' first radius
+SKY_SIGMA_STEP = 3  # the sky sigma is the MAD of every third pixel: the frozen scripts' value, for speed
+MIN_ANGLE_STARS = 6  # a trail direction needs this many elongated stars: the frozen scripts' value
 FEW_STARS = 2  # `measure` warns when it fits fewer than this many times `hfr_stars`: on the M42 example's crop (61-77
 #                stars a sub) HFR over 60 stars read twice its value over 20, its brightest 60 peaks not all stars
 
@@ -148,6 +158,11 @@ class GradeRules:
     def __post_init__(self):
         if self.n_best < 1 or self.n_clear < 1:
             raise ValueError(f"n_best and n_clear must be >= 1 (got {self.n_best}, {self.n_clear})")
+        if not (self.cloud_stars <= self.thin_stars and self.thin_stars_defocused <= self.thin_stars):
+            raise ValueError("need cloud_stars <= thin_stars and thin_stars_defocused <= thin_stars")
+        if None not in (self.cloud_transparency, self.thin_transparency) and \
+                self.cloud_transparency > self.thin_transparency:
+            raise ValueError("need cloud_transparency <= thin_transparency")
         if not 1 <= self.soft <= self.defocused <= self.cloud_hfr:
             raise ValueError(f"need 1 <= soft <= defocused <= cloud_hfr (got {self.soft}, {self.defocused}, "
                              f"{self.cloud_hfr})")
@@ -354,7 +369,7 @@ def _hfr_of(stamp, half):
     c = np.where(rr <= inner, np.clip(c, 0, None), 0)
     if c.sum() <= 0:
         return np.nan
-    cg = CurveOfGrowth(c, centroid_com(c), np.arange(0.5, inner, HFR_STEP_PX))
+    cg = CurveOfGrowth(c, centroid_com(c), np.arange(HFR_START_PX, inner, HFR_STEP_PX))
     cg.normalize()
     return float(cg.calc_radius_at_ee(0.5))
 
@@ -395,7 +410,7 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     sat = np.zeros(g.shape, bool) if saturated is None else np.asarray(saturated, bool)
     bg = Background2D(g, st.background_box, filter_size=st.background_filter, bkg_estimator=MedianBackground()).background
     s = g - bg
-    sigma = float(mad_std(s[::3, ::3]))
+    sigma = float(mad_std(s[::SKY_SIGMA_STEP, ::SKY_SIGMA_STEP]))
     half = st.stamp_px
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", NoDetectionsWarning)  # a frame without stars: nstars 0, not a warning
@@ -422,13 +437,14 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     a = np.array(stars, float).reshape(-1, 5)
     e = a[:, 3]
     trail = a[e > st.angle_elong, 4]
-    angle = float(np.degrees(np.angle(np.mean(np.exp(2j * np.radians(trail))))) / 2 % 180) if len(trail) > 5 else np.nan
+    angle = float(np.degrees(np.angle(np.mean(np.exp(2j * np.radians(trail))))) / 2 % 180) if len(trail) >= MIN_ANGLE_STARS else np.nan
 
     hfrs = _hfrs(g, sat, exclude, st)
     if len(a) < FEW_STARS * st.hfr_stars:  # shown once per calling line by default
-        warnings.warn("fewer stars fitted than twice MeasureSettings.hfr_stars: HFR takes in peaks that are not stars "
-                      "(expected on a clouded-out sub, which judge calls cloud; on a crop or a short sub, lower "
-                      "hfr_stars)", UserWarning, stacklevel=2)
+        warnings.warn("fewer stars fitted than twice MeasureSettings.hfr_stars: HFR may take in peaks that are not "
+                      "stars (expected on a clouded-out sub, which judge calls cloud; on a crop or a short sub, lower "
+                      "hfr_stars; a heuristic: on a crowded field few stars are isolated enough to fit, and the "
+                      "warning can be ignored)", UserWarning, stacklevel=2)
     flux = transparency.star_flux(g, a[:, :2], sat=None, mask_zeros=False) if len(a) else np.zeros(0)
     return FrameStats(
         hfr=float(np.median(hfrs)) if hfrs else np.nan, n_hfr=len(hfrs),

@@ -273,7 +273,7 @@ is fainter. Poor focus and poor seeing make them bigger. Trailing stretches them
 :term:`elongated <elongated, elongation>` they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
 its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed``. How far from the best a sub may be
 is yours to set (:class:`~rawsky.grade.GradeRules`): there are no defaults, because it depends on your optics, your seeing and how many
-subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best kept 75 subs; allowing
+subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best (``soft=1.15``) kept 75 subs; allowing
 30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the
 card (:func:`~rawsky.grade.read_raw_green`, at the field, with ``pip install "rawsky[raw]"``; subtract a master
 dark made the same way, the median of ``read_raw_green`` over the night's dark frames), or on Siril's calibrated FITS
@@ -306,7 +306,10 @@ subs of a clear night; on 35 subs of a cloudy one (0.28 to 1.00) the robust spre
 high.
 
 **Where it fails.** It grades a night against its own best subs, so on a night with no good subs the least bad are
-kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. Star size is
+kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. HFR reads a few
+percent larger under a brighter or hazier sky at the same focus (the sky's noise adds to the star's light; on
+synthetic stars, 1.91 px at the tests' sky noise and 2.19 px at three times it), so compare subs taken under a
+similar sky. Star size is
 comparable only within one target and framing: it is measured on the brightest unclipped stars, which are bright in
 a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on one night the best HFR was 2.08 px
 on the Pleiades and 2.80 px on M33, measured outside the test suite). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
