@@ -23,7 +23,7 @@ Windows (PowerShell):
    pip install "rawsky[examples]"
 
 Extras: ``examples`` (pooch and matplotlib: the datasets and the gallery), ``gaia`` (astroquery, to query the Gaia
-archive when you have no cache file), ``docs`` (to build these pages), ``dev`` (tests and linting).
+archive when you have no cache file), ``raw`` (rawpy, to grade camera raw files), ``docs`` (to build these pages), ``dev`` (tests and linting).
 
 Folder names with spaces or non-ASCII characters are fine: the gallery is built on Windows with its data cache and
 temporary files in such a folder.

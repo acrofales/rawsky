@@ -24,25 +24,41 @@ chooses. Versions follow [semantic versioning](https://semver.org): `patch` for 
 `major` for changes that break existing code (while the version is 0.x, a `minor` may break things too, and its
 release notes say what).
 
+Steps 1 and 2 need the `dev` extra installed (`pip install -e ".[dev]"`, which brings `bump-my-version`).
+
 1. On a branch from an up-to-date `main`: `bump-my-version bump minor` (or `patch`, `major`). It sets the version in
-   `pyproject.toml` and `CITATION.cff` and commits "release X.Y.Z". Push the branch and open a pull request named
+   `pyproject.toml`, `src/rawsky/__init__.py` and `CITATION.cff` and commits "release X.Y.Z". Push the branch and open a pull request named
    "release X.Y.Z"; merge it when CI passes.
 2. Tag the merged commit on `main`: `git switch main && git pull && git tag vX.Y.Z && git push origin vX.Y.Z` (or
    GitHub's *Draft a new release*, which makes the tag and holds the release notes). Tagging after the merge puts
    the tag on the commit that ships. The tag starts `.github/workflows/release.yml`, which builds the sdist and
    wheel, checks that the tag matches the version, and publishes to PyPI through trusted publishing (no token is
-   stored). For the first release, 0.1.0, the version is already set: skip step 1.
-3. Publish the docs from a clean checkout of the tag, with Siril so every example has its figures
-   (`RAWSKY_SIRIL` set; about 15 minutes and 5 GB of temporary files):
+   stored).
+
+   Release tags cannot be moved or deleted (a ruleset protects `v*`), and PyPI never takes the same version twice:
+   a release that fails or ships a mistake is fixed by the next patch version, never by moving its tag. Before
+   tagging, `python -m build` and `twine check --strict dist/*` locally catch most metadata problems.
+3. Publish the docs from a clean checkout of the tag, in a fresh environment with rawsky installed from that
+   checkout (not editable: an editable install elsewhere would document that clone's working tree instead), with
+   Siril so every example has its figures (`RAWSKY_SIRIL` set; about 15 minutes and 5 GB of temporary files):
 
    ```
    git worktree add ../rawsky-docs vX.Y.Z && cd ../rawsky-docs
-   sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
-   ghp-import -n -p -f docs/_build/html
+   python -m venv .venv-docs && .venv-docs/Scripts/pip install ".[docs]"   # Linux/macOS: .venv-docs/bin/pip
+   .venv-docs/Scripts/sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
+   .venv-docs/Scripts/ghp-import -n -p -f docs/_build/html
+   cd - && git worktree remove --force ../rawsky-docs   # back in the clone: the build is on gh-pages now
    ```
 
-   `ghp-import` replaces the `gh-pages` branch with the build, which GitHub Pages serves. A clean checkout matters:
-   sphinx-gallery reuses an example's old figures when its source has not changed.
+   `ghp-import` replaces the `gh-pages` branch with the build, which GitHub Pages serves (Settings, Pages: deploy
+   from the branch `gh-pages`, folder `/ (root)`). A clean checkout matters: sphinx-gallery reuses an example's old
+   figures when its source has not changed.
+
+The first release (0.1.0) differs in three ways. The version is already set, so step 1 is skipped. PyPI needs a
+*pending* trusted publisher before the first upload (PyPI account, Publishing: project `rawsky`, owner `acrofales`,
+repository `rawsky`, workflow `release.yml`, environment `pypi`), and the repository an environment named `pypi`.
+And the docs are built from `main` right after the release PR merges, before tagging (the same commit), so the
+Documentation link on PyPI works from the start.
 
 The data release (`data-v1`) is separate from code releases: `rawsky.datasets` names it, and a new one is needed only
 when a dataset changes.
