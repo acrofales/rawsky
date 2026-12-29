@@ -37,12 +37,11 @@ examples = ["pooch>=1.9", "matplotlib"]  # rawsky.datasets and the gallery examp
 docs = ["rawsky[examples]", "sphinx", "sphinx-gallery", "pydata-sphinx-theme", "ghp-import"]  # sphinx-build -W --keep-going -b html docs docs/_build/html
 dev = ["rawsky[gaia,raw,examples]", "pytest", "coverage", "ruff", "colour-demosaicing", "bump-my-version"]  # colour-demosaicing: reference bilinear for a cross-check test
 
-# Releases: bump-my-version bump patch|minor|major (see CONTRIBUTING). It edits the files below, commits and tags.
+# Releases: bump-my-version bump patch|minor|major (see CONTRIBUTING). It edits the files below, and commits; the tag comes after the release PR merges.
 [tool.bumpversion]
 current_version = "0.1.0"
 commit = true
-tag = true
-tag_name = "v{new_version}"
+tag = false  # the tag goes on main after the release PR merges (see CONTRIBUTING)
 message = "release {new_version}"
 
 [[tool.bumpversion.files]]

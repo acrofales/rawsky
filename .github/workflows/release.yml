@@ -1,5 +1,5 @@
 name: release
-# On a version tag (bump-my-version makes it, see CONTRIBUTING): build, check, publish to PyPI.
+# On a version tag (set on main after the release PR merges, see CONTRIBUTING): build, check, publish to PyPI.
 # Trusted publishing: PyPI accepts the upload because it comes from this workflow and environment; no token is stored.
 # One-time setup on PyPI: add a trusted publisher for acrofales/rawsky, workflow release.yml, environment pypi.
 on:
