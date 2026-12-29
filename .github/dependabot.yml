@@ -1,0 +1,7 @@
+# Monthly PRs that update the GitHub Actions the workflows use (including the pinned PyPI publish action's hash and comment).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
