@@ -28,11 +28,13 @@ and in focus, so that its best subs are a fair reference (otherwise pass `refere
 
 Where it fails: a night with no good subs grades its least bad as keepers, unless `reference_hfr` is given.
 HFR reads larger when the stars are faint against the sky noise, even at the same focus and seeing: the curve of
-growth sums the sky's noise left above zero in its cutout along with the star's light. On the tests' synthetic stars
-(true HFR 1.77 px) it read 1.91 px, and 2.28 px with the stars four times fainter; sky sigma 3 to 10 gave 1.91 to
-2.19 px. So a moonlit or hazy sub reads a few percent softer than a dark, clear one at the same focus, on the
-scale of the `soft` cut: compare subs taken under a similar sky, and grade a moonlit night against its own best
-before grading it against a dark night's (the frozen scripts measure HFR the same way).
+growth sums the sky's noise left above zero in its cutout along with the star's light (the tests pin this on
+synthetic stars). Measured outside the test suite, the sharpest subs of two dark nights given a moonlit night's
+noise (2.4 and 1.6 times theirs) and star brightness read 2 to 13 % larger in HFR, on the scale of the `soft` cut,
+while their Gaussian FWHM, which the noise does not bias, did not change; in a stack of 16 the effect fell to 0.5-2 %, and the
+nebula's fine detail was unchanged at every scale (only noisier). Within one night the sky changes little. Against
+another night's `reference_hfr`, check the FWHM: if it grew as much as the HFR, the stars are larger; if only the
+HFR grew, under a brighter sky, it is the sky (the frozen scripts measure HFR the same way).
 HFR is comparable between subs of one target, not between targets: it is measured on the brightest unclipped stars,
 which are bright in a cluster and faint in a galaxy field, and a faint star's HFR reads larger. Measured outside
 the test suite, on one night (9 Dec 2026, same optics) the best HFR was 2.08 px on the Pleiades and 2.80 px on M33

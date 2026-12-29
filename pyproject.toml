@@ -39,4 +39,4 @@ dev = ["rawsky[gaia,raw,examples]", "pytest", "coverage", "ruff", "colour-demosa
 packages = ["src/rawsky"]
 
 [tool.pytest.ini_options]
-markers = ["siril: needs a Siril install (RAWSKY_SIRIL)", "slow: takes several seconds; skip with -m \"not slow\" while working, CI runs them"]
+markers = ["siril: needs a Siril install (RAWSKY_SIRIL)", "slow: takes 2 s or more; skip with -m \"not slow\" while working, CI runs them"]

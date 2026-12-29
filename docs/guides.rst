@@ -307,9 +307,12 @@ high.
 
 **Where it fails.** It grades a night against its own best subs, so on a night with no good subs the least bad are
 kept; pass ``reference_hfr`` from a good night of the same target to grade against that instead. HFR reads a few
-percent larger under a brighter or hazier sky at the same focus (the sky's noise adds to the star's light; on
-synthetic stars, 1.91 px at sky noise 3 and 2.19 px at 10), so compare subs taken under a
-similar sky. Star size is
+percent larger under a brighter or hazier sky at the same focus, because the sky's noise adds to the star's light:
+measured outside the test suite, a dark night's sharpest subs given a moonlit night's sky read 2 to 13 % larger,
+while their Gaussian FWHM did not change. So when grading against another night, also compare the FWHM
+(``FrameStats.fwhm``): if it grew as much as the HFR, the stars really are larger; if only the HFR grew, it is the
+sky. Within one night the sky changes little, and in a stack the effect averages away (the fine detail of the
+nebula is noisier, not softer). Star size is
 comparable only within one target and framing: it is measured on the brightest unclipped stars, which are bright in
 a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on synthetic stars of one size, 1.91 px,
 and 2.28 px with the stars four times fainter; on one night, measured outside the test suite, the best HFR was

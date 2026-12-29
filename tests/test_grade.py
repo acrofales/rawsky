@@ -192,6 +192,7 @@ def star_field(sx=1.5, sy=1.5, theta=0.0, amp=2000.0, n=8, size=600, seed=2, noi
     return img.astype(np.float32), np.array(xy)
 
 
+@pytest.mark.slow
 def test_measure_round_stars():
     img, xy = star_field()
     st = grade.measure(img)
@@ -206,6 +207,7 @@ def test_measure_round_stars():
     assert np.all(np.isfinite(st.flux)) and len(st.flux) == st.nstars
 
 
+@pytest.mark.slow
 def test_measure_trailed_stars():
     img, _ = star_field(sx=2.5, sy=1.5, theta=np.radians(30))
     st = grade.measure(img)
@@ -213,6 +215,7 @@ def test_measure_trailed_stars():
     assert st.angle == pytest.approx(30, abs=2)
 
 
+@pytest.mark.slow
 def test_measure_leaves_out_saturated_and_excluded_stars():
     img, xy = star_field()
     sat = np.zeros(img.shape, bool)
@@ -224,6 +227,7 @@ def test_measure_leaves_out_saturated_and_excluded_stars():
     assert st.n_hfr == 31  # the 32 stars of the 4 rows below row 300, less the saturated one
 
 
+@pytest.mark.slow
 def test_measure_leaves_out_hot_pixels_and_saturated_hfr_stars():
     img, xy = star_field()
     img[45, 45] += 3000  # a hot pixel, isolated: fits narrower than min_sigma_px
@@ -244,6 +248,7 @@ def test_measure_when_fits_and_hfr_fail(monkeypatch):
     assert st.nstars == 0 and st.n_hfr == 0 and np.isnan(st.hfr)
 
 
+@pytest.mark.slow
 def test_measure_subtracts_the_dark():
     img, xy = star_field()
     dark = np.zeros(img.shape, np.float32)
@@ -253,6 +258,7 @@ def test_measure_subtracts_the_dark():
         grade.measure(img, dark=dark[:-1])
 
 
+@pytest.mark.slow
 @pytest.mark.filterwarnings("error:fewer stars fitted")
 def test_measure_warns_when_hfr_stars_is_too_many_for_the_field():
     """64 stars against the default hfr_stars of 60: the median would take in peaks that are not stars."""
@@ -307,6 +313,7 @@ def test_hfr_band_and_clipped_box_are_settings():
     assert grade.measure(img, settings=wide).hfr == pytest.approx(7.14, abs=0.05)  # a wider band picks the knot
 
 
+@pytest.mark.slow
 def test_hfr_reads_larger_on_fainter_stars_and_a_noisier_sky():
     """The curve of growth sums the sky's noise above zero with the star's light: the same stars read larger."""
     twenty = grade.MeasureSettings(hfr_stars=20)
@@ -400,6 +407,7 @@ def test_judge_an_empty_group():
     assert grade.judge([], [], [], [], FROZEN) == []
 
 
+@pytest.mark.slow
 def test_measure_feeds_measure_transparency():
     """The documented chain: measure two subs, then the second's transparency against the first."""
     a = grade.measure(star_field()[0])
