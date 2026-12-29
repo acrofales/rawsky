@@ -280,6 +280,10 @@ files; both give the same numbers. :func:`~rawsky.grade.measure_transparency` me
 to cloud by comparing its stars' brightness with a reference sub's, and :func:`~rawsky.grade.write_csv` writes one
 row per sub.
 
+**Example.** :ref:`sphx_glr_auto_examples_plot_grade.py` grades a run of 20 s subs of M42: each sub's star size, star
+count and elongation through the night, which subs are rejected and why, and one star in the sharpest, the softest
+kept and the most trailed sub.
+
 *How.* The sky is fitted and subtracted (photutils' ``Background2D``), stars are found as local peaks, and a 2D
 Gaussian fitted to each isolated, unclipped star gives its width and elongation. Star size is the HFR rather than
 the Gaussian's width: the HFR is the radius holding half the star's light, so it includes the wings that poor
@@ -301,6 +305,10 @@ comparable only within one target and framing: it is measured on the brightest u
 a cluster and faint in a galaxy field, and a fainter star's HFR reads larger (on one night the best HFR was 2.08 px
 on the Pleiades and 2.80 px on M33). Grade each group of subs (target, exposure, ISO) on its own. A large galaxy's
 core or a nebula filling the frame reads as huge stars unless masked out (``exclude``).
+Star size is the median over each sub's 60 brightest unclipped stars, with no detection threshold: a crop or a
+short sub with fewer real stars than that fills the 60 with noise and reads far too large (on 15 s subs cropped to
+1300 px, about 17 stars, 14 px instead of 5 with 12). Set ``MeasureSettings.hfr_stars`` below the fewest stars a
+sub has: the example below uses 20 for subs of 60 to 77 stars.
 
 References
 ----------
