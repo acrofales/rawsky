@@ -12,6 +12,8 @@ import pytest
 from rawsky import grade
 
 DATA = Path(__file__).parent / "data" / "grade"
+FEW_STARS_WARNING = "ignore:fewer stars fitted"  # the synthetic fields hold 64 stars or fewer, against hfr_stars 60
+pytestmark = pytest.mark.filterwarnings(FEW_STARS_WARNING)
 
 # The rules the frozen sorting script used on every night in tests/data/grade (m42/assess.py).
 FROZEN = grade.GradeRules(soft=1.30, defocused=1.6, cloud_hfr=3.0, cloud_stars=0.05, thin_stars=0.35,
@@ -97,6 +99,27 @@ def test_a_moonlit_turbulent_night_against_a_good_one():
     v = grade.judge(*night, FROZEN, reference_hfr=best)
     assert not any(x.keep for x in v)
     assert sum(grade.Reason.DEFOCUSED in x.reasons for x in v) == 76
+
+
+def test_the_softness_cut_on_a_home_night():
+    """M42 on 19 Nov 2026, 3.2 s subs: soft 1.15 keeps 75 subs and 1.30 keeps 134, their median HFR 5 % higher (the
+    values the module docstring quotes)."""
+    rows = groups("orion_2026-11-19.csv")["3.2s"]
+    hfr, nstars, elong, frac = (np.asarray(x) for x in arrays(rows))
+    kept = {}
+    for soft in (1.15, 1.30):
+        rules = grade.GradeRules(**{**FROZEN.__dict__, "soft": soft})
+        kept[soft] = np.array([v.keep for v in grade.judge(hfr, nstars, elong, frac, rules)])
+    assert (kept[1.15].sum(), kept[1.30].sum()) == (75, 134)
+    assert np.median(hfr[kept[1.30]]) / np.median(hfr[kept[1.15]]) == pytest.approx(1.05, abs=0.005)
+
+
+def test_a_sub_without_hfr_is_cloud():
+    """A sub where no star could be measured (HFR NaN) is rejected as cloud, not kept."""
+    hfr, nstars, elong, frac = frames()
+    hfr[5] = np.nan
+    v = grade.judge(hfr, nstars, elong, frac, FROZEN)[5]
+    assert not v.keep and v.reasons == (grade.Reason.CLOUD,)
 
 
 def test_trailing_without_margins_is_absolute():
@@ -191,6 +214,36 @@ def test_measure_subtracts_the_dark():
     assert grade.measure(img + dark, dark=dark).nstars == len(xy)
     with pytest.raises(ValueError):
         grade.measure(img, dark=dark[:-1])
+
+
+@pytest.mark.filterwarnings("error:fewer stars fitted")
+def test_measure_warns_when_hfr_stars_is_too_many_for_the_field():
+    """64 stars against the default hfr_stars of 60: the median would take in peaks that are not stars."""
+    img, _ = star_field()
+    with pytest.warns(UserWarning, match="fewer stars fitted than twice"):
+        grade.measure(img)
+    grade.measure(img, settings=grade.MeasureSettings(hfr_stars=20))  # at most half the stars: no warning
+
+
+@pytest.mark.parametrize("kw", [{"stamp_px": 2}, {"hfr_radius": 6}, {"hfr_stars": 0}])
+def test_measure_settings_are_validated(kw):
+    with pytest.raises(ValueError, match="hfr_radius"):
+        grade.MeasureSettings(**kw)
+
+
+def test_a_clipped_star_near_the_edge_is_left_out_of_hfr():
+    """With hfr_radius 8 a star may peak 14 px from the edge, inside the 15 px clipped-pixel box: the box stops at the
+    edge (a slice from -1 would be empty and let the clipped star through), so the star is left out of HFR."""
+    rng = np.random.default_rng(0)
+    img = (100 + 3 * rng.standard_normal((200, 200))).astype(np.float32)
+    yy, xx = np.mgrid[:200, :200]
+    img += 2000 * np.exp(-((xx - 100) ** 2 + (yy - 14) ** 2) / (2 * 1.5**2))
+    sat = np.zeros(img.shape, bool)
+    sat[14, 100] = True
+    one = grade.MeasureSettings(hfr_radius=8, hfr_stars=1)
+    star = grade.measure(img, settings=one).hfr
+    assert star == pytest.approx(1.5 * np.sqrt(2 * np.log(2)), rel=0.15)  # a Gaussian's HFR: sigma sqrt(2 ln 2)
+    assert abs(grade.measure(img, saturated=sat, settings=one).hfr - star) > 0.3  # the next peak is noise, not it
 
 
 def test_measure_empty_frame():

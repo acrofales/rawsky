@@ -14,7 +14,7 @@ A run of 20 s subs of the Orion Nebula's core, graded sub by sub with `rawsky.gr
 
 The subs are the camera's files as Siril converted them, uncalibrated: grading needs only the dark subtracted, not
 the flat, so this example needs no Siril. Measuring takes about 4 s a sub, so it grades every third of the run's 192
-subs (64, about 4 minutes); grading the whole run gives the same picture.
+subs (64, about 3 minutes); grading the whole run gives the same picture.
 """
 
 from datetime import datetime
@@ -66,7 +66,8 @@ print(f"{len(stats)} subs over {minutes[-1]:.0f} minutes: HFR {hfr.min():.2f} to
 # Judge
 # -----
 # The night's best HFR is the median of its 10 sharpest subs; a sub whose HFR is more than `soft` times that is soft.
-# Its stars are trailed when they are more elongated than the sharpest subs' own (the optics' share) by a margin.
+# Its stars are trailed when they are more elongated than `elong_max` (or more of them than `frac_elong_max`), each
+# raised to the sharpest subs' own plus a margin when theirs is higher (the optics' share).
 
 verdicts = grade.judge(hfr, nstars, elong, frac, RULES)
 keep = np.array([v.keep for v in verdicts])
@@ -151,5 +152,8 @@ plt.show()
 # Each sub's HFR is the median over its brightest unclipped stars (``MeasureSettings.hfr_stars``, 60 by default),
 # with no detection threshold. On a crop or a short sub with few stars that number has to come down, as above: the
 # Horsehead run's 15 s subs (a 1300 px crop, about 17 stars) read an HFR of about 14 px at the default, about 5 px at
-# 12. A full frame has hundreds of stars, and the default suits it. And the verdicts are relative to this night's best: on a night with no good subs, the least
-# bad are kept, unless ``reference_hfr`` from a good night of the same target is given to `judge`.
+# 12. A full frame has hundreds of stars, and the default suits it; `measure` warns when a sub has fewer than twice
+# ``hfr_stars``.
+#
+# And the verdicts are relative to this night's best: on a night with no good subs, the least bad are kept, unless
+# ``reference_hfr`` from a good night of the same target is given to `judge`.

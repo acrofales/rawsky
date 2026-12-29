@@ -4,6 +4,10 @@
 
 """Keep or reject each sub of a night, judged against that night's best subs.
 
+The frozen sorting scripts named below are the author's earlier per-night scripts (not published), kept unchanged
+as the reference this module was ported from and checked against; their verdicts on five nights are in
+``tests/data/grade``, which the tests reproduce.
+
 Method: `judge` takes each sub's star size (half-flux radius, HFR), star count and elongation, and compares them
 with the night's sharpest subs (the median of the `n_best` lowest HFRs is the night's best HFR):
 
@@ -34,7 +38,8 @@ graded on its own, and none against 8 Dec's best HFR (2.13 px against 3.57), 76 
 Siril-calibrated CFA FITS, `rawsky.debayer.bilinear`, which fills the green the same way): the sky with
 photutils' `Background2D`, stars with photutils' `find_peaks`, a 2D Gaussian fitted to each isolated unclipped star
 (FWHM, elongation, direction), and the half-flux radius of the brightest stars with photutils' `CurveOfGrowth`.
-Against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on disk, about 1000 stars each: HFR
+Measured outside the test suite, on raw files not in the repository (the tests check the method on synthetic stars
+and `judge` on the frozen verdicts): against the frozen sorting scripts on the 118 subs of M33 (8 Dec 2026) still on disk, about 1000 stars each: HFR
 1.0 % higher (median; -1.3 to +4.2 %: the curve of growth against the scripts' pixel-by-pixel sum), star count the
 same (median; within 1.4 %), elongation within 0.4 %, share of elongated stars within 0.016. Judged with the same
 rules, 5 of 118 verdicts changed, all at the softness cut: 3 soft+trailed became trailed (still rejected), 2 soft
@@ -42,8 +47,8 @@ became keepers, their HFR within 0.02 px of the limit either way. About 15 s per
 scripts took; run subs in parallel for a night's worth. Star size is HFR, not the Gaussian FWHM, because HFR counts the
 light a defocused or blurred star spreads into its wings: on the Ager M31 night (7 Nov 2026; 35 subs in focus, 122
 of a defocused stretch, its worst already removed) HFR put the defocused subs at 2.24x the best, none within the
-focused range (2.94-3.31 px against 6.53-6.88 px); FWHM at 1.24x, 52 of 122 within the focused range
-(recipes ``validation/m8/hfr_vs_fwhm_ager.py``). Raw or FITS gives the same numbers: on the four full-frame
+focused range (2.94-3.31 px against 6.53-6.88 px); FWHM at 1.24x, 52 of 122 within the focused range. Raw or
+FITS gave the same numbers on the four full-frame
 raws of the ``horsehead_raw`` dataset (ISO 800 and 1600), calibrated with the same two darks either way, HFR agreed
 to 0.001 px, star counts within one star of ~300, elongation within 0.001, share of elongated stars within 0.003,
 with the raw file's saturation mask or the FITS's own (0.95 of its maximum: right for a frame calibrated without a
@@ -82,11 +87,24 @@ from rawsky import _check, transparency
 # Saturation in a raw file: this share of the range above black. The frozen scripts cut at 3900 raw ADU on the
 # Panasonic G9 (white level 4095, black 148): 0.95 of its range.
 SAT_FRACTION = 0.95
-# Stars a sub must share with the reference for its transparency: `transparency.MIN_STARS`, for the same reason
-# (the median ratio of 20 stars is good to about 1 % at a clear sub's scatter).
 MATCH_PX = 2.0  # a star matches when within this of the moved reference star, px: well inside `isolation_px`
 N_MATCH = 50  # the brightest this many stars of each sub find the rotation and shift between them
 SCAN_PX = 8.0  # the rotation search bins star offsets this coarsely, px; its angle step moves the outermost star by half
+
+# How `measure` finds and fits stars: the frozen sorting scripts' values (stars.py, hfr.py), which graded every night
+# in ``tests/data/grade``; none was tuned here.
+DETECT_SMOOTH_PX = 1.0  # stars are found on the sky-subtracted sub smoothed by a Gaussian of this sigma
+FIT_SAT_BOX_PX = 3  # a fitted star is left out with a clipped pixel within this many px of its peak
+FIT_SIGMA0_PX = 1.5  # the Gaussian fit starts at this sigma on both axes
+FIT_SHIFT_PX = 3.0  # the fitted centre stays within this many px of the peak
+FIT_SIGMA_RANGE_PX = (0.4, 8.0)  # and its sigmas within this range
+HFR_DOG_PX = (3.0, 20.0)  # HFR stars are peaks of this difference of Gaussians (sigmas): stars, not nebula or noise
+HFR_BORDER_PX = 5  # and lie at least `hfr_radius` plus this from the frame's edge
+HFR_SAT_BOX_PX = 15  # an HFR star is left out with a clipped pixel within this many px: its halo reaches that far
+HFR_RING_PX = 4  # the cutout's outer ring this wide sets its sky; the curve of growth stops inside it
+HFR_STEP_PX = 0.25  # the curve of growth's radius step, from 0.5 px
+FEW_STARS = 2  # `measure` warns when it fits fewer than this many times `hfr_stars`: on the M42 example's crop (61-77
+#                stars a sub) HFR over 60 stars read twice its value over 20, its brightest 60 peaks not all stars
 
 
 class Reason(StrEnum):
@@ -128,6 +146,8 @@ class GradeRules:
 
 @dataclass(frozen=True)
 class Verdict:
+    """One sub's verdict from `judge`: keep it or not, and why not (the `Reason` values, in the order judged)."""
+
     keep: bool
     reasons: tuple[Reason, ...]
 
@@ -145,7 +165,8 @@ def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=Non
     """Keep or reject each sub of one group (one target, exposure and ISO).
 
     hfr: each sub's median half-flux radius, px. nstars: stars detected. elong: median elongation (long / short axis).
-    frac_elong: share of stars more elongated than 1.3. transparency: optional, each sub's star flux against a
+    frac_elong: share of stars more elongated than `MeasureSettings.elongated`. hfr NaN (no star measured) counts as
+    cloud. transparency: optional, each sub's star flux against a
     reference sub (`measure_transparency`); NaN (not measured) counts as cloud. reference_hfr: optional best HFR to
     judge against, px, instead of this night's (to grade a poor night against a good one).
 
@@ -179,7 +200,7 @@ def judge(hfr, nstars, elong, frac_elong, rules: GradeRules, *, transparency=Non
         else:
             cloud = not rel[i] >= r.cloud_transparency  # NaN: not measured, counts as cloud
             thin = rel[i] < r.thin_transparency
-        if hfr[i] > r.cloud_hfr * best or cloud:
+        if not hfr[i] <= r.cloud_hfr * best or cloud:  # NaN: no star measured, counts as cloud
             why.append(Reason.CLOUD)
         elif hfr[i] > r.defocused * best:
             why.append(Reason.DEFOCUSED)
@@ -206,7 +227,8 @@ class MeasureSettings:
     half-size of the cutout a 2D Gaussian is fitted to. min_sigma_px: fits narrower than this on either axis are hot
     pixels or cosmic rays. elongated: a star more elongated than this counts in `frac_elong`; angle_elong: stars
     more elongated than this set the trail angle. hfr_radius: half-size of the cutout HFR is measured in; hfr_stars:
-    the brightest this many unclipped stars give the median HFR.
+    the brightest this many unclipped stars give the median HFR: keep it at most half the stars a sub has (crops and
+    short subs have few), or the median takes in peaks that are not stars (`measure` warns).
     """
 
     background_box: int = 16
@@ -220,6 +242,11 @@ class MeasureSettings:
     angle_elong: float = 1.15
     hfr_radius: int = 30
     hfr_stars: int = 60
+
+    def __post_init__(self):
+        if self.stamp_px < FIT_SAT_BOX_PX or self.hfr_radius <= HFR_RING_PX + 2 or self.hfr_stars < 1:
+            raise ValueError(f"need stamp_px >= {FIT_SAT_BOX_PX}, hfr_radius > {HFR_RING_PX + 2} and hfr_stars >= 1 "
+                             f"(got {self.stamp_px}, {self.hfr_radius}, {self.hfr_stars})")
 
 
 @dataclass(frozen=True, eq=False)
@@ -270,7 +297,7 @@ def read_raw_green(path, *, sat_fraction: float = SAT_FRACTION):
                 if r.color_desc[r.raw_pattern[i, j]] == ord("G"):
                     green_sites[i::2, j::2] = True
     cross = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.float32) / 4  # the four green neighbours of a red/blue site
-    filled = ndi.convolve(np.where(green_sites, v, 0), cross, mode="nearest")
+    filled = ndi.convolve(np.where(green_sites, v, 0), cross, mode="mirror")  # at the border, greens across it
     return np.where(green_sites, v, filled), v >= sat
 
 
@@ -285,8 +312,9 @@ def _fit_star(stamp, half):
     from scipy.optimize import least_squares
 
     yy, xx = np.mgrid[-half:half + 1, -half:half + 1].astype(float)
-    p0 = [stamp[half, half], 0, 0, 1.5, 1.5, 0, 0]
-    lo, hi = [0, -3, -3, 0.4, 0.4, -np.pi, -np.inf], [np.inf, 3, 3, 8, 8, np.pi, np.inf]
+    (s0, s1), d = FIT_SIGMA_RANGE_PX, FIT_SHIFT_PX
+    p0 = [stamp[half, half], 0, 0, FIT_SIGMA0_PX, FIT_SIGMA0_PX, 0, 0]
+    lo, hi = [0, -d, -d, s0, s0, -np.pi, -np.inf], [np.inf, d, d, s1, s1, np.pi, np.inf]
     try:
         f = least_squares(lambda p: (Gaussian2D.evaluate(xx, yy, *p[:6]) + p[6] - stamp).ravel(), p0, bounds=(lo, hi))
     except ValueError:  # pragma: no cover - a non-finite cutout
@@ -296,17 +324,18 @@ def _fit_star(stamp, half):
 
 def _hfr_of(stamp, half):
     """Half-flux radius of one star, px: photutils' curve of growth round the light's centroid, after the cutout's
-    edge (its median beyond half - 4 px) is taken off and negative pixels set to 0."""
+    edge (its median beyond half - `HFR_RING_PX`) is taken off and negative pixels set to 0."""
     from photutils.centroids import centroid_com
     from photutils.profiles import CurveOfGrowth
 
     yy, xx = np.mgrid[-half:half + 1, -half:half + 1]
     rr = np.hypot(yy, xx)
-    c = stamp - np.median(stamp[rr > half - 4])
-    c = np.where(rr <= half - 4, np.clip(c, 0, None), 0)
+    inner = half - HFR_RING_PX
+    c = stamp - np.median(stamp[rr > inner])
+    c = np.where(rr <= inner, np.clip(c, 0, None), 0)
     if c.sum() <= 0:
         return np.nan
-    cg = CurveOfGrowth(c, centroid_com(c), np.arange(0.5, half - 4, 0.25))
+    cg = CurveOfGrowth(c, centroid_com(c), np.arange(0.5, inner, HFR_STEP_PX))
     cg.normalize()
     return float(cg.calc_radius_at_ee(0.5))
 
@@ -318,7 +347,8 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     ``rawsky.debayer.bilinear(cfa, header["BAYERPAT"])[..., 1]``).
     saturated: (H, W) bool, True where a pixel is clipped; stars touching it are left out. dark: (H, W) master dark
     of the same exposure and ISO, subtracted first (none for a calibrated frame). exclude: (H, W) bool, True where no
-    star is used for HFR (a galaxy's core reads as one huge star).
+    star is used for HFR (a galaxy's core reads as one huge star). For a raw file the master dark is the median of
+    `read_raw_green` over the dark raws (same form: black removed, red and blue sites filled).
 
     >>> green, saturated = read_raw_green("P1066292.RW2")
     >>> stats = measure(green, saturated=saturated, dark=master_dark)
@@ -346,7 +376,7 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     half = st.stamp_px
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", NoDetectionsWarning)  # a frame without stars: nstars 0, not a warning
-        peaks = find_peaks(ndi.gaussian_filter(s, 1.0), st.detect_sigma * sigma, box_size=st.peak_box,
+        peaks = find_peaks(ndi.gaussian_filter(s, DETECT_SMOOTH_PX), st.detect_sigma * sigma, box_size=st.peak_box,
                            border_width=half + 1)
     xs = np.asarray(peaks["x_peak"]) if peaks is not None else np.zeros(0, int)
     ys = np.asarray(peaks["y_peak"]) if peaks is not None else np.zeros(0, int)
@@ -355,7 +385,7 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
         xs, ys = xs[d[:, 1] > st.isolation_px], ys[d[:, 1] > st.isolation_px]
     stars = []
     for x, y in zip(xs, ys):
-        if sat[y - 3:y + 4, x - 3:x + 4].any():
+        if sat[y - FIT_SAT_BOX_PX:y + FIT_SAT_BOX_PX + 1, x - FIT_SAT_BOX_PX:x + FIT_SAT_BOX_PX + 1].any():
             continue
         f = _fit_star(s[y - half:y + half + 1, x - half:x + half + 1], half)
         if f is None:
@@ -372,6 +402,10 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     angle = float(np.degrees(np.angle(np.mean(np.exp(2j * np.radians(trail))))) / 2 % 180) if len(trail) > 5 else np.nan
 
     hfrs = _hfrs(g, sat, exclude, st)
+    if len(a) < FEW_STARS * st.hfr_stars:
+        warnings.warn("fewer stars fitted than twice MeasureSettings.hfr_stars: HFR takes in peaks that are not stars "
+                      "(expected on a clouded-out sub, which judge calls cloud; on a crop or a short sub, lower "
+                      "hfr_stars)", UserWarning, stacklevel=2)
     flux = transparency.star_flux(g, a[:, :2], sat=None, mask_zeros=False) if len(a) else np.zeros(0)
     return FrameStats(
         hfr=float(np.median(hfrs)) if hfrs else np.nan, n_hfr=len(hfrs),
@@ -381,13 +415,13 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
 
 
 def _hfrs(g, sat, exclude, st):
-    """HFRs of the brightest isolated unclipped stars, found on a difference of Gaussians (3 and 20 px)."""
+    """HFRs of the brightest isolated unclipped stars, found on a difference of Gaussians (`HFR_DOG_PX`)."""
     from scipy import ndimage as ndi
 
     R = st.hfr_radius
-    sm = ndi.gaussian_filter(g, 3) - ndi.gaussian_filter(g, 20)
+    sm = ndi.gaussian_filter(g, HFR_DOG_PX[0]) - ndi.gaussian_filter(g, HFR_DOG_PX[1])
     pk = sm == ndi.maximum_filter(sm, 2 * R + 1)
-    edge = R + 5
+    edge = R + HFR_BORDER_PX
     pk[:edge] = pk[-edge:] = False
     pk[:, :edge] = pk[:, -edge:] = False
     if exclude is not None:
@@ -396,7 +430,8 @@ def _hfrs(g, sat, exclude, st):
     out = []
     for i in np.argsort(sm[ys, xs])[::-1]:
         y, x = ys[i], xs[i]
-        if sat[y - 15:y + 16, x - 15:x + 16].any():
+        b = HFR_SAT_BOX_PX
+        if sat[max(y - b, 0):y + b + 1, max(x - b, 0):x + b + 1].any():  # near the edge: the box stops at it
             continue
         h = _hfr_of(g[y - R:y + R + 1, x - R:x + R + 1], R)
         if np.isfinite(h):
@@ -523,7 +558,7 @@ def write_csv(path, files, stats, verdicts=None, *, meta=None, transparency=None
     meta = [{}] * n if meta is None else meta
     extra = {} if transparency is None else {"transparency": transparency}
     _check.one_length(files=files, stats=stats, verdicts=verdicts, meta=meta, **extra)
-    with open(path, "w", newline="") as fh:
+    with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow([*CSV_COLUMNS, *extra])
         for i, (f, s, v, m) in enumerate(zip(files, stats, verdicts, meta, strict=True)):

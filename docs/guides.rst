@@ -273,14 +273,15 @@ is fainter. Poor focus and poor seeing make them bigger. Trailing stretches them
 *elongated* they are. :func:`~rawsky.grade.judge` compares each sub with the night's best and gives each rejected sub
 its reasons: ``cloud``, ``defocused``, ``soft``, ``thin cloud`` or ``trailed``. How far from the best a sub may be
 is yours to set (``GradeRules``): there are no defaults, because it depends on your optics, your seeing and how many
-subs you can spare. On one night of M42 (3.2 s subs), allowing stars 15 % larger than the best kept 75 subs; allowing
+subs you can spare. On one night of M42 (19 Nov 2026, 3.2 s subs), allowing stars 15 % larger than the best kept 75 subs; allowing
 30 % kept 134, and their median star size was only 5 % larger. It works on the camera's raw files straight off the
 card (:func:`~rawsky.grade.read_raw_green`, at the field, before any processing), or on Siril's calibrated FITS
-files; both give the same numbers. :func:`~rawsky.grade.measure_transparency` measures how much light each sub lost
+files (on four subs calibrated with a dark and no flat, both gave HFR to within 0.001 px; after a flat, take the
+clipped pixels from the raw file). :func:`~rawsky.grade.measure_transparency` measures how much light each sub lost
 to cloud by comparing its stars' brightness with a reference sub's, and :func:`~rawsky.grade.write_csv` writes one
 row per sub.
 
-**Example.** :ref:`sphx_glr_auto_examples_plot_grade.py` grades a run of 20 s subs of M42: each sub's star size, star
+**Example.** :ref:`sphx_glr_auto_examples_plot_grade.py` grades another night of M42 (10 Dec 2026, 20 s subs): each sub's star size, star
 count and elongation through the night, which subs are rejected and why, and one star in the sharpest, the softest
 kept and the most trailed sub.
 
@@ -296,7 +297,7 @@ count the median of its highest counts. For cloud, lost light is a better measur
 seeing, faint stars blur below the detection limit without any light being lost, and a star count reads that as
 thin cloud. So given each sub's transparency, ``judge`` uses that instead.
 
-Checked against the author's own sorting scripts on 118 subs of M33 (8 Dec 2026): star size agreed within about 1 %,
+Checked, outside the test suite, against the author's earlier sorting scripts on 118 subs of M33 (8 Dec 2026): star size agreed within about 1 %,
 star counts within 1.4 %, and 5 of 118 verdicts changed, all within 0.02 px of the softness limit. Transparency,
 measured on the raw subs, agreed with the scripts' own (measured on registered, calibrated subs) within 0.8 % on 137
 subs of a clear night; on 35 subs of a cloudy one (0.28 to 1.00) the robust spread was 0.36 %, with one sub 8.8 %
@@ -311,7 +312,8 @@ core or a nebula filling the frame reads as huge stars unless masked out (``excl
 Star size is the median over each sub's 60 brightest unclipped stars, with no detection threshold: a crop or a
 short sub with fewer real stars than that fills the 60 with noise and reads far too large (on 15 s subs cropped to
 1300 px, about 17 stars, 14 px instead of 5 with 12). Set ``MeasureSettings.hfr_stars`` below the fewest stars a
-sub has: the example below uses 20 for subs of 60 to 77 stars.
+sub has, at most half: the example above uses 20 for subs of 60 to 77 stars, and ``measure`` warns when a sub has
+fewer than twice ``hfr_stars``.
 
 References
 ----------
