@@ -560,10 +560,13 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     sharpness (`judge` and `layer` choose which subs go in).
 
     Measured outside the test suite, on three nights of M42 deep subs (every 4th-5th sub of 10 and 12 Dec 2026, all
-    41 of 26 Dec, one 12 Dec sub as the reference), against those nights' stacks merged by their measured noise:
-    10 Dec 0.32 of the depth (merged 0.29), 12 Dec 0.67 (0.66), but 26 Dec, under a bright moon and poor seeing,
-    0.014 (0.05), so its predicted noise gain was 0.7 % against 2.3 % measured. The weights rank nights correctly;
-    for a moonlit night they read low, by about 4x in weight here, for a reason not yet found.
+    41 of 26 Dec, under a bright moon and poor seeing; one 12 Dec sub as the reference): shares of the depth 0.32,
+    0.67 and 0.014. Those nights' stacks, merged by their measured noise after scaling each to the reference stack's
+    light, took 0.30, 0.69 and 0.011, with the scale from the stacks' star fluxes (`measure_transparency` on the
+    stacks: 0.611 and 0.773 of 12 Dec). The merge as first made scaled by a fit to the nebula's brightness instead,
+    which agreed for 10 Dec (0.610) but read 26 Dec's light 2.3x too bright and gave it 0.05. The sky noise was
+    checked three ways (this sigma, the difference of each Bayer cell's two greens, a 2 px high-pass): all three
+    give 26 Dec the same share, 0.014.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
