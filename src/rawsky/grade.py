@@ -543,6 +543,39 @@ def measure_transparency(reference: FrameStats, frame: FrameStats, *, match_px: 
     return float(np.median(fb[j[hit]] / fa[hit])) if hit.sum() >= min_stars else np.nan
 
 
+def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
+    """Each sub's worth to a stack in reference-sub equivalents: (transparency x reference_sigma / sigma)^2.
+
+    `transparency` is the sub's starlight against a reference sub's (`measure_transparency`), `sigma` its sky noise
+    and `reference_sigma` the reference's (`FrameStats.sigma`, same units). A sub scaled to the reference's light
+    has noise sigma / transparency, so its inverse variance, against the reference's, is the weight: half the
+    starlight or twice the noise makes a quarter of a reference sub. Flux and noise scale together with the gain, so
+    subs of another ISO or exposure weigh on the same scale, as long as one reference sub serves them all.
+
+    The sum of a stack's weights is its depth: a weighted mean has the reference sub's noise over sqrt(sum), and a
+    night's share of a merge is its sum over the total. Measured against the same reference sub, nights compare
+    before any stacking. An unmeasured transparency (NaN) gives a NaN weight; `np.nansum` leaves it out.
+
+    Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise; it says nothing about
+    sharpness (`judge` and `layer` choose which subs go in).
+
+    Measured outside the test suite, on three nights of M42 deep subs (every 4th-5th sub of 10 and 12 Dec 2026, all
+    41 of 26 Dec, one 12 Dec sub as the reference), against those nights' stacks merged by their measured noise:
+    10 Dec 0.32 of the depth (merged 0.29), 12 Dec 0.67 (0.66), but 26 Dec, under a bright moon and poor seeing,
+    0.014 (0.05), so its predicted noise gain was 0.7 % against 2.3 % measured. The weights rank nights correctly;
+    for a moonlit night they read low, by about 4x in weight here, for a reason not yet found.
+
+    >>> t = [measure_transparency(stats[ref], s) for s in stats]
+    >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
+    >>> depth, share = np.nansum(w), np.nansum(w[night]) / np.nansum(w)
+    """
+    t, sigma = (np.asarray(a, float) for a in (transparency, sigma))
+    _check.one_length(transparency=t, sigma=sigma)
+    if not (np.isfinite(reference_sigma) and reference_sigma > 0):
+        raise ValueError(f"reference_sigma must be a positive noise, got {reference_sigma}")
+    return (t * reference_sigma / sigma) ** 2
+
+
 def _rotation(ang):
     return np.array([[np.cos(ang), -np.sin(ang)], [np.sin(ang), np.cos(ang)]])
 

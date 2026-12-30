@@ -524,3 +524,46 @@ def test_measure_passes_the_border_under_either_photutils_name(monkeypatch, name
     monkeypatch.setattr(det, "find_peaks", new if name == "border" else old)
     grade.measure(star_field()[0])  # no peaks from the fake: a frame without stars, no warning
     assert got == {name: 9}
+
+
+# --- weigh ------------------------------------------------------------------------------------------------------------
+
+
+def test_weigh_in_reference_sub_equivalents():
+    """Half the starlight is a quarter of the weight; twice the sky noise is a quarter too."""
+    w = grade.weigh([1.0, 0.5, 1.0, 0.5], [2.0, 2.0, 4.0, 1.0], reference_sigma=2.0)
+    np.testing.assert_allclose(w, [1.0, 0.25, 0.25, 1.0])
+
+
+def test_weigh_is_the_same_in_any_units():
+    """Flux and noise scale together with the gain (ISO), so a gain change leaves the weights alone."""
+    np.testing.assert_allclose(grade.weigh([0.8], [3.0], reference_sigma=1.5), [0.16])
+    np.testing.assert_allclose(grade.weigh([0.8], [6.0], reference_sigma=3.0), [0.16])
+
+
+def test_weigh_leaves_an_unmeasured_sub_unknown():
+    w = grade.weigh([1.0, np.nan], [2.0, 2.0], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
+
+
+def test_weighted_mean_reaches_the_predicted_noise():
+    """The weights are inverse variances: a mean of subs scaled to the reference's light, weighted by them, has the
+    reference sub's noise over sqrt(sum of weights)."""
+    rng = np.random.default_rng(3)
+    t, sigma = np.array([1.0, 0.5, 0.8]), np.array([1.0, 1.0, 2.0])
+    w = grade.weigh(t, sigma, reference_sigma=1.0)
+    subs = 100.0 * t[:, None] + sigma[:, None] * rng.standard_normal((3, 400_000))
+    mean = np.sum(w[:, None] * subs / t[:, None], 0) / w.sum()
+    assert w.sum() == pytest.approx(1.41)
+    assert mean.std() == pytest.approx(1 / np.sqrt(1.41), rel=0.01)
+
+
+@pytest.mark.parametrize("ref", [0.0, -1.0, np.nan])
+def test_weigh_needs_a_reference_noise(ref):
+    with pytest.raises(ValueError, match="reference_sigma"):
+        grade.weigh([1.0], [1.0], reference_sigma=ref)
+
+
+def test_weigh_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="transparency, sigma"):
+        grade.weigh([1.0, 1.0], [1.0], reference_sigma=1.0)
