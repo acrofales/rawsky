@@ -15,10 +15,10 @@ keywords:
   - Siril
   - star colour
   - satellite streaks
-version: 0.1.0
+version: 0.1.1
 license: MPL-2.0
-repository-code: "https://github.com/acrofales/rawsky"
-url: "https://acrofales.github.io/rawsky/"
+repository-code: "https://github.com/andrew-koster/rawsky"
+url: "https://andrew-koster.github.io/rawsky/"
 authors:
   - given-names: "Andrew"
     family-names: "Koster"

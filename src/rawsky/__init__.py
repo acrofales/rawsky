@@ -4,4 +4,4 @@
 
 """rawsky: raw-to-final astrophotography processing."""
 
-__version__ = "0.1.0"  # set by bump-my-version, with pyproject.toml and CITATION.cff
+__version__ = "0.1.1"  # set by bump-my-version, with pyproject.toml and CITATION.cff

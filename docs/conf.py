@@ -52,7 +52,7 @@ default_role = "code"  # `name` in a docstring is code (a parameter, field or ca
 exclude_patterns = ["_build", "_gallery.py", "superpowers", "auto_examples/*.ipynb", "auto_examples/*.py", "auto_examples/*.zip"]
 html_theme = "pydata_sphinx_theme"
 html_theme_options = {
-    "github_url": "https://github.com/acrofales/rawsky",
+    "github_url": "https://github.com/andrew-koster/rawsky",
     "logo": {"image_light": "_static/logo-light.png", "image_dark": "_static/logo-dark.png"},
 }
 html_static_path = ["_static"]
