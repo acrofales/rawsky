@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rawsky.hdr &#8212; rawsky  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+  
+  
+  <script defer src="../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/rawsky/hdr';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="../../_static/favicon.png"/>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/logo-light.png" class="logo__image only-light" alt="rawsky  documentation - Home"/>
+    <img src="../../_static/logo-dark.png" class="logo__image only-dark pst-js-only" alt="rawsky  documentation - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">rawsky.hdr</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for rawsky.hdr</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="sd">"""Exposure-HDR merge: fit each short stack to the long one, then fill clipped areas with soft ramps.</span>
+
+<span class="sd">Inputs are registered, linear, calibrated stacks of the same field at different exposures (any target: nebula, galaxy,</span>
+<span class="sd">star field). Checked on synthetic brackets cut from real stacks of M42, M31, the Double Cluster and the Hyades, with</span>
+<span class="sd">known truth: the fitted scale is within 2 % of the truth on all four, at up to</span>
+<span class="sd">20x the long layer's noise in the short one.</span>
+
+<span class="sd">Failure cases: layers that are not registered to each other (`window` finds no common area); mono stacks (RGB</span>
+<span class="sd">only); a short layer with too few unclipped, well-exposed pixels to fit (`fit_scale` raises).</span>
+
+<span class="sd">Usage</span>
+<span class="sd">-----</span>
+<span class="sd">Register every stack to one reference (Siril ``register`` + ``seqapplyreg``), then:</span>
+
+<span class="sd">&gt;&gt;&gt; layers = [(siril.read_fits(f)[0], exp_s, minutes) for f, exp_s, minutes in</span>
+<span class="sd">...           (("stack_2s.fit", 2.5, 20), ("stack_10s.fit", 10, 40), ("stack_30s.fit", 30, 120))]</span>
+<span class="sd">&gt;&gt;&gt; img, source, fits = hdr.merge(layers, sat=0.95)  # sat: the long stack's clipping level, its units</span>
+<span class="sd">&gt;&gt;&gt; img = img[hdr.window(np.logical_and.reduce([(im != 0).all(2) for im, _, _ in layers]))]</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">cv2</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">mad0</span>
+
+<span class="c1"># Defaults of the keyword parameters below; see each function.</span>
+<span class="n">RAMP_LO</span><span class="p">,</span> <span class="n">RAMP_HI</span> <span class="o">=</span> <span class="mf">0.55</span><span class="p">,</span> <span class="mf">0.75</span>
+<span class="n">MARGIN_PX</span> <span class="o">=</span> <span class="mi">17</span>
+<span class="n">SOFTEN_PX</span> <span class="o">=</span> <span class="mf">1.5</span>
+<span class="n">FIT_PERCENTILE</span> <span class="o">=</span> <span class="mi">90</span>
+<span class="n">CLIP_ROUNDS</span><span class="p">,</span> <span class="n">CLIP_SIGMA</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">3</span>
+<span class="n">_FULL_WEIGHT</span> <span class="o">=</span> <span class="mf">0.99</span>
+<span class="sd">"""`fit_scale` uses only pixels where both layers' valid ramps (wx, wr) exceed this: off their feathered edges, where</span>
+<span class="sd">a layer is partly missing. Taken from the original code; not measured."""</span>
+<span class="n">_FIT_STRIDE</span> <span class="o">=</span> <span class="mi">7</span>
+<span class="sd">"""`fit_scale` fits every 7th selected pixel, for speed (as in the original code): for independent pixels its</span>
+<span class="sd">statistical error is sqrt(7) times that of a fit to every pixel (less for a stack's correlated ones); the brackets' fits are still within 2 % of the truth."""</span>
+<span class="n">_WINDOW_ROWS</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">)</span>
+<span class="sd">"""`window` picks its columns on this band of rows (the middle half): a turned layer's uncovered wedges sit in the</span>
+<span class="sd">corners. A judgment; `window` raises when the band finds no covered column."""</span>
+<span class="n">MIN_FIT_PIXELS</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="sd">"""`fit_scale` raises with fewer pixels to fit: three once gave a scale of 4.0 for 2.0. A judgment, below the 364</span>
+<span class="sd">pixels or more of the test brackets' fits, which are all within 2 % of the truth. Checked on the usable pixels and</span>
+<span class="sd">again after the percentile cut and the stride (at the defaults about 1 in 70 of them is left) and each clip."""</span>
+
+
+<div class="viewcode-block" id="valid_ramp">
+<a class="viewcode-back" href="../../api.html#rawsky.hdr.valid_ramp">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">valid_ramp</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">sat</span><span class="p">,</span> <span class="n">lo</span><span class="o">=</span><span class="n">RAMP_LO</span><span class="p">,</span> <span class="n">hi</span><span class="o">=</span><span class="n">RAMP_HI</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">margin_px</span><span class="o">=</span><span class="n">MARGIN_PX</span><span class="p">,</span> <span class="n">soften_px</span><span class="o">=</span><span class="n">SOFTEN_PX</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""1 where every channel is safely below saturation, 0 where any is near it; eroded and softened.</span>
+
+<span class="sd">    `sat` is a scalar, or per channel (shape (3,)): then `img / sat` is taken first.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    lo, hi</span>
+<span class="sd">        the weight falls from 1 at lo * sat to 0 at hi * sat (brightest channel). A stack is not linear up to</span>
+<span class="sd">        `sat`: some of its subs clipped there (seeing, drift). Measured on the M42 30 s stack (G9): linear within</span>
+<span class="sd">        0.3 % up to 0.75 sat, 1.4 % low at 0.8, 3 % at 0.85, 9 % at 0.9. Re-measure for another camera.</span>
+<span class="sd">    margin_px</span>
+<span class="sd">        diameter of the round erosion: the ~3 px halo of partly clipped subs around a clipped star, plus</span>
+<span class="sd">        more than 3 soften_px, so the blur cannot leak clipped data back in. Scale with the star size. Larger is</span>
+<span class="sd">        not safer: everything inside comes from the noisier short stack (25 px left visible blue boxes on stars).</span>
+<span class="sd">    soften_px</span>
+<span class="sd">        Gaussian sigma of the edge; 0 = a hard edge.</span>
+<span class="sd">    """</span>
+    <span class="n">_check</span><span class="o">.</span><span class="n">rgb</span><span class="p">(</span><span class="s2">"img"</span><span class="p">,</span> <span class="n">img</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="n">hi</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">margin_px</span><span class="p">)</span> <span class="o">==</span> <span class="n">margin_px</span> <span class="ow">and</span> <span class="n">margin_px</span> <span class="o">&gt;=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">margin_px</span> <span class="o">%</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">soften_px</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"need 0 &lt; lo &lt; hi &lt;= 1, an odd margin_px &gt;= 1 and soften_px &gt;= 0; got </span><span class="si">{</span><span class="n">lo</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">hi</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">margin_px</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">soften_px</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">sat</span><span class="p">):</span>
+        <span class="n">img</span><span class="p">,</span> <span class="n">sat</span> <span class="o">=</span> <span class="n">img</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">sat</span><span class="p">),</span> <span class="mf">1.0</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">((</span><span class="n">hi</span> <span class="o">*</span> <span class="n">sat</span> <span class="o">-</span> <span class="n">m</span><span class="p">)</span> <span class="o">/</span> <span class="p">((</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">*</span> <span class="n">sat</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">cv2</span><span class="o">.</span><span class="n">erode</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">cv2</span><span class="o">.</span><span class="n">getStructuringElement</span><span class="p">(</span><span class="n">cv2</span><span class="o">.</span><span class="n">MORPH_ELLIPSE</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">margin_px</span><span class="p">),)</span> <span class="o">*</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">cv2</span><span class="o">.</span><span class="n">GaussianBlur</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">soften_px</span><span class="p">)</span> <span class="k">if</span> <span class="n">soften_px</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">w</span></div>
+
+
+
+<div class="viewcode-block" id="cascade">
+<a class="viewcode-back" href="../../api.html#rawsky.hdr.cascade">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cascade</span><span class="p">(</span><span class="n">layers</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""layers: list of (image_in_ref_units, weight) from shortest to longest. Longer layers win where valid."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">layers</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">img</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">layers</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="n">out</span> <span class="o">+=</span> <span class="n">w</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">img</span> <span class="o">-</span> <span class="n">out</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="fit_scale">
+<a class="viewcode-back" href="../../api.html#rawsky.hdr.fit_scale">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fit_scale</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">wx</span><span class="p">,</span> <span class="n">wr</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">percentile</span><span class="o">=</span><span class="n">FIT_PERCENTILE</span><span class="p">,</span> <span class="n">clip_rounds</span><span class="o">=</span><span class="n">CLIP_ROUNDS</span><span class="p">,</span> <span class="n">clip_sigma</span><span class="o">=</span><span class="n">CLIP_SIGMA</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""ref ≈ a*x + b on green: x is the short (noisier) stack, ref the long one; wx, wr their valid ramps.</span>
+
+<span class="sd">    Uses pixels unclipped in both (ramp &gt; 0.99) and brighter in `ref` than its `percentile`: nebula, galaxy or star</span>
+<span class="sd">    wings, wherever the signal has range. The noisy layer is the dependent variable (x = c*ref + d, then a = 1/c):</span>
+<span class="sd">    regressing the other way, or choosing pixels by x, biases the scale by its noise (M42: 13.23 instead of 12.77;</span>
+<span class="sd">    sparse star fields: off by 10x). Returns (a, b, pixels used).</span>
+<span class="sd">    Raises ValueError with fewer than `MIN_FIT_PIXELS` pixels to fit.</span>
+<span class="sd">    Limit: `ref` must be the cleaner layer, its noise small next to its signal range over the fitted pixels</span>
+<span class="sd">    (a deeper stack). A long layer as noisy as its own signal biases the scale high (Hyades test: 23 for 12).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    percentile</span>
+<span class="sd">        0-100; lower uses more pixels (more sky, less range), the result barely changes (50-99 tested).</span>
+<span class="sd">    clip_rounds, clip_sigma</span>
+<span class="sd">        iterative clip of what the layers do not share: stars only the long layer shows,</span>
+<span class="sd">        seeing differences, hot pixels. 0 rounds = a plain least-squares fit. One sigma for all levels although</span>
+<span class="sd">        noise grows with signal (M42: 0.47 ADU on sky, 2.4 at 800-3000 ADU): a clip per level moved the scale</span>
+<span class="sd">        &lt; 0.5 % on four scenes, so it is kept simple.</span>
+<span class="sd">    """</span>
+    <span class="n">_check</span><span class="o">.</span><span class="n">one_shape</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">,</span> <span class="n">wx</span><span class="o">=</span><span class="n">wx</span><span class="p">,</span> <span class="n">wr</span><span class="o">=</span><span class="n">wr</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">percentile</span> <span class="o">&lt;</span> <span class="mi">100</span> <span class="ow">and</span> <span class="n">clip_rounds</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">clip_sigma</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"need 0 &lt;= percentile &lt; 100, clip_rounds &gt;= 0 and clip_sigma &gt; 0; got </span><span class="si">{</span><span class="n">percentile</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">clip_rounds</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">clip_sigma</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">g</span><span class="p">,</span> <span class="n">r</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">ref</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="n">ok</span> <span class="o">=</span> <span class="p">(</span><span class="n">wx</span> <span class="o">&gt;</span> <span class="n">_FULL_WEIGHT</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">wr</span> <span class="o">&gt;</span> <span class="n">_FULL_WEIGHT</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ok</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">MIN_FIT_PIXELS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"too few pixels unclipped in both layers to fit the scale (</span><span class="si">{</span><span class="n">ok</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">, need </span><span class="si">{</span><span class="n">MIN_FIT_PIXELS</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="n">sel</span> <span class="o">=</span> <span class="n">ok</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">r</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span> <span class="n">percentile</span><span class="p">))</span>
+    <span class="n">gs</span><span class="p">,</span> <span class="n">rs</span> <span class="o">=</span> <span class="n">g</span><span class="p">[</span><span class="n">sel</span><span class="p">][::</span><span class="n">_FIT_STRIDE</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="n">sel</span><span class="p">][::</span><span class="n">_FIT_STRIDE</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">clip_rounds</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">gs</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">MIN_FIT_PIXELS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"too few pixels left to fit the scale (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">gs</span><span class="p">)</span><span class="si">}</span><span class="s2"> after the percentile cut, the stride and </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> clipping "</span>
+                <span class="sa">f</span><span class="s2">"rounds, need </span><span class="si">{</span><span class="n">MIN_FIT_PIXELS</span><span class="si">}</span><span class="s2">): lower `percentile` (`fit_percentile` in `merge`), or the short layer "</span>
+                <span class="s2">"has too little unclipped signal"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="nb">int</span><span class="p">(</span><span class="n">clip_rounds</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">c</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyfit</span><span class="p">(</span><span class="n">rs</span><span class="p">,</span> <span class="n">gs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">gs</span> <span class="o">-</span> <span class="p">(</span><span class="n">c</span> <span class="o">*</span> <span class="n">rs</span> <span class="o">+</span> <span class="n">d</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">res</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">clip_sigma</span> <span class="o">*</span> <span class="n">mad0</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+        <span class="n">gs</span><span class="p">,</span> <span class="n">rs</span> <span class="o">=</span> <span class="n">gs</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">rs</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+    <span class="n">c</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyfit</span><span class="p">(</span><span class="n">rs</span><span class="p">,</span> <span class="n">gs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">c</span><span class="p">,</span> <span class="o">-</span><span class="n">d</span> <span class="o">/</span> <span class="n">c</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">gs</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="window">
+<a class="viewcode-back" href="../../api.html#rawsky.hdr.window">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">window</span><span class="p">(</span><span class="n">cover</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Rectangle fully inside `cover` (a rotated layer leaves uncovered wedges): (rows, columns) slices."""</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">cover</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">h</span> <span class="o">*</span> <span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">_WINDOW_ROWS</span><span class="p">)</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">cover</span><span class="p">[</span><span class="n">lo</span><span class="p">:</span><span class="n">hi</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="mi">0</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">ys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">cover</span><span class="p">[:,</span> <span class="n">xs</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span> <span class="k">else</span> <span class="n">xs</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">ys</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no column is covered through the middle half of the rows: the layers do not overlap enough "</span>
+                         <span class="s2">"(check their registration)"</span><span class="p">)</span>
+    <span class="n">win</span> <span class="o">=</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">ys</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">int</span><span class="p">(</span><span class="n">ys</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="nb">slice</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">int</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cover</span><span class="p">[</span><span class="n">win</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no rectangle of full cover: the cover has holes"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">win</span></div>
+
+
+
+<div class="viewcode-block" id="merge">
+<a class="viewcode-back" href="../../api.html#rawsky.hdr.merge">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span>
+    <span class="n">layers</span><span class="p">,</span>
+    <span class="n">sat</span><span class="p">,</span>
+    <span class="n">cover</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">long_s</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">lo</span><span class="o">=</span><span class="n">RAMP_LO</span><span class="p">,</span>
+    <span class="n">hi</span><span class="o">=</span><span class="n">RAMP_HI</span><span class="p">,</span>
+    <span class="n">margin_px</span><span class="o">=</span><span class="n">MARGIN_PX</span><span class="p">,</span>
+    <span class="n">soften_px</span><span class="o">=</span><span class="n">SOFTEN_PX</span><span class="p">,</span>
+    <span class="n">fit_percentile</span><span class="o">=</span><span class="n">FIT_PERCENTILE</span><span class="p">,</span>
+    <span class="n">clip_rounds</span><span class="o">=</span><span class="n">CLIP_ROUNDS</span><span class="p">,</span>
+    <span class="n">clip_sigma</span><span class="o">=</span><span class="n">CLIP_SIGMA</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Merge exposure layers into one HDR frame, in units of the longest-integrated layer.</span>
+
+<span class="sd">    layers: [(registered linear RGB, exposure s, minutes)], shortest first. sat: the long stack's saturation, in</span>
+<span class="sd">    its units (scalar or per channel). Layers of `long_s` seconds or more (default: the longest exposure only) are</span>
+<span class="sd">    fitted to the one with most minutes and averaged (minute-weighted); shorter ones fill its clipped areas</span>
+<span class="sd">    through `cascade`. cover: True where all layers have data (default: non-zero in every channel in every layer;</span>
+<span class="sd">    stricter than `rawsky.agreement` and `rawsky.stars.psf.sky`, where a pixel is no data only when all three are 0).</span>
+<span class="sd">    lo, hi, margin_px, soften_px: see `valid_ramp`; fit_percentile, clip_rounds, clip_sigma: see `fit_scale`.</span>
+<span class="sd">    Returns the full-frame hdr, the source map (index of the layer; len(shorts) = long) and fits[exp] = (a, b, n)</span>
+<span class="sd">    with ref ≈ a*layer + b. Crop with `window(cover)`."""</span>
+    <span class="c1"># Python floats, as in the original code: np.float64 scalars would promote the float32 weights to double</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">la</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">la</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span> <span class="k">for</span> <span class="n">la</span> <span class="ow">in</span> <span class="n">layers</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"layers must be a list of (image, exposure s, minutes), shortest first"</span><span class="p">)</span>
+    <span class="n">_check</span><span class="o">.</span><span class="n">one_shape</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="sa">f</span><span class="s2">"layers[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">]"</span><span class="p">:</span> <span class="n">la</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">la</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">layers</span><span class="p">)})</span>
+    <span class="n">secs</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">layers</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">secs</span><span class="p">))</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">secs</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"two layers have the same exposure (</span><span class="si">{</span><span class="n">secs</span><span class="si">}</span><span class="s2">): stack them together first"</span><span class="p">)</span>
+    <span class="n">T</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">layers</span><span class="p">]</span>
+    <span class="n">sat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sat</span><span class="p">)</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">sat</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">sat</span>
+    <span class="n">imgs</span> <span class="o">=</span> <span class="p">[</span><span class="n">im</span> <span class="k">for</span> <span class="n">im</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">layers</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">im</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">im</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">3</span> <span class="k">for</span> <span class="n">im</span> <span class="ow">in</span> <span class="n">imgs</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"layers must be RGB (H, W, 3) stacks, got shapes </span><span class="si">{</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">im</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">im</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">imgs</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cover</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">cover</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logical_and</span><span class="o">.</span><span class="n">reduce</span><span class="p">([(</span><span class="n">im</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">im</span> <span class="ow">in</span> <span class="n">imgs</span><span class="p">])</span>
+    <span class="n">long_s</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">secs</span><span class="p">)</span> <span class="k">if</span> <span class="n">long_s</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">long_s</span>
+    <span class="n">longs</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">imgs</span><span class="p">))</span> <span class="k">if</span> <span class="n">secs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">long_s</span><span class="p">]</span>
+    <span class="n">shorts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">imgs</span><span class="p">))</span> <span class="k">if</span> <span class="n">secs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">long_s</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="n">secs</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">what</span><span class="p">,</span> <span class="n">group</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"long"</span><span class="p">,</span> <span class="n">longs</span><span class="p">),</span> <span class="p">(</span><span class="s2">"short"</span><span class="p">,</span> <span class="n">shorts</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">group</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> layer: exposures </span><span class="si">{</span><span class="n">secs</span><span class="si">}</span><span class="s2"> with long_s=</span><span class="si">{</span><span class="n">long_s</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">longs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">T</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">shorts</span> <span class="o">+</span> <span class="n">longs</span>
+    <span class="n">ramps</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="n">valid_ramp</span><span class="p">(</span><span class="n">imgs</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">sat</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">,</span> <span class="n">margin_px</span><span class="o">=</span><span class="n">margin_px</span><span class="p">,</span> <span class="n">soften_px</span><span class="o">=</span><span class="n">soften_px</span><span class="p">)</span> <span class="o">*</span> <span class="n">cover</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">order</span><span class="p">}</span>
+    <span class="n">scaled</span><span class="p">,</span> <span class="n">fits</span> <span class="o">=</span> <span class="p">{},</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">order</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="n">ref</span><span class="p">:</span>
+            <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="n">fit_scale</span><span class="p">(</span>
+                <span class="n">imgs</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">imgs</span><span class="p">[</span><span class="n">ref</span><span class="p">],</span> <span class="n">ramps</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">ramps</span><span class="p">[</span><span class="n">ref</span><span class="p">],</span> <span class="n">percentile</span><span class="o">=</span><span class="n">fit_percentile</span><span class="p">,</span> <span class="n">clip_rounds</span><span class="o">=</span><span class="n">clip_rounds</span><span class="p">,</span> <span class="n">clip_sigma</span><span class="o">=</span><span class="n">clip_sigma</span>
+            <span class="p">)</span>
+        <span class="n">fits</span><span class="p">[</span><span class="n">secs</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">b</span><span class="p">),</span> <span class="n">n</span><span class="p">)</span>
+        <span class="n">scaled</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">imgs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span> <span class="o">+</span> <span class="n">b</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">wts</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="n">ramps</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">T</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">longs</span><span class="p">}</span>
+    <span class="n">long</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">scaled</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">wts</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">longs</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">wts</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="mf">1e-6</span><span class="p">)[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="n">wl</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">([</span><span class="n">ramps</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">longs</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">cascade</span><span class="p">([(</span><span class="n">scaled</span><span class="p">[</span><span class="n">shorts</span><span class="p">[</span><span class="mi">0</span><span class="p">]],</span> <span class="kc">None</span><span class="p">)]</span> <span class="o">+</span> <span class="p">[(</span><span class="n">scaled</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">ramps</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">shorts</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span> <span class="o">+</span> <span class="p">[(</span><span class="n">long</span><span class="p">,</span> <span class="n">wl</span><span class="p">)])</span>
+    <span class="n">src</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">wl</span> <span class="o">&gt;</span> <span class="mf">0.5</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">ramps</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.5</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">shorts</span><span class="p">[:</span><span class="mi">0</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]],</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">shorts</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)),</span> <span class="mi">0</span>
+    <span class="p">)</span>  <span class="c1"># len(shorts) = long</span>
+    <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="n">src</span><span class="p">,</span> <span class="n">fits</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, rawsky contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

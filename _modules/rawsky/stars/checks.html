@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rawsky.stars.checks &#8212; rawsky  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="../../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+  
+  
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/rawsky/stars/checks';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="../../../_static/favicon.png"/>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/logo-light.png" class="logo__image only-light" alt="rawsky  documentation - Home"/>
+    <img src="../../../_static/logo-dark.png" class="logo__image only-dark pst-js-only" alt="rawsky  documentation - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">rawsky.stars.checks</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for rawsky.stars.checks</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="sd">"""Checks that measure a result without changing it: the star-colour report card and the glow check.</span>
+
+<span class="sd">**Report card.** Each star's measured colour t = ln(B/R) (0 = white) is compared with its Gaia BP-RP. A real</span>
+<span class="sd">star colour only has to land on the right side of white: a star clearly bluer than the Sun (BP-RP well</span>
+<span class="sd">below 0.82) must have t &gt; 0, a clearly redder one t &lt; 0. The card counts the stars on the wrong side, the rank</span>
+<span class="sd">correlation (Spearman) of t with BP-RP, the scatter about a smooth colour curve, and where the colour curve</span>
+<span class="sd">crosses white (which should be the Sun's BP-RP). Gaia is only the measuring stick here: nothing in this module</span>
+<span class="sd">sets a colour.</span>
+
+<span class="sd">**Gaia's own colours** are mixed for blended stars (two stars inside Gaia's BP/RP window).</span>
+<span class="sd">`rawsky.stars.gaia.blended` flags them so a crowded cluster core is not judged against Gaia colours that are themselves wrong.</span>
+
+<span class="sd">**Glow check.** A bright star's halo should have one colour all round. A patch of another colour (a faint</span>
+<span class="sd">neighbour's colour painted into the halo) shows up as a large spread of t between sectors round the star.</span>
+
+<span class="sd">Where it fails: the card assumes the image's colour scale is already balanced to the Sun (pass the white you</span>
+<span class="sd">used); it says nothing about how saturated the colours are, only about their order and side. The glow check</span>
+<span class="sd">needs a halo brighter than the sky noise in more than half of its sectors (five of the default eight).</span>
+
+<span class="sd">Usage</span>
+<span class="sd">-----</span>
+<span class="sd">&gt;&gt;&gt; result = colour.colour_stars(img, stars, score_g_max=14)</span>
+<span class="sd">&gt;&gt;&gt; card = report_card(result.t, stars["bp_rp"][result.fluxes.index], white=0.0, nn=result.fluxes.nn)</span>
+<span class="sd">&gt;&gt;&gt; print(f"{100 * card.wrong:.1f} % on the wrong side, Spearman {card.spearman:.2f}")</span>
+
+<span class="sd">Measured on synthetic twins of real fields (each rebuilt from its Gaia positions and magnitudes with its own</span>
+<span class="sd">measured PSF, colour, noise and saturation), where every star's true colour is known.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedTuple</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">astropy.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">mad_std</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.spatial</span><span class="w"> </span><span class="kn">import</span> <span class="n">cKDTree</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">spearmanr</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky.stars.gaia</span><span class="w"> </span><span class="kn">import</span> <span class="n">SUN_BP_RP</span>
+
+
+<div class="viewcode-block" id="ColourBin">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.ColourBin">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ColourBin</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A BP-RP range, ``lo &lt;= bp_rp &lt; hi``."""</span>
+
+    <span class="n">lo</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">hi</span><span class="p">:</span> <span class="nb">float</span></div>
+
+
+
+<div class="viewcode-block" id="CrowdBin">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.CrowdBin">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrowdBin</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A nearest-neighbour distance range, px, ``lo &lt;= nn &lt; hi``, and its name in `Card.crowd`."""</span>
+
+    <span class="n">lo</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">hi</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span></div>
+
+
+
+<div class="viewcode-block" id="Ring">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.Ring">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Ring</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A ring round a star, px from its centre, ``r_in &lt;= r &lt; r_out``."""</span>
+
+    <span class="n">r_in</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">r_out</span><span class="p">:</span> <span class="nb">float</span></div>
+
+
+
+<div class="viewcode-block" id="CardSettings">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.CardSettings">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CardSettings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The rules of `report_card`. The defaults were set on synthetic twins of the test fields."""</span>
+
+    <span class="n">sun</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">SUN_BP_RP</span>
+<span class="w">    </span><span class="sd">"""BP-RP of a white star: the Sun's."""</span>
+    <span class="n">far</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span>
+<span class="w">    </span><span class="sd">"""Stars closer than this to `sun` in BP-RP are not judged: their true t is within the noise of 0."""</span>
+    <span class="n">t_min</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.12</span>
+<span class="w">    </span><span class="sd">"""A star on the wrong side counts only when ``|t|`` is above this (about twice a bright star's scatter, 0.03-0.06,</span>
+<span class="sd">    on the test fields of `rawsky.stars.colour`): smaller is noise about white, not a colour."""</span>
+    <span class="n">colour_bins</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ColourBin</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">ColourBin</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span>
+        <span class="n">ColourBin</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.57</span><span class="p">),</span>
+        <span class="n">ColourBin</span><span class="p">(</span><span class="mf">1.07</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">),</span>
+        <span class="n">ColourBin</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="n">ColourBin</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="p">)</span>
+<span class="w">    </span><span class="sd">"""BP-RP ranges for the per-bin medians in `Card.bins`: blue, blue-white, the two sides of the Sun just past</span>
+<span class="sd">    `far`, red, very red."""</span>
+    <span class="n">crowd_bins</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">CrowdBin</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">CrowdBin</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="s2">"&lt;10 px"</span><span class="p">),</span>
+        <span class="n">CrowdBin</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="s2">"10-20 px"</span><span class="p">),</span>
+        <span class="n">CrowdBin</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="s2">"&gt;20 px"</span><span class="p">),</span>
+    <span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Nearest-neighbour ranges for `Card.crowd`: inside a star's core, inside its inner halo, isolated."""</span>
+    <span class="n">bin_min_stars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">6</span>
+<span class="w">    </span><span class="sd">"""A colour bin with fewer stars than this has no median (NaN): a median of a handful of stars is noise."""</span>
+    <span class="n">white_window</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.6</span>
+<span class="w">    </span><span class="sd">"""Stars within this of `sun` in BP-RP enter the line that finds where the colour curve crosses white. Wide</span>
+<span class="sd">    enough for a few hundred stars on the test fields, narrow enough that the curve is close to straight."""</span>
+    <span class="n">clip_sigma</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="w">    </span><span class="sd">"""That line is refitted without the stars more than this many robust sigmas off it (the wrong-side stars). 3</span>
+<span class="sd">    worked on every test field; lower it if a field has many outliers, raise it to keep more stars."""</span>
+    <span class="n">clip_iterations</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="w">    </span><span class="sd">"""Refits of that line; on the test fields the kept set stopped changing after 2-3."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">colour_bins</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">crowd_bins</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">b</span><span class="o">.</span><span class="n">lo</span> <span class="o">&lt;</span> <span class="n">b</span><span class="o">.</span><span class="n">hi</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"bin </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">: lo must be below hi"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="GlowSettings">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.GlowSettings">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">GlowSettings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The geometry of `glow`. The defaults were set on synthetic twins of the test fields."""</span>
+
+    <span class="n">rings</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Ring</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">Ring</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">20</span><span class="p">),</span> <span class="n">Ring</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">),</span> <span class="n">Ring</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">))</span>
+<span class="w">    </span><span class="sd">"""Halo rings: outside the core (which is the star's own colour) and inside the halo."""</span>
+    <span class="n">sectors</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="w">    </span><span class="sd">"""Sectors per ring: 45 degrees each, small enough that a faint neighbour's patch fills most of one."""</span>
+    <span class="n">min_pixels</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span>
+<span class="w">    </span><span class="sd">"""Fewer free pixels in a sector than this: that sector is not measured."""</span>
+    <span class="n">mask_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="w">    </span><span class="sd">"""Pixels within this many px of another catalogue star are left out: about 3x the HFR of the test fields'</span>
+<span class="sd">    faint stars, so their cores (their own colour, not a patch in the halo) are out."""</span>
+    <span class="n">self_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="w">    </span><span class="sd">"""A catalogue star within this many px of the checked star is that star itself, and is not masked."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">rings</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">r</span><span class="o">.</span><span class="n">r_in</span> <span class="o">&lt;</span> <span class="n">r</span><span class="o">.</span><span class="n">r_out</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">rings</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rings </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">rings</span><span class="si">}</span><span class="s2">: need at least one, each with 0 &lt;= r_in &lt; r_out"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sectors</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"sectors </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">sectors</span><span class="si">}</span><span class="s2">: need at least 2"</span><span class="p">)</span></div>
+
+
+
+<span class="n">GLOW_FLAG</span> <span class="o">=</span> <span class="mf">0.5</span>
+<span class="sd">"""Sector spread of t in a halo that counts as a patch: x1.65 in B/R. A clean painted halo stays under 0.1 on the</span>
+<span class="sd">twins; the blue speckles round Double Cluster core stars measured 0.6-1.2."""</span>
+<span class="n">GLOW_FLOOR_SIGMA</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="sd">"""Pass ``floor = GLOW_FLOOR_SIGMA * sky noise`` (the noisiest channel) to `glow`: fainter sectors are sky noise."""</span>
+
+
+<div class="viewcode-block" id="Crowd">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.Crowd">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Crowd</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The wrong-side count for the stars in one crowding bin."""</span>
+
+    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span>
+<span class="w">    </span><span class="sd">"""Stars in this bin that are judged (far from the Sun's colour)."""</span>
+    <span class="n">wrong</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">"""Share of them on the wrong side of white."""</span></div>
+
+
+
+<div class="viewcode-block" id="Card">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.Card">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Card</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The report card of one image's star colours."""</span>
+
+    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span>
+<span class="w">    </span><span class="sd">"""Stars scored (with a measured t and a Gaia BP-RP)."""</span>
+    <span class="n">n_no_colour</span><span class="p">:</span> <span class="nb">int</span>
+<span class="w">    </span><span class="sd">"""Stars left out: t or BP-RP missing."""</span>
+    <span class="n">wrong</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">"""Share of the judged stars on the wrong side of white."""</span>
+    <span class="n">n_wrong</span><span class="p">:</span> <span class="nb">int</span>
+<span class="w">    </span><span class="sd">"""Number of them."""</span>
+    <span class="n">spearman</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">"""Rank correlation of t with BP-RP (a perfect order is -1)."""</span>
+    <span class="n">scatter</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">"""Robust scatter of t about a quadratic in BP-RP."""</span>
+    <span class="n">white_bp</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">"""BP-RP where the colour curve crosses white (the Sun's is 0.82)."""</span>
+    <span class="n">bins</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Median t per `CardSettings.colour_bins` bin, keyed "lo-hi" (NaN with fewer than `bin_min_stars` stars)."""</span>
+    <span class="n">crowd</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""`Crowd` per `CardSettings.crowd_bins` label, when nn was given."""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_wrong</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">bp</span><span class="p">,</span> <span class="n">sun</span><span class="p">,</span> <span class="n">far</span><span class="p">,</span> <span class="n">t_min</span><span class="p">):</span>
+    <span class="n">judged</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bp</span> <span class="o">-</span> <span class="n">sun</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">far</span>
+    <span class="k">return</span> <span class="n">judged</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">bp</span> <span class="o">-</span> <span class="n">sun</span><span class="p">))</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">t_min</span><span class="p">),</span> <span class="n">judged</span>
+
+
+<span class="n">_MIN_LINE_STARS</span> <span class="o">=</span> <span class="mi">3</span>  <span class="c1"># the white line through the Sun-like stars: 2 points fix a line, a third leaves one to clip</span>
+
+
+<div class="viewcode-block" id="report_card">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.report_card">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">report_card</span><span class="p">(</span>
+    <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">bp_rp</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">white</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">nn</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">CardSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Card</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Score star colours against Gaia BP-RP.</span>
+
+<span class="sd">    Stars more than `CardSettings.far` from the Sun's BP-RP are judged; one counts as wrong when ``t - white`` is</span>
+<span class="sd">    on the wrong side of 0 by more than `CardSettings.t_min`. Where the colour crosses white (`Card.white_bp`) is a</span>
+<span class="sd">    line through the stars within `CardSettings.white_window` of the Sun, refitted `CardSettings.clip_iterations`</span>
+<span class="sd">    times without the stars more than `CardSettings.clip_sigma` robust sigmas off it (the wrong-side stars).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    t : array</span>
+<span class="sd">        Measured colour per star, ln(B/R) of its total flux.</span>
+<span class="sd">    bp_rp : array</span>
+<span class="sd">        Gaia BP-RP of the same stars. NaN where Gaia has none.</span>
+<span class="sd">    white : float</span>
+<span class="sd">        The t that is white in this image (from `rawsky.stars.colour.sun_white`); the card scores ``t - white``.</span>
+<span class="sd">    nn : array, optional</span>
+<span class="sd">        Distance to the nearest comparable neighbour, px, for the crowding breakdown (`Card.crowd`).</span>
+<span class="sd">    settings : CardSettings, optional</span>
+<span class="sd">        The rules; the defaults when omitted.</span>
+
+<span class="sd">    Example</span>
+<span class="sd">    -------</span>
+<span class="sd">    &gt;&gt;&gt; card = report_card(t, gaia["bp_rp"], white=w, nn=nn)</span>
+<span class="sd">    &gt;&gt;&gt; print(f"{100 * card.wrong:.1f} % on the wrong side, Spearman {card.spearman:.2f}")</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">nn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_check</span><span class="o">.</span><span class="n">one_length</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">nn</span><span class="o">=</span><span class="n">nn</span><span class="p">)</span>
+    <span class="n">cs</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">CardSettings</span><span class="p">()</span>
+    <span class="n">t</span><span class="p">,</span> <span class="n">bp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">bp_rp</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">bp</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"t has </span><span class="si">{</span><span class="n">t</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2"> stars, bp_rp </span><span class="si">{</span><span class="n">bp</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">bp</span><span class="p">)</span>
+    <span class="n">t</span><span class="p">,</span> <span class="n">bp</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span> <span class="o">-</span> <span class="n">white</span><span class="p">,</span> <span class="n">bp</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span>
+    <span class="n">w</span><span class="p">,</span> <span class="n">judged</span> <span class="o">=</span> <span class="n">_wrong</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">bp</span><span class="p">,</span> <span class="n">cs</span><span class="o">.</span><span class="n">sun</span><span class="p">,</span> <span class="n">cs</span><span class="o">.</span><span class="n">far</span><span class="p">,</span> <span class="n">cs</span><span class="o">.</span><span class="n">t_min</span><span class="p">)</span>
+    <span class="n">near</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bp</span> <span class="o">-</span> <span class="n">cs</span><span class="o">.</span><span class="n">sun</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">cs</span><span class="o">.</span><span class="n">white_window</span>
+    <span class="k">if</span> <span class="n">near</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">_MIN_LINE_STARS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"only </span><span class="si">{</span><span class="n">near</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> Sun-like stars (BP-RP within </span><span class="si">{</span><span class="n">cs</span><span class="o">.</span><span class="n">white_window</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">cs</span><span class="o">.</span><span class="n">sun</span><span class="si">}</span><span class="s2">) with a colour:"</span>
+                         <span class="s2">" measure fainter stars (a deeper g_max) or widen CardSettings.white_window"</span><span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyfit</span><span class="p">(</span><span class="n">bp</span><span class="p">[</span><span class="n">near</span><span class="p">],</span> <span class="n">t</span><span class="p">[</span><span class="n">near</span><span class="p">],</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">cs</span><span class="o">.</span><span class="n">clip_iterations</span><span class="p">):</span>
+        <span class="n">e</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">near</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">bp</span><span class="p">[</span><span class="n">near</span><span class="p">])</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">cs</span><span class="o">.</span><span class="n">clip_sigma</span> <span class="o">*</span> <span class="n">mad_std</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyfit</span><span class="p">(</span><span class="n">bp</span><span class="p">[</span><span class="n">near</span><span class="p">][</span><span class="n">k</span><span class="p">],</span> <span class="n">t</span><span class="p">[</span><span class="n">near</span><span class="p">][</span><span class="n">k</span><span class="p">],</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyfit</span><span class="p">(</span><span class="n">bp</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">crowd</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">nn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">nn</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">nn</span><span class="p">,</span> <span class="nb">float</span><span class="p">)[</span><span class="n">ok</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">cs</span><span class="o">.</span><span class="n">crowd_bins</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">judged</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">nn</span> <span class="o">&gt;=</span> <span class="n">b</span><span class="o">.</span><span class="n">lo</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">nn</span> <span class="o">&lt;</span> <span class="n">b</span><span class="o">.</span><span class="n">hi</span><span class="p">)</span>
+            <span class="n">crowd</span><span class="p">[</span><span class="n">b</span><span class="o">.</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">Crowd</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="n">s</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="mi">1</span><span class="p">)))</span>
+    <span class="n">med</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">cs</span><span class="o">.</span><span class="n">colour_bins</span><span class="p">:</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="p">(</span><span class="n">bp</span> <span class="o">&gt;=</span> <span class="n">b</span><span class="o">.</span><span class="n">lo</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">bp</span> <span class="o">&lt;</span> <span class="n">b</span><span class="o">.</span><span class="n">hi</span><span class="p">)</span>
+        <span class="n">med</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">b</span><span class="o">.</span><span class="n">lo</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">b</span><span class="o">.</span><span class="n">hi</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">s</span><span class="p">]))</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">cs</span><span class="o">.</span><span class="n">bin_min_stars</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+    <span class="k">return</span> <span class="n">Card</span><span class="p">(</span>
+        <span class="n">n</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">ok</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+        <span class="n">n_no_colour</span><span class="o">=</span><span class="nb">int</span><span class="p">((</span><span class="o">~</span><span class="n">ok</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+        <span class="n">wrong</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">judged</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="mi">1</span><span class="p">)),</span>
+        <span class="n">n_wrong</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+        <span class="n">spearman</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">spearmanr</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">bp</span><span class="p">)[</span><span class="mi">0</span><span class="p">]),</span>
+        <span class="n">scatter</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">mad_std</span><span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">bp</span><span class="p">))),</span>
+        <span class="n">white_bp</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="o">-</span><span class="n">p</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+        <span class="n">bins</span><span class="o">=</span><span class="n">med</span><span class="p">,</span>
+        <span class="n">crowd</span><span class="o">=</span><span class="n">crowd</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="glow">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.checks.glow">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">glow</span><span class="p">(</span>
+    <span class="n">img</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">stars_xy</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">sky</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+    <span class="n">floor</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">others</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">GlowSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Colour spread round each star's halo: the largest difference of t = ln(B/R) between sectors, over the rings.</span>
+
+<span class="sd">    A patch shows as a spread above `GLOW_FLAG`; count flags with ``np.sum(glow(...) &gt; GLOW_FLAG)``.</span>
+
+<span class="sd">    How: each ring round the star (`GlowSettings.rings`) is cut into `GlowSettings.sectors` sectors, and each sector's colour is t of its median</span>
+<span class="sd">    pixel. A halo painted in one colour gives the same t in every sector, whatever its brightness, so the spread</span>
+<span class="sd">    (largest t minus smallest) is about 0. A faint neighbour's colour painted into the halo fills one or two sectors</span>
+<span class="sd">    and shows as a large spread. The median, not the mean, so a few stray pixels do not move a sector. A ring counts</span>
+<span class="sd">    only when more than half its sectors are measured (bright enough, enough free pixels): a spread over two or three</span>
+<span class="sd">    sectors says little about the halo all round. The star's result is the largest spread over its rings.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    img : (H, W, 3) array</span>
+<span class="sd">        The coloured image to check (linear, before the stretch).</span>
+<span class="sd">    stars_xy : (n, 2) array</span>
+<span class="sd">        Bright stars to check, px.</span>
+<span class="sd">    sky : 3 floats</span>
+<span class="sd">        Sky level per channel, subtracted first.</span>
+<span class="sd">    floor : float</span>
+<span class="sd">        A sector counts only where its median R and B are above this (after the sky): below it the "colour" is sky</span>
+<span class="sd">        noise. Pass `GLOW_FLOOR_SIGMA` x the sky noise per pixel; 0 counts every sector.</span>
+<span class="sd">    others : (m, 2) array, optional</span>
+<span class="sd">        Every catalogue star; pixels within `GlowSettings.mask_px` of another star are left out (its own colour is not</span>
+<span class="sd">        a patch). Stars within `GlowSettings.self_px` of the checked star are that star, and are not masked.</span>
+<span class="sd">    settings : GlowSettings, optional</span>
+<span class="sd">        Rings, sectors and masking; the defaults when omitted.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    array, one spread per star; NaN when the star is too near the edge or its halo too faint.</span>
+
+<span class="sd">    Example</span>
+<span class="sd">    -------</span>
+<span class="sd">    &gt;&gt;&gt; flags = glow(rgb, bright_xy, sky=sky, floor=GLOW_FLOOR_SIGMA * noise.max(), others=all_xy) &gt; GLOW_FLAG</span>
+<span class="sd">    """</span>
+    <span class="n">_check</span><span class="o">.</span><span class="n">rgb</span><span class="p">(</span><span class="s2">"img"</span><span class="p">,</span> <span class="n">img</span><span class="p">)</span>
+    <span class="n">_check</span><span class="o">.</span><span class="n">points</span><span class="p">(</span><span class="s2">"stars_xy"</span><span class="p">,</span> <span class="n">stars_xy</span><span class="p">)</span>
+    <span class="n">gs</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">GlowSettings</span><span class="p">()</span>
+    <span class="n">R</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">r_out</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">gs</span><span class="o">.</span><span class="n">rings</span><span class="p">)))</span>
+    <span class="n">yy</span><span class="p">,</span> <span class="n">xx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mgrid</span><span class="p">[</span><span class="o">-</span><span class="n">R</span> <span class="p">:</span> <span class="n">R</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="n">R</span> <span class="p">:</span> <span class="n">R</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="n">rr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">yy</span><span class="p">,</span> <span class="n">xx</span><span class="p">)</span>
+    <span class="n">sec</span> <span class="o">=</span> <span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">arctan2</span><span class="p">(</span><span class="n">yy</span><span class="p">,</span> <span class="n">xx</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span> <span class="o">*</span> <span class="n">gs</span><span class="o">.</span><span class="n">sectors</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span> <span class="o">%</span> <span class="n">gs</span><span class="o">.</span><span class="n">sectors</span>
+    <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">tree</span> <span class="o">=</span> <span class="n">cKDTree</span><span class="p">(</span><span class="n">others</span><span class="p">)</span> <span class="k">if</span> <span class="n">others</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">stars_xy</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars_xy</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">W</span> <span class="o">-</span> <span class="n">x</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span> <span class="o">-</span> <span class="n">y</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">R</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">img</span><span class="p">[</span><span class="n">y</span> <span class="o">-</span> <span class="n">R</span> <span class="p">:</span> <span class="n">y</span> <span class="o">+</span> <span class="n">R</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">x</span> <span class="o">-</span> <span class="n">R</span> <span class="p">:</span> <span class="n">x</span> <span class="o">+</span> <span class="n">R</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="n">sky</span>
+        <span class="p">)</span>
+        <span class="n">free</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tree</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">tree</span><span class="o">.</span><span class="n">query_ball_point</span><span class="p">([</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">],</span> <span class="n">R</span> <span class="o">+</span> <span class="n">gs</span><span class="o">.</span><span class="n">mask_px</span><span class="p">):</span>
+                <span class="n">ox</span><span class="p">,</span> <span class="n">oy</span> <span class="o">=</span> <span class="n">others</span><span class="p">[</span><span class="n">j</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">x</span><span class="p">,</span> <span class="n">others</span><span class="p">[</span><span class="n">j</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">y</span>
+                <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">ox</span><span class="p">,</span> <span class="n">oy</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">gs</span><span class="o">.</span><span class="n">self_px</span><span class="p">:</span>
+                    <span class="n">free</span> <span class="o">&amp;=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">yy</span> <span class="o">-</span> <span class="n">oy</span><span class="p">,</span> <span class="n">xx</span> <span class="o">-</span> <span class="n">ox</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">gs</span><span class="o">.</span><span class="n">mask_px</span>
+        <span class="k">for</span> <span class="n">ring</span> <span class="ow">in</span> <span class="n">gs</span><span class="o">.</span><span class="n">rings</span><span class="p">:</span>
+            <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">gs</span><span class="o">.</span><span class="n">sectors</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">gs</span><span class="o">.</span><span class="n">sectors</span><span class="p">):</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="p">(</span><span class="n">rr</span> <span class="o">&gt;=</span> <span class="n">ring</span><span class="o">.</span><span class="n">r_in</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">rr</span> <span class="o">&lt;</span> <span class="n">ring</span><span class="o">.</span><span class="n">r_out</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">sec</span> <span class="o">==</span> <span class="n">s</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">free</span>
+                <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">gs</span><span class="o">.</span><span class="n">min_pixels</span><span class="p">:</span>
+                    <span class="n">v</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="n">m</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">v</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">floor</span><span class="p">:</span>
+                        <span class="n">t</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">gs</span><span class="o">.</span><span class="n">sectors</span> <span class="o">//</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># more than half the sectors measured</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">([</span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">t</span><span class="p">)])</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, rawsky contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

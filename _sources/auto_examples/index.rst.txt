@@ -1,0 +1,178 @@
+:orphan:
+
+Examples
+========
+
+Each example fetches a small real dataset (``rawsky.datasets.fetch``, about 20-210 MB, downloaded once) and runs
+one rawsky step on it, with the image before and after. Install with ``pip install "rawsky[examples]"``
+(see the quickstart). The examples that start from raw subs need Siril 1.4 (``RAWSKY_SIRIL``, or ``siril-cli`` on your ``PATH``).
+Docs built without Siril show those examples' code but no output or figures.
+
+
+.. raw:: html
+
+  <div id='sg-tag-list' class='sphx-glr-tag-list'></div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbnails">
+
+.. thumbnail-parent-div-open
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="Long exposures through a small refractor throw thin straight rays out of every bright star: they come from the optics, not the sky. The Merope nebula&#x27;s striations look much like them, so a blur or a star mask that hides the rays hides the nebula too. rawsky.stars.rays unwraps the image round each star, takes out only what is thin in angle and long in radius, and leaves the nebula, field stars and trails.">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_pleiades_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_pleiades`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Rays round bright stars: the Pleiades</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="Faint colour in a stack is part signal, part noise, and a saturation boost cannot tell them apart. Two stacks of the same target from independent subs (two nights, or odd and even subs) can: colour that both show is real, colour only one shows is noise. rawsky.agreement.measure scores this per scale and brightness, and weighted_colour keeps only the share both agree on. at_positions tests small features (H II regions) at the positions a catalogue gives, against the disk around them.">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_m33_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_m33`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Which colour is real? Two nights of M33</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="A camera without white balance records each star&#x27;s colour, but stretching, debayering and star removal bend it. rawsky.stars.colour.colour_stars measures every star&#x27;s colour on the linear stack, at the star&#x27;s Gaia position, and paints it back. Gaia only says where the stars are and which ones are Sun-like; the colour is the image&#x27;s own.">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_double_cluster_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_double_cluster`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Star colour against Gaia: the Double Cluster</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="A run of 20 s subs of the Orion Nebula&#x27;s core (10 Dec 2026, a crop of the frame with 61 to 77 stars a sub), graded sub by sub with rawsky.grade; its cut factors below are a starting set for your own:">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_grade_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_grade`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Which subs to keep: grading a night of M42</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="Two questions for a night&#x27;s subs, on 105 x 15 s of the Horsehead and Flame nebulae from a home sky:">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_horsehead_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_horsehead`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Sub length and noise: the Horsehead from a city sky</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="30 s subs bring out the Orion Nebula&#x27;s faint outer wings but burn out its core, the Trapezium region. 2.5 s subs keep the core. rawsky.hdr.merge fits the short stack&#x27;s scale to the long one where both are valid, and fills the long stack&#x27;s clipped areas from the short one through soft ramps, so no seam shows.">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_m42_hdr_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_m42_hdr`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">A core that clips: HDR from 2.5 s and 30 s subs of M42</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="One run of 192 x 20 s subs of the Orion Nebula&#x27;s core, from calibration to a clean stack:">
+
+.. only:: html
+
+  .. image:: /auto_examples/images/thumb/sphx_glr_plot_m42_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/plot_m42`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Satellites, haze and walking noise: 192 subs of M42</div>
+    </div>
+
+
+.. thumbnail-parent-div-close
+
+.. raw:: html
+
+    </div>
+
+
+.. toctree::
+   :hidden:
+
+   /auto_examples/plot_pleiades
+   /auto_examples/plot_m33
+   /auto_examples/plot_double_cluster
+   /auto_examples/plot_grade
+   /auto_examples/plot_horsehead
+   /auto_examples/plot_m42_hdr
+   /auto_examples/plot_m42
+
+
+.. only:: html
+
+  .. container:: sphx-glr-footer sphx-glr-footer-gallery
+
+    .. container:: sphx-glr-download sphx-glr-download-python
+
+      :download:`Download all examples in Python source code: auto_examples_python.zip </auto_examples/auto_examples_python.zip>`
+
+    .. container:: sphx-glr-download sphx-glr-download-jupyter
+
+      :download:`Download all examples in Jupyter notebooks: auto_examples_jupyter.zip </auto_examples/auto_examples_jupyter.zip>`
+
+
+.. only:: html
+
+ .. rst-class:: sphx-glr-signature
+
+    `Gallery generated by Sphinx-Gallery <https://sphinx-gallery.github.io>`_

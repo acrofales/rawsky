@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rawsky.stars.photometry &#8212; rawsky  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="../../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+  
+  
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/rawsky/stars/photometry';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="../../../_static/favicon.png"/>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/logo-light.png" class="logo__image only-light" alt="rawsky  documentation - Home"/>
+    <img src="../../../_static/logo-dark.png" class="logo__image only-dark pst-js-only" alt="rawsky  documentation - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">rawsky.stars.photometry</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for rawsky.stars.photometry</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="sd">"""Each star's total light per channel, separated from its neighbours' light.</span>
+
+<span class="sd">A star's colour is the ratio of its total light in each channel, core and halo together (see `rawsky.stars.colour`).</span>
+<span class="sd">In a crowded field the halos overlap, so a circle round a star also holds its neighbours' light. `StarFit` separates</span>
+<span class="sd">them in two steps:</span>
+
+<span class="sd">1. **Joint fit.** Every catalogue star is fitted at once at its known position with the PSF (`rawsky.stars.psf`):</span>
+<span class="sd">   one linear least-squares solve per channel, clipped pixels left out. Each pixel's light is shared out to the</span>
+<span class="sd">   stars that sent it, so a bright star's halo no longer counts as its faint neighbour's light.</span>
+<span class="sd">2. **Leftover.** Each star's fitted flux, plus whatever light the fit left near it (the image minus every fitted</span>
+<span class="sd">   star) inside a small circle. The leftover holds what the average PSF got wrong about this star (focus, a position</span>
+<span class="sd">   0.4 px off on an undersampled core), so its own shape no longer biases its colour.</span>
+
+<span class="sd">Measure on the linear stack before star removal (StarNet redraws stars: on M33 its star layer doubled the fit's</span>
+<span class="sd">scatter, 0.072 -&gt; 0.135).</span>
+
+<span class="sd">Where it fails: catalogue positions off by more than about a pixel (a bad plate solve; `StarFit.measure` warns);</span>
+<span class="sd">stars with too little unclipped light (saturated cores, the frame edge) get NaN flux. Siril's no-data zeros are left</span>
+<span class="sd">out; on a frame clipped at 0 pass ``mask_zeros=False``.</span>
+
+<span class="sd">Example</span>
+<span class="sd">-------</span>
+<span class="sd">&gt;&gt;&gt; stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")</span>
+<span class="sd">&gt;&gt;&gt; psf = Psf.measure(img, stars[stars["g"] &lt;= 14])</span>
+<span class="sd">&gt;&gt;&gt; fluxes = StarFit(psf).measure(img, stars, score_g_max=14)</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">astropy.table</span><span class="w"> </span><span class="kn">import</span> <span class="n">Table</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">astropy.utils.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">AstropyUserWarning</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">photutils.aperture</span><span class="w"> </span><span class="kn">import</span> <span class="n">CircularAperture</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">ndimage</span> <span class="k">as</span> <span class="n">ndi</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">sparse</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">splu</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.spatial</span><span class="w"> </span><span class="kn">import</span> <span class="n">cKDTree</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky._stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">ON_CIRCLE</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky.stars.psf</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLIP_FRACTION</span><span class="p">,</span> <span class="n">Psf</span><span class="p">,</span> <span class="n">sky</span>
+
+<span class="n">_CHECK_STARS</span> <span class="o">=</span> <span class="mi">200</span>
+<span class="sd">"""The position check centroids at most this many stars: enough for a median good to a few hundredths of a px."""</span>
+<span class="n">_CHECK_MIN_STARS</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="sd">"""Fewer usable stars than this: no position check."""</span>
+<span class="n">_CHECK_BOX</span> <span class="o">=</span> <span class="mi">11</span>
+<span class="sd">"""Centroid box of the position check, px: a 2-3 px HFR core and a px or two of error fit in it."""</span>
+<span class="n">_CHECK_MIN_SNR</span> <span class="o">=</span> <span class="mi">50</span>
+<span class="sd">"""Stars in the position check have a fitted green flux above this many sky sigmas: their centroids are good."""</span>
+
+
+<div class="viewcode-block" id="FitSettings">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.photometry.FitSettings">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">FitSettings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How `StarFit` measures each star. Defaults set on the test fields of `rawsky.stars.colour`."""</span>
+
+    <span class="n">fit_radius</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">12</span>
+<span class="w">    </span><span class="sd">"""Pixels within this radius of each star enter the joint fit (core and inner halo). The fitted flux is the PSF's</span>
+<span class="sd">    whole-stamp total, so the outer halo is accounted for by the PSF model itself."""</span>
+    <span class="n">fit_depth</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="w">    </span><span class="sd">"""The fit models stars this many magnitudes fainter than the faintest scored star. On the Double Cluster, adding</span>
+<span class="sd">    Gaia stars G 14-16 to a G &lt;= 14 score cut the colour scatter 0.100 -&gt; 0.082 (0.15-0.35 deg from the core 0.106 -&gt;</span>
+<span class="sd">    0.064): unmodelled faint stars put their light into their neighbours' circles."""</span>
+    <span class="n">clip_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">CLIP_FRACTION</span>
+<span class="w">    </span><span class="sd">"""Pixels at or above this fraction of the saturation level are left out of the fit."""</span>
+    <span class="n">clip_grow</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="w">    </span><span class="sd">"""Pixels within this many px of a clipped pixel are also left out of the fit (survey pipelines grow their</span>
+<span class="sd">    saturation masks the same way). In a stack the ring round a clipped core was clipped in some subs (seeing,</span>
+<span class="sd">    tracking, registration) and reads low; the sensor itself is linear to the plateau: unclipped stars up to 0.95 of</span>
+<span class="sd">    it measure within 0.03 mag of Gaia on four G9 fields. Clipped stars' G flux vs Gaia (mag, + = too faint) at</span>
+<span class="sd">    0 / 1 / 2 / 3 / 5 px: Hyades (G80, 7 stars) +.17/+.17/.00/-.11/+.09; Double Cluster +.15/+.06/+.02/+.01/-.03;</span>
+<span class="sd">    Pleiades (76 deeply clipped) +.56/+.26/+.12/+.03/-.02; M33 +.14/+.05/+.05/+.04/+.08; M31 +.07/+.05/+.03/+.04/+.05.</span>
+<span class="sd">    Unclipped stars do not change. The smear is set by how far the stack wandered and how deep the clipping goes,</span>
+<span class="sd">    not by the star's size: raise it for stacks with large registration jitter or very saturated stars, 0 for a</span>
+<span class="sd">    single frame."""</span>
+    <span class="n">min_wing</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span>
+<span class="w">    </span><span class="sd">"""A star whose unclipped fit pixels hold less of its PSF than this is not measured (NaN): its flux would be</span>
+<span class="sd">    extrapolated 20x or more from the faint wing."""</span>
+    <span class="n">r_min</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">4.0</span>
+<span class="w">    </span><span class="sd">"""Smallest leftover circle, px: below 4 px the circle misses the leftover of a 2-3 px HFR core (on the Hyades</span>
+<span class="sd">    4 px was right; 3 px was not tried)."""</span>
+    <span class="n">r_cap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">"""A fixed largest circle, px. None: each star's own, from `circle_sigma`, up to the PSF radius."""</span>
+    <span class="n">circle_sigma</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="w">    </span><span class="sd">"""Default circle: as far out as the star's own modelled light (green) stays above this many sky sigmas, and no</span>
+<span class="sd">    further than half the way to its nearest comparable neighbour. On the Hyades, Double Cluster, Pleiades, M33 and</span>
+<span class="sd">    M31 this rule stays within rounding of each field's best fixed circle, and the circle matters (without it,</span>
+<span class="sd">    scatter M33 0.079 vs 0.043, M31 0.057 vs 0.026, Pleiades 0.064 vs 0.029). Before the far halo was added, no</span>
+<span class="sd">    single multiple of the HFR (2x, 3x, 4x) did as well on four of the five."""</span>
+    <span class="n">neighbour_dmag</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="w">    </span><span class="sd">"""For the circle, a neighbour is a star at most this much fainter (&gt;= 16 % of the flux); fainter stars are</span>
+<span class="sd">    fitted and their leftover is small."""</span>
+    <span class="n">max_offset_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="w">    </span><span class="sd">"""A median catalogue-to-star offset above this warns: the fit assumes the positions are right to a fraction of</span>
+<span class="sd">    the core (on the test fields Gaia matched the stars to 0.4 px)."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">fit_radius</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fit_radius must be positive, got </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">fit_radius</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fit_depth</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">r_min</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">r_cap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">r_cap</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">r_min</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"need fit_depth &gt;= 0 and 0 &lt; r_min &lt;= r_cap (got </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">fit_depth</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">r_min</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">r_cap</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="Fluxes">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.photometry.Fluxes">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">eq</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># == is identity: the dataclass default raises on array fields</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Fluxes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What `StarFit.measure` found, one row per scored star."""</span>
+
+    <span class="n">flux</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(n, 3) total flux per channel, in the PSF's units; NaN when not measured."""</span>
+    <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(n,) leftover circle radius used, px."""</span>
+    <span class="n">clipped</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(n,) a clipped or no-data (exactly 0) pixel inside the circle, so the plain fit was used."""</span>
+    <span class="n">index</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(n,) row of each scored star in the stars given to `StarFit.measure`."""</span>
+    <span class="n">left</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(H, W, 3) sky-subtracted image minus every fitted star (whole PSF)."""</span>
+    <span class="n">noise</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(3,) sky noise per pixel."""</span>
+    <span class="n">nn</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="w">    </span><span class="sd">"""(n,) distance to the nearest comparable neighbour, px (inf when none within twice the largest circle)."""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_disc</span><span class="p">(</span><span class="n">r</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Pixel offsets (dy, dx) within radius r of a pixel centre, pixels on the circle counted: photutils'</span>
+<span class="sd">    ``method="center"`` mask, widened by `rawsky._stats.ON_CIRCLE` as in `rawsky.transparency`."""</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">r</span><span class="p">))</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">CircularAperture</span><span class="p">((</span><span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">+</span> <span class="n">ON_CIRCLE</span><span class="p">)</span><span class="o">.</span><span class="n">to_mask</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"center"</span><span class="p">)</span><span class="o">.</span><span class="n">to_image</span><span class="p">((</span><span class="mi">2</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="n">dy</span><span class="p">,</span> <span class="n">dx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">dy</span> <span class="o">-</span> <span class="n">k</span><span class="p">,</span> <span class="n">dx</span> <span class="o">-</span> <span class="n">k</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_LinearSystem</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The joint fit for one star list: per channel, the design matrix A (one column per star: its PSF on its fit disc,</span>
+<span class="sd">    clipped pixels dropped) and an LU factorisation of AᵀA, built once and solved for any image.</span>
+
+<span class="sd">    Each star's flux is a linear parameter at a fixed position, so the least-squares fluxes solve the normal equations</span>
+<span class="sd">    AᵀA F = Aᵀ img. AᵀA is sparse (stars only couple to the neighbours their discs overlap), so a sparse LU solves all</span>
+<span class="sd">    stars at once in about a minute on the Double Cluster twin (5943 stars), where photutils' PSFPhotometry with</span>
+<span class="sd">    fixed positions and a SourceGrouper needed 650 s per channel and was stopped at 30 min."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">psf</span><span class="p">:</span> <span class="n">Psf</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">clip</span><span class="p">,</span> <span class="n">fit_radius</span><span class="p">,</span> <span class="n">min_wing</span><span class="p">):</span>
+        <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">clip</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">xy</span><span class="p">)</span>
+        <span class="n">dy</span><span class="p">,</span> <span class="n">dx</span> <span class="o">=</span> <span class="n">_disc</span><span class="p">(</span><span class="n">fit_radius</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n</span> <span class="o">=</span> <span class="n">n</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unmeasured</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="nb">bool</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">systems</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+            <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">vals</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">xy</span><span class="p">):</span>
+                <span class="n">px</span><span class="p">,</span> <span class="n">py</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="o">+</span> <span class="n">dx</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">y</span><span class="p">))</span> <span class="o">+</span> <span class="n">dy</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="p">(</span><span class="n">px</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">py</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">px</span> <span class="o">&lt;</span> <span class="n">W</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">py</span> <span class="o">&lt;</span> <span class="n">H</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+                    <span class="k">continue</span>
+                <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">py</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span> <span class="o">*</span> <span class="n">W</span> <span class="o">+</span> <span class="n">px</span><span class="p">[</span><span class="n">ok</span><span class="p">])</span>
+                <span class="n">cols</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">ok</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="n">i</span><span class="p">))</span>
+                <span class="n">v</span> <span class="o">=</span> <span class="n">psf</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">px</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="n">py</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">psf</span><span class="o">.</span><span class="n">halo</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the same light as Psf.render: the far halo beyond halo_from</span>
+                    <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">px</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span> <span class="o">-</span> <span class="n">x</span><span class="p">,</span> <span class="n">py</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span> <span class="o">-</span> <span class="n">y</span><span class="p">)</span>
+                    <span class="n">far</span> <span class="o">=</span> <span class="n">d</span> <span class="o">&gt;</span> <span class="n">psf</span><span class="o">.</span><span class="n">halo_from</span>
+                    <span class="n">v</span><span class="p">[</span><span class="n">far</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">interp</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">far</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">psf</span><span class="o">.</span><span class="n">halo</span><span class="p">))</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">psf</span><span class="o">.</span><span class="n">halo</span><span class="p">[:,</span> <span class="n">c</span><span class="p">])</span>
+                <span class="n">vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+            <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">cols</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">vals</span><span class="p">)</span>
+            <span class="n">keep</span> <span class="o">=</span> <span class="o">~</span><span class="n">clip</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">ravel</span><span class="p">()[</span><span class="n">rows</span><span class="p">]</span>
+            <span class="c1"># share of each star's modelled light on unclipped pixels (the max guards stars with no pixel at all)</span>
+            <span class="n">share</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">cols</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">vals</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">n</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="n">vals</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span> <span class="mf">1e-30</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">unmeasured</span><span class="p">[:,</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">share</span> <span class="o">&lt;</span> <span class="n">min_wing</span>
+            <span class="n">used</span><span class="p">,</span> <span class="n">inv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">return_inverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">A</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csr_matrix</span><span class="p">((</span><span class="n">vals</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="p">(</span><span class="n">inv</span><span class="p">,</span> <span class="n">cols</span><span class="p">[</span><span class="n">keep</span><span class="p">])),</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">used</span><span class="p">),</span> <span class="n">n</span><span class="p">))</span>
+            <span class="n">AtA</span> <span class="o">=</span> <span class="p">(</span><span class="n">A</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">A</span><span class="p">)</span><span class="o">.</span><span class="n">tocsc</span><span class="p">()</span>
+            <span class="n">AtA</span> <span class="o">=</span> <span class="n">AtA</span> <span class="o">+</span> <span class="n">sparse</span><span class="o">.</span><span class="n">diags</span><span class="p">((</span><span class="n">AtA</span><span class="o">.</span><span class="n">diagonal</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">))</span>  <span class="c1"># stars with no unclipped pixel: flux 0 (flagged)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">systems</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">A</span><span class="p">,</span> <span class="n">used</span><span class="p">,</span> <span class="n">splu</span><span class="p">(</span><span class="n">AtA</span><span class="p">)))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Least-squares flux per star and channel for this image. -&gt; (n, 3)."""</span>
+        <span class="n">F</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">used</span><span class="p">,</span> <span class="n">lu</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">systems</span><span class="p">):</span>
+            <span class="n">F</span><span class="p">[:,</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">lu</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">A</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">img</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">ravel</span><span class="p">()[</span><span class="n">used</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">F</span>
+
+
+<div class="viewcode-block" id="StarFit">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.photometry.StarFit">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">StarFit</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Measure every star's total light per channel with a PSF: the joint fit, then each star's own leftover.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    psf : Psf</span>
+<span class="sd">        From `rawsky.stars.psf.Psf.measure`.</span>
+<span class="sd">    settings : FitSettings</span>
+<span class="sd">        Every choice the measurement makes, with its default and the evidence for it.</span>
+
+<span class="sd">    Tested against Gaia: at each field's best circle, Spearman of colour vs Gaia BP-RP / scatter: M31 -0.95 / 0.027</span>
+<span class="sd">    (plain aperture photometry -0.90 / 0.035), M33 -0.91 / 0.044 (-0.77 / 0.070), Double Cluster -0.90 / 0.086</span>
+<span class="sd">    (-0.60 / 0.179).</span>
+
+<span class="sd">    Example</span>
+<span class="sd">    -------</span>
+<span class="sd">    &gt;&gt;&gt; fluxes = StarFit(psf, FitSettings(clip_grow=0)).measure(img, stars, score_g_max=14)</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">psf</span><span class="p">:</span> <span class="n">Psf</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">FitSettings</span> <span class="o">=</span> <span class="n">FitSettings</span><span class="p">()):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">psf</span> <span class="o">=</span> <span class="n">psf</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">settings</span> <span class="o">=</span> <span class="n">settings</span>
+
+<div class="viewcode-block" id="StarFit.measure">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.photometry.StarFit.measure">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">stars</span><span class="p">:</span> <span class="n">Table</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">score_g_max</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">mask_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Fluxes</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fluxes of the catalogue stars down to `score_g_max` whose centre is on the frame.</span>
+
+<span class="sd">        Every star down to ``score_g_max + fit_depth`` is fitted; the fainter ones are only there so their light is</span>
+<span class="sd">        not counted as their neighbours'.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        img : (H, W, 3) array</span>
+<span class="sd">            Linear stack.</span>
+<span class="sd">        stars : table</span>
+<span class="sd">            ``x``, ``y``, ``g`` (as `rawsky.stars.gaia.stars` returns them, fetched to ``score_g_max + fit_depth``).</span>
+<span class="sd">        score_g_max : float</span>
+<span class="sd">            Faintest G magnitude returned.</span>
+<span class="sd">        mask_zeros : bool, default True</span>
+<span class="sd">            Pixels exactly 0 in every channel are Siril's no data (a registered stack's rotation wedges): left out of</span>
+<span class="sd">            the sky and the fit. False for a frame clipped at 0, where a dark sky has real zeros: counting those as</span>
+<span class="sd">            missing would bias the sky high and leave pinholes in it.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        Fluxes. Stars with too little unclipped light have NaN flux.</span>
+<span class="sd">        """</span>
+        <span class="n">_check</span><span class="o">.</span><span class="n">rgb</span><span class="p">(</span><span class="s2">"img"</span><span class="p">,</span> <span class="n">img</span><span class="p">)</span>
+        <span class="n">_check</span><span class="o">.</span><span class="n">columns</span><span class="p">(</span><span class="n">stars</span><span class="p">,</span> <span class="p">[</span><span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">])</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span>
+        <span class="n">img</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">xy_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)]</span>
+        <span class="n">g_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"g"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span>
+        <span class="n">fitted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">g_all</span> <span class="o">&lt;=</span> <span class="n">score_g_max</span> <span class="o">+</span> <span class="n">s</span><span class="o">.</span><span class="n">fit_depth</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">xy</span><span class="p">,</span> <span class="n">g</span> <span class="o">=</span> <span class="n">xy_all</span><span class="p">[</span><span class="n">fitted</span><span class="p">],</span> <span class="n">g_all</span><span class="p">[</span><span class="n">fitted</span><span class="p">]</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="p">(</span><span class="n">img</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="n">mask_zeros</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">),</span> <span class="nb">bool</span><span class="p">)</span>  <span class="c1"># Siril's no data: not sky, not star light</span>
+        <span class="n">clip</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clip_mask</span><span class="p">(</span><span class="n">img</span><span class="p">)</span> <span class="o">|</span> <span class="n">missing</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">system</span> <span class="o">=</span> <span class="n">_LinearSystem</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">clip</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">fit_radius</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">min_wing</span><span class="p">)</span>
+        <span class="n">bg</span><span class="p">,</span> <span class="n">noise</span> <span class="o">=</span> <span class="n">sky</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
+        <span class="n">F</span><span class="p">,</span> <span class="n">left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">img</span> <span class="o">-</span> <span class="n">bg</span><span class="p">,</span> <span class="n">xy</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">halo</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># halos are not sky (standard in low-surface-brightness work): measure the sky again without them, refit</span>
+            <span class="n">halos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">xy</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">F</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">img</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">outside</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">halo_from</span><span class="p">)</span>
+            <span class="n">bg</span><span class="p">,</span> <span class="n">noise</span> <span class="o">=</span> <span class="n">sky</span><span class="p">(</span><span class="n">img</span> <span class="o">-</span> <span class="n">halos</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
+            <span class="n">F</span><span class="p">,</span> <span class="n">left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">img</span> <span class="o">-</span> <span class="n">bg</span><span class="p">,</span> <span class="n">xy</span><span class="p">)</span>
+        <span class="n">scored</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">((</span><span class="n">g</span> <span class="o">&lt;=</span> <span class="n">score_g_max</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">W</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">H</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">nn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nearest_neighbour</span><span class="p">(</span><span class="n">xy</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">scored</span><span class="p">)</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_circles</span><span class="p">(</span><span class="n">F</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="n">nn</span><span class="p">,</span> <span class="n">noise</span><span class="p">,</span> <span class="n">img</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">out</span><span class="p">,</span> <span class="n">clipped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_leftover</span><span class="p">(</span><span class="n">F</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="n">left</span><span class="p">,</span> <span class="n">xy</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="n">r</span><span class="p">,</span> <span class="n">clip</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+        <span class="n">bad</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">unmeasured</span><span class="p">[</span><span class="n">scored</span><span class="p">]</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">bad</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+        <span class="n">clipped</span> <span class="o">|=</span> <span class="n">bad</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_positions</span><span class="p">(</span><span class="n">img</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">bg</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">xy</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="n">F</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="n">noise</span><span class="p">,</span> <span class="o">~</span><span class="n">clipped</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">nn</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">s</span><span class="o">.</span><span class="n">r_min</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">Fluxes</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">clipped</span><span class="p">,</span> <span class="n">fitted</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="n">left</span><span class="p">,</span> <span class="n">noise</span><span class="p">,</span> <span class="n">nn</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_clip_mask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Pixels left out of the fit: clipped, plus the grown ring round them (see `FitSettings.clip_grow`)."""</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span>
+        <span class="n">clip</span> <span class="o">=</span> <span class="n">img</span> <span class="o">&gt;=</span> <span class="n">s</span><span class="o">.</span><span class="n">clip_fraction</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">sat</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">clip_grow</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">clip_grow</span>
+            <span class="n">disc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">mgrid</span><span class="p">[</span><span class="o">-</span><span class="n">g</span> <span class="p">:</span> <span class="n">g</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="n">g</span> <span class="p">:</span> <span class="n">g</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">g</span>
+            <span class="n">clip</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">ndi</span><span class="o">.</span><span class="n">binary_dilation</span><span class="p">(</span><span class="n">clip</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">c</span><span class="p">],</span> <span class="n">structure</span><span class="o">=</span><span class="n">disc</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)],</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">clip</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="n">resid</span><span class="p">,</span> <span class="n">xy</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Joint fit in two passes. -&gt; fluxes (n, 3), the image minus every fitted star.</span>
+
+<span class="sd">        Pixels in one star's fit disc also hold its neighbours' halos beyond *their* discs, which no column of the fit</span>
+<span class="sd">        covers. So the fit runs twice: the second time on the image minus every star's light outside its own disc</span>
+<span class="sd">        (from the first fluxes). Without this, a faint star 15 px from one 100x brighter absorbs that star's blue halo</span>
+<span class="sd">        (tests: +2.3 % in B with a single fit)."""</span>
+        <span class="n">F</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">resid</span><span class="p">)</span>
+        <span class="n">F</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">resid</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">xy</span><span class="p">,</span> <span class="n">F</span><span class="p">,</span> <span class="n">resid</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">outside</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">fit_radius</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">F</span><span class="p">,</span> <span class="n">resid</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">xy</span><span class="p">,</span> <span class="n">F</span><span class="p">,</span> <span class="n">resid</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_nearest_neighbour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">scored</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Distance from each scored star to its nearest comparable neighbour (at most `neighbour_dmag` fainter), px.</span>
+
+<span class="sd">        Only neighbours within twice the largest circle are looked for: a circle is at most half the distance to the</span>
+<span class="sd">        neighbour, so farther ones never limit it (inf)."""</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">radius</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">r_cap</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">r_cap</span><span class="p">)</span>
+        <span class="n">nn</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">scored</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">js</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">scored</span><span class="p">,</span> <span class="n">cKDTree</span><span class="p">(</span><span class="n">xy</span><span class="p">)</span><span class="o">.</span><span class="n">query_ball_point</span><span class="p">(</span><span class="n">xy</span><span class="p">[</span><span class="n">scored</span><span class="p">],</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">cap</span><span class="p">))):</span>
+            <span class="n">d</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">xy</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">xy</span><span class="p">[</span><span class="n">i</span><span class="p">]))</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">js</span> <span class="k">if</span> <span class="n">j</span> <span class="o">!=</span> <span class="n">i</span> <span class="ow">and</span> <span class="n">g</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">g</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">s</span><span class="o">.</span><span class="n">neighbour_dmag</span><span class="p">]</span>
+            <span class="n">nn</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">if</span> <span class="n">d</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+        <span class="k">return</span> <span class="n">nn</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_circles</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">F</span><span class="p">,</span> <span class="n">nn</span><span class="p">,</span> <span class="n">noise</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Each star's leftover circle radius, px: half the way to its nearest neighbour, and (without a fixed `r_cap`)</span>
+<span class="sd">        no further than its own modelled green light stays above `circle_sigma` x the sky noise; at least `r_min`."""</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">radius</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">r_cap</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">r_cap</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">r_cap</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rc</span><span class="p">,</span> <span class="n">prof</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">psf</span><span class="o">.</span><span class="n">radial_profile</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">seen</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">F</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="mi">0</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">prof</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">&gt;=</span> <span class="n">s</span><span class="o">.</span><span class="n">circle_sigma</span> <span class="o">*</span> <span class="n">noise</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="c1"># the outermost ring where the star's light is still seen, to its outer edge</span>
+            <span class="n">reach</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">rc</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">seen</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rc</span><span class="p">)),</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">r_min</span><span class="p">)</span>
+            <span class="n">r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">nn</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">reach</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">r</span> <span class="o">=</span> <span class="n">nn</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">r_min</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">cap</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">r_min</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_add_leftover</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">F</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">any_clip</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Fitted flux plus the leftover light inside each star's circle. Stars with a clipped pixel in the circle, or</span>
+<span class="sd">        a circle off the frame, keep the plain fit. -&gt; fluxes (n, 3), clipped (n,)."""</span>
+        <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">left</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">clipped</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">F</span><span class="p">),</span> <span class="nb">bool</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">F</span><span class="p">)):</span>
+            <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">xy</span><span class="p">[</span><span class="n">a</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+            <span class="n">dy</span><span class="p">,</span> <span class="n">dx</span> <span class="o">=</span> <span class="n">_disc</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">a</span><span class="p">])</span>
+            <span class="n">py</span><span class="p">,</span> <span class="n">px</span> <span class="o">=</span> <span class="n">Y</span> <span class="o">+</span> <span class="n">dy</span><span class="p">,</span> <span class="n">X</span> <span class="o">+</span> <span class="n">dx</span>
+            <span class="k">if</span> <span class="n">px</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">py</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">px</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">W</span> <span class="ow">or</span> <span class="n">py</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">H</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">any_clip</span><span class="p">[</span><span class="n">py</span><span class="p">,</span> <span class="n">px</span><span class="p">]</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+                <span class="n">clipped</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">continue</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">+=</span> <span class="n">left</span><span class="p">[</span><span class="n">py</span><span class="p">,</span> <span class="n">px</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="n">clipped</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_positions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">resid_g</span><span class="p">,</span> <span class="n">xy</span><span class="p">,</span> <span class="n">F</span><span class="p">,</span> <span class="n">noise</span><span class="p">,</span> <span class="n">ok</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Warn when the catalogue sits off the stars: the median offset of photutils centroids of isolated, unclipped,</span>
+<span class="sd">        bright stars from their catalogue positions."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">photutils.centroids</span><span class="w"> </span><span class="kn">import</span> <span class="n">centroid_quadratic</span><span class="p">,</span> <span class="n">centroid_sources</span>
+
+        <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">resid_g</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">b</span> <span class="o">=</span> <span class="n">_CHECK_BOX</span> <span class="o">//</span> <span class="mi">2</span> <span class="o">+</span> <span class="mi">1</span>  <span class="c1"># the centroid box fits on the frame</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">b</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">b</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">W</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">xy</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">H</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">ok</span> <span class="o">&amp;</span> <span class="n">inner</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">F</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">_CHECK_MIN_SNR</span> <span class="o">*</span> <span class="n">noise</span><span class="p">[</span><span class="mi">1</span><span class="p">]))[</span><span class="mi">0</span><span class="p">][:</span><span class="n">_CHECK_STARS</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_CHECK_MIN_STARS</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>  <span class="c1"># a box peaking at its edge (a brighter neighbour): its peak, one star of a median</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">AstropyUserWarning</span><span class="p">)</span>
+            <span class="n">cx</span><span class="p">,</span> <span class="n">cy</span> <span class="o">=</span> <span class="n">centroid_sources</span><span class="p">(</span><span class="n">resid_g</span><span class="p">,</span> <span class="n">xy</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">xy</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">box_size</span><span class="o">=</span><span class="n">_CHECK_BOX</span><span class="p">,</span> <span class="n">centroid_func</span><span class="o">=</span><span class="n">centroid_quadratic</span><span class="p">)</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmedian</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">cx</span> <span class="o">-</span> <span class="n">xy</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">cy</span> <span class="o">-</span> <span class="n">xy</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="mi">1</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="n">d</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">max_offset_px</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the catalogue sits </span><span class="si">{</span><span class="n">d</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> px off the stars (median of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="si">}</span><span class="s2">): check the plate solve"</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, rawsky contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

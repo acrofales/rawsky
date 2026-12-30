@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rawsky.siril &#8212; rawsky  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+  
+  
+  <script defer src="../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/rawsky/siril';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="../../_static/favicon.png"/>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/logo-light.png" class="logo__image only-light" alt="rawsky  documentation - Home"/>
+    <img src="../../_static/logo-dark.png" class="logo__image only-dark pst-js-only" alt="rawsky  documentation - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">rawsky.siril</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for rawsky.siril</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="sd">"""Siril bridge: FITS in and out, registration matrices, the stack command, and a script runner.</span>
+
+<span class="sd">`read_fits` and `write_fits` give and take arrays top-down (row 0 at the top) whatever row order the file stores</span>
+<span class="sd">(Siril writes bottom-up, with ROWORDER), and keep the Bayer keywords right for those arrays. `read_registration`</span>
+<span class="sd">reads a sequence's 3x3 matrices for the same arrays, `wrong_matches` flags matrices no real registration gives,</span>
+<span class="sd">`stack_command` builds a stack line, and `run` runs a script with siril-cli and raises when Siril fails or logs that</span>
+<span class="sd">it ignored a flag.</span>
+
+<span class="sd">Where it fails: row order, BAYERPAT and the registration matrices were measured on Siril 1.4.5 only (run the tests</span>
+<span class="sd">marked ``siril``, with RAWSKY_SIRIL set, on another version). The matrices need ``setref`` before ``register``, or</span>
+<span class="sd">``register -2pass`` (otherwise `read_registration` raises); frames stored top-down need ``top_down_files=True``.</span>
+<span class="sd">`run` retries only Siril's access-violation crash on Windows.</span>
+
+<span class="sd">Usage</span>
+<span class="sd">-----</span>
+<span class="sd">&gt;&gt;&gt; img, header = read_fits("pp_light_00001.fit")  # top-down, 0-1 for float files</span>
+<span class="sd">&gt;&gt;&gt; log = run("cd lights\\nconvert light\\n" + stack_command("light", "stack"), "C:/night")</span>
+<span class="sd">&gt;&gt;&gt; h = read_registration("db_pp_light_.seq", rebase=True)[i]  # after register -2pass, setref: sub i -&gt; reference</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">StrEnum</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">astropy.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">fits</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky.debayer</span><span class="w"> </span><span class="kn">import</span> <span class="n">BayerPattern</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check</span>
+
+<span class="n">_ACCESS_VIOLATION</span> <span class="o">=</span> <span class="mh">0xC0000005</span>
+<span class="n">_LOG_TAIL</span> <span class="o">=</span> <span class="mi">2000</span>  <span class="c1"># characters of Siril's log a SirilError quotes: the last lines, where Siril says what failed</span>
+<span class="n">ZERO_WARN</span> <span class="o">=</span> <span class="mf">0.001</span>
+<span class="sd">"""`write_fits` warns when more than this share of pixels is exactly 0, unless told to expect zeros. A judgment: real</span>
+<span class="sd">float data has almost no exact zeros, while a mask or a clipped frame has many."""</span>
+<span class="n">MIN_FREE_GB</span> <span class="o">=</span> <span class="mf">6.0</span>
+<span class="sd">"""`disk_guard` default. A judgment, not measured: room for a stack's temporary files with a margin."""</span>
+<span class="n">MATCH_TOL</span> <span class="o">=</span> <span class="mf">0.05</span>
+<span class="sd">"""`wrong_matches` default. None of 192 real registrations of one M42 night (same optics) is flagged at it; a matrix</span>
+<span class="sd">that shrinks the frame or mirrors it is far outside it."""</span>
+
+
+<div class="viewcode-block" id="find_siril">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.find_siril">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_siril</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Siril CLI from RAWSKY_SIRIL, else siril-cli on PATH."""</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"RAWSKY_SIRIL"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">env</span><span class="p">:</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"RAWSKY_SIRIL points at a missing file: </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">p</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"siril-cli"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"siril-cli not found: set RAWSKY_SIRIL or add it to PATH"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="write_fits">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.write_fits">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">write_fits</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">bayer</span><span class="p">:</span> <span class="n">BayerPattern</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">expect_zeros</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write float data (top-down (H,W) or (H,W,3), as `read_fits` returns it) as a Siril FITS, channels first.</span>
+
+<span class="sd">    Rows are stored bottom-up, as Siril writes them; but a `header` whose ROWORDER says TOP-DOWN (a file from</span>
+<span class="sd">    capture software, read and processed) keeps its rows top-down, so its plate solution still fits.</span>
+
+<span class="sd">    bayer: the pattern of a CFA frame, for the top-down array as given. Siril reads BAYERPAT as describing the</span>
+<span class="sd">    top-down image (measured with Siril 1.4.5 and its default debayer settings, on a bottom-up file of even height:</span>
+<span class="sd">    tests/test_siril_integration). RGB data drops a BAYERPAT carried over in `header`. expect_zeros: no warning for</span>
+<span class="sd">    more than `ZERO_WARN` exact zeros (a masked frame).</span>
+
+<span class="sd">    &gt;&gt;&gt; img, hdr = read_fits("db_pp_light_00001.fit")</span>
+<span class="sd">    &gt;&gt;&gt; write_fits("m_db_pp_light_00001.fit", img * 1.04, hdr)  # the header, plate solution included, kept</span>
+<span class="sd">    """</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"f"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"float data only (zeros are masks in Siril), got </span><span class="si">{</span><span class="n">data</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"NaN or inf in data: masks are exact zeros, a NaN turns a Siril stack to NaN"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">expect_zeros</span> <span class="ow">and</span> <span class="p">(</span><span class="n">data</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">ZERO_WARN</span><span class="p">:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"more than </span><span class="si">{</span><span class="n">ZERO_WARN</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> exact zeros: Siril treats them as masked"</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
+        <span class="p">)</span>
+    <span class="n">hdr</span> <span class="o">=</span> <span class="n">fits</span><span class="o">.</span><span class="n">Header</span><span class="p">()</span> <span class="k">if</span> <span class="n">header</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">header</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">top_down</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">flipped</span><span class="p">(</span><span class="n">hdr</span><span class="p">)</span>  <span class="c1"># a top-down file's header (and plate solution) stays top-down</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span> <span class="k">if</span> <span class="n">top_down</span> <span class="k">else</span> <span class="n">data</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">hdr</span><span class="p">[</span><span class="s2">"ROWORDER"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"TOP-DOWN"</span> <span class="k">if</span> <span class="n">top_down</span> <span class="k">else</span> <span class="s2">"BOTTOM-UP"</span>
+    <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>  <span class="c1"># debayered: a CFA header's pattern no longer applies</span>
+        <span class="k">if</span> <span class="n">bayer</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"bayer is for CFA frames (H, W); this is RGB"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"BAYERPAT"</span><span class="p">,</span> <span class="s2">"XBAYROFF"</span><span class="p">,</span> <span class="s2">"YBAYROFF"</span><span class="p">):</span>
+            <span class="n">hdr</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">ignore_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">bayer</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">hdr</span><span class="p">[</span><span class="s2">"BAYERPAT"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">BayerPattern</span><span class="p">(</span><span class="n">bayer</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"bayer must be one of </span><span class="si">{</span><span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">value</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">BayerPattern</span><span class="p">]</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">bayer</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="n">fits</span><span class="o">.</span><span class="n">PrimaryHDU</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">hdr</span><span class="p">)</span><span class="o">.</span><span class="n">writeto</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="read_fits">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.read_fits">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_fits</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read a Siril FITS, plain or compressed (.fit.fz), as float32, top-down, channels last. Returns (data, header).</span>
+
+<span class="sd">    Units are the file's: Siril's 32-bit float files (``set32bits``, and `write_fits`) hold 0-1; integer files</span>
+<span class="sd">    (Siril's 16-bit conversions of raws) come back in ADU, 0-65535. Thresholds written for one do not fit the other.</span>
+
+<span class="sd">    &gt;&gt;&gt; img, hdr = read_fits("stack.fit")  # (H, W, 3) for colour, (H, W) for CFA or mono</span>
+<span class="sd">    """</span>
+    <span class="k">with</span> <span class="n">fits</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">h</span><span class="p">:</span>
+        <span class="n">hdu</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">h</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"NAXIS"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># compressed: HDU 0 is empty</span>
+        <span class="k">if</span> <span class="n">hdu</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no image in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: no HDU has 2 or more axes"</span><span class="p">)</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">hdu</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">hdr</span> <span class="o">=</span> <span class="n">hdu</span><span class="o">.</span><span class="n">header</span>
+    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">flipped</span><span class="p">(</span><span class="n">hdr</span><span class="p">):</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">hdr</span></div>
+
+
+
+<div class="viewcode-block" id="flipped">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.flipped">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">flipped</span><span class="p">(</span><span class="n">header</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""True when `read_fits` turned this file's rows over: every file but one whose ROWORDER says TOP-DOWN.</span>
+
+<span class="sd">    &gt;&gt;&gt; img, hdr = read_fits("light_00001.fit")</span>
+<span class="sd">    &gt;&gt;&gt; flipped(hdr)  # False only for a file stored top-down (some capture software)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="s2">"keys"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pass the FITS header (from read_fits), not a </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">header</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ROWORDER"</span><span class="p">,</span> <span class="s2">"BOTTOM-UP"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"TOP-DOWN"</span></div>
+
+
+
+<div class="viewcode-block" id="plate_solution">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.plate_solution">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">plate_solution</span><span class="p">(</span><span class="n">header</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The header's plate solution as an astropy WCS; raises if it holds none.</span>
+
+<span class="sd">    &gt;&gt;&gt; wcs = plate_solution(read_fits("stack.fit")[1])</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">astropy.wcs</span><span class="w"> </span><span class="kn">import</span> <span class="n">WCS</span>
+
+    <span class="n">flipped</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>  <span class="c1"># a WCS passed for the header: TypeError</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">WCS</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">naxis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">w</span><span class="o">.</span><span class="n">has_celestial</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no plate solution in the header: plate-solve the image first (Siril: platesolve)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">w</span></div>
+
+
+
+<div class="viewcode-block" id="world_to_pixel">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.world_to_pixel">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">world_to_pixel</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">coords</span><span class="p">,</span> <span class="n">height</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""0-based x, y of sky coordinates on a `read_fits` array (top-down), from the file's plate solution.</span>
+
+<span class="sd">    Siril stores FITS bottom-up and writes its plate solution in those pixels; `read_fits` turns the rows over, so</span>
+<span class="sd">    y is turned over too. A file whose ROWORDER says TOP-DOWN (some capture software) is read as it is, and so is</span>
+<span class="sd">    its y. Use this, not ``WCS.world_to_pixel`` alone, for anything placed on a `read_fits` array.</span>
+
+<span class="sd">    Siril's ``platesolve`` followed by ``save`` on a single TOP-DOWN file turns the image upside down ("Flipping</span>
+<span class="sd">    image and updating astrometry data"; Siril 1.4.5, measured): the plate solution still fits the saved file, but</span>
+<span class="sd">    the file no longer lines up with the unsolved frames, masks or flats. ``seqplatesolve`` does not flip.</span>
+
+<span class="sd">    header: the file's header (`read_fits`), with its plate solution. height: the array's row count.</span>
+
+<span class="sd">    &gt;&gt;&gt; img, hdr = read_fits("stack.fit")</span>
+<span class="sd">    &gt;&gt;&gt; x, y = world_to_pixel(hdr, SkyCoord(ra, dec, unit="deg"), img.shape[0])</span>
+<span class="sd">    """</span>
+    <span class="n">flip</span> <span class="o">=</span> <span class="n">flipped</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">plate_solution</span><span class="p">(</span><span class="n">header</span><span class="p">)</span><span class="o">.</span><span class="n">world_to_pixel</span><span class="p">(</span><span class="n">coords</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x</span><span class="p">,</span> <span class="p">(</span><span class="n">height</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">))</span> <span class="k">if</span> <span class="n">flip</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="Rejection">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.Rejection">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Rejection</span><span class="p">(</span><span class="n">StrEnum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Siril's ``stack`` rejection methods, by the letter Siril takes."""</span>
+
+    <span class="n">NONE</span> <span class="o">=</span> <span class="s2">"n"</span>
+    <span class="n">PERCENTILE</span> <span class="o">=</span> <span class="s2">"p"</span>
+    <span class="n">SIGMA</span> <span class="o">=</span> <span class="s2">"s"</span>
+    <span class="n">MAD</span> <span class="o">=</span> <span class="s2">"a"</span>
+    <span class="n">MEDIAN</span> <span class="o">=</span> <span class="s2">"m"</span>
+    <span class="n">WINSORIZED</span> <span class="o">=</span> <span class="s2">"w"</span>
+    <span class="n">LINEAR</span> <span class="o">=</span> <span class="s2">"l"</span>
+    <span class="n">GESD</span> <span class="o">=</span> <span class="s2">"g"</span>  <span class="c1"># generalized extreme Studentized deviate</span></div>
+
+
+
+<div class="viewcode-block" id="Normalisation">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.Normalisation">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Normalisation</span><span class="p">(</span><span class="n">StrEnum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""`stack_command`'s ``-norm=`` choices, the four Siril 1.4.5 accepts. Siril reads any other value as no</span>
+<span class="sd">    normalisation, and then ignores ``-weight=noise`` (checked on Siril 1.4.5)."""</span>
+
+    <span class="n">ADD</span> <span class="o">=</span> <span class="s2">"add"</span>
+    <span class="n">ADDSCALE</span> <span class="o">=</span> <span class="s2">"addscale"</span>
+    <span class="n">MUL</span> <span class="o">=</span> <span class="s2">"mul"</span>
+    <span class="n">MULSCALE</span> <span class="o">=</span> <span class="s2">"mulscale"</span></div>
+
+
+
+<span class="n">REJ_DEFAULTS</span> <span class="o">=</span> <span class="p">{</span><span class="n">Rejection</span><span class="o">.</span><span class="n">PERCENTILE</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">),</span> <span class="n">Rejection</span><span class="o">.</span><span class="n">GESD</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">)}</span>
+<span class="sd">"""`stack_command`'s rej_params where Siril's range is 0-1: Siril 1.4.5's own defaults, as its error message gives</span>
+<span class="sd">them. Every other method: 3 3."""</span>
+
+
+<div class="viewcode-block" id="stack_command">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.stack_command">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">stack_command</span><span class="p">(</span>
+    <span class="n">seq</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">weight</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"noise"</span><span class="p">,</span> <span class="s2">"nbstack"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"noise"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rejection</span><span class="p">:</span> <span class="n">Rejection</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Rejection</span><span class="o">.</span><span class="n">WINSORIZED</span><span class="p">,</span> <span class="n">rej_params</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">normalisation</span><span class="p">:</span> <span class="n">Normalisation</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Normalisation</span><span class="o">.</span><span class="n">ADD</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Siril stack line for masked, scaled frames (zeros ignored, normalised, 32-bit out).</span>
+
+<span class="sd">    `rejection`: a `Rejection` (or its letter). `rej_params` (low, high): its two numbers, as Siril reads them: sigmas</span>
+<span class="sd">    for sigma, MAD, median, winsorized and linear fit; fractions for percentile; significance and outlier fraction</span>
+<span class="sd">    for generalized ESD, both of these strictly between 0 and 1 (Siril refuses others). Ignored for none. Default</span>
+<span class="sd">    `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated. `weight`: see</span>
+<span class="sd">    `rawsky.transparency.scales`. `normalisation`: a `Normalisation` (or its name); default additive, with which the</span>
+<span class="sd">    same stacks were validated: the frames are already scaled to one transparency (`rawsky.transparency.scales`),</span>
+<span class="sd">    so only their sky levels differ. On one M31 night's subs, so scaled, additive stacking was within 1 % of the</span>
+<span class="sd">    optimal weighted mean and Siril's usual ``-norm=addscale`` 12 % worse.</span>
+
+<span class="sd">    &gt;&gt;&gt; run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">normalisation</span> <span class="o">=</span> <span class="n">Normalisation</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">normalisation</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"normalisation must be one of </span><span class="si">{</span><span class="p">[</span><span class="n">n</span><span class="o">.</span><span class="n">value</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">Normalisation</span><span class="p">]</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">normalisation</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">if</span> <span class="n">weight</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"noise"</span><span class="p">,</span> <span class="s2">"nbstack"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"weight must be 'noise' or 'nbstack', got </span><span class="si">{</span><span class="n">weight</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">rejection</span> <span class="o">=</span> <span class="n">Rejection</span><span class="p">(</span><span class="n">rejection</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rejection must be one of </span><span class="si">{</span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">value</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">Rejection</span><span class="p">]</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">rejection</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">if</span> <span class="n">rejection</span> <span class="ow">is</span> <span class="n">Rejection</span><span class="o">.</span><span class="n">NONE</span><span class="p">:</span>
+        <span class="n">rej</span> <span class="o">=</span> <span class="s2">"rej n"</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">rej_params</span> <span class="o">=</span> <span class="n">REJ_DEFAULTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rejection</span><span class="p">,</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="k">if</span> <span class="n">rej_params</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rej_params</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">rej_params</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">rej_params</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="ow">and</span> <span class="n">v</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rej_params</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rej_params must be two positive numbers (low, high), got </span><span class="si">{</span><span class="n">rej_params</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">rejection</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Rejection</span><span class="o">.</span><span class="n">PERCENTILE</span><span class="p">,</span> <span class="n">Rejection</span><span class="o">.</span><span class="n">GESD</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">v</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rej_params</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rej_params for </span><span class="si">{</span><span class="n">rejection</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2"> must be between 0 and 1, got </span><span class="si">{</span><span class="n">rej_params</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">rej</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"rej </span><span class="si">{</span><span class="n">rejection</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rej_params</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rej_params</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"stack </span><span class="si">{</span><span class="n">seq</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rej</span><span class="si">}</span><span class="s2"> -norm=</span><span class="si">{</span><span class="n">normalisation</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> -weight=</span><span class="si">{</span><span class="n">weight</span><span class="si">}</span><span class="s2"> -32b -out=</span><span class="si">{</span><span class="n">out</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
+<div class="viewcode-block" id="SirilError">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.SirilError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">SirilError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Siril failed, or logged a phrase that means a flag was ignored."""</span></div>
+
+
+
+<div class="viewcode-block" id="run">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.run">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
+    <span class="n">script</span><span class="p">,</span>
+    <span class="n">workdir</span><span class="p">,</span>
+    <span class="n">siril</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">raise_on</span><span class="o">=</span><span class="p">(</span><span class="s2">"ignoring weights"</span><span class="p">,</span> <span class="s2">"allowed only with"</span><span class="p">),</span>
+    <span class="n">allow</span><span class="o">=</span><span class="p">(),</span>
+    <span class="n">retries</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run a Siril script in workdir and return its log; raise SirilError on failure.</span>
+
+<span class="sd">    The script is written to ``workdir/rawsky.ssf`` (left there, to rerun by hand), after ``requires 1.4.0`` and</span>
+<span class="sd">    ``set32bits``. `raise_on`: phrases in a log line that mean Siril ignored a flag and carried on; such a line</span>
+<span class="sd">    raises unless it also holds one of the `allow` phrases (for a warning you expect). `siril`: the executable;</span>
+<span class="sd">    default `find_siril`.</span>
+
+<span class="sd">    &gt;&gt;&gt; log = run("cd lights\\nconvert light\\n" + stack_command("light", "stack"), "C:/night")</span>
+
+<span class="sd">    Siril 1.4.5 on Windows rarely crashes with an access violation while stacking. Only that is</span>
+<span class="sd">    retried, up to `retries` times, after deleting the new files the crash left in workdir</span>
+<span class="sd">    (`convert` would take them as input). Files it changed, or wrote elsewhere, are not restored."""</span>
+    <span class="k">if</span> <span class="n">retries</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"retries must be &gt;= 0, got </span><span class="si">{</span><span class="n">retries</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">exe</span> <span class="o">=</span> <span class="n">find_siril</span><span class="p">()</span> <span class="k">if</span> <span class="n">siril</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">siril</span>
+    <span class="n">workdir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">workdir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>  <span class="c1"># Siril changes directory before it opens the script</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">workdir</span> <span class="o">/</span> <span class="s2">"rawsky.ssf"</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">((</span><span class="s2">"requires 1.4.0</span><span class="se">\n</span><span class="s2">set32bits</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">script</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">workdir</span><span class="o">.</span><span class="n">iterdir</span><span class="p">())</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">attempt</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">exe</span><span class="p">),</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">workdir</span><span class="p">),</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+
+    <span class="n">r</span> <span class="o">=</span> <span class="n">attempt</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">retries</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="n">_ACCESS_VIOLATION</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Siril crashed (access violation), running the script again"</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">workdir</span><span class="o">.</span><span class="n">iterdir</span><span class="p">())</span> <span class="o">-</span> <span class="n">before</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>  <span class="c1"># convert reads the files in workdir, not folders: a folder the crash made is left</span>
+                <span class="n">p</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="n">attempt</span><span class="p">()</span>
+    <span class="n">log</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">stdout</span> <span class="o">+</span> <span class="n">r</span><span class="o">.</span><span class="n">stderr</span>
+    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">SirilError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"siril exited with </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">:</span><span class="se">\n</span><span class="si">{</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="n">_LOG_TAIL</span><span class="p">:]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span> <span class="ow">in</span> <span class="n">line</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">raise_on</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span> <span class="ow">in</span> <span class="n">line</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">allow</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">SirilError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"siril warned: </span><span class="si">{</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">log</span></div>
+
+
+
+<div class="viewcode-block" id="read_registration">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.read_registration">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_registration</span><span class="p">(</span><span class="n">seq_path</span><span class="p">,</span> <span class="n">height</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">top_down_files</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">rebase</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Per-image 3x3 image-&gt;reference matrices (float64) from a .seq, for arrays from `read_fits`.</span>
+
+<span class="sd">    Measured on Siril 1.4.5: for bottom-up files (Siril's own conversions, and `write_fits` of them) the</span>
+<span class="sd">    stored H works on top-down arrays as it is. For frames whose header says ROWORDER = TOP-DOWN (some</span>
+<span class="sd">    capture software; Siril and `write_fits` keep such files top-down) it is in flipped rows: pass</span>
+<span class="sd">    `top_down_files=True` to convert it, with `height` the rows of a frame (`flipped(header)` is False for</span>
+<span class="sd">    them). None marks an unregistered image.</span>
+<span class="sd">    Colour sequences keep registration on layer 1 (`R1`), mono on `R0`: the first layer with</span>
+<span class="sd">    any registration is used. Raises ValueError if there is none, or if the S-line reference</span>
+<span class="sd">    image is not the identity (plain `register` auto-picks a reference but stores H relative</span>
+<span class="sd">    to frame 1): use `setref` (1-based) before `register`, or `register -2pass`. With `setref`</span>
+<span class="sd">    after `register -2pass`, the matrices stay relative to Siril's own choice of reference:</span>
+<span class="sd">    `rebase=True` converts them to the new one, which is where `seqapplyreg` puts the frames.</span>
+
+<span class="sd">    &gt;&gt;&gt; h = read_registration("db_pp_light_.seq", rebase=True)[i]  # after register -2pass, setref: sub i -&gt; reference</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">top_down_files</span> <span class="ow">and</span> <span class="n">height</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"top_down_files=True needs the frames' height (rows) to flip the matrices"</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">seq_path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+    <span class="n">layers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"R(\S+) .* H (.*)$"</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+            <span class="n">layers</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">mats</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">layers</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">h</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">v</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mats</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no registration in </span><span class="si">{</span><span class="n">seq_path</span><span class="si">}</span><span class="s2">: run `register` first"</span><span class="p">)</span>
+    <span class="n">s_line</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"S "</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">s_line</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no S line in </span><span class="si">{</span><span class="n">seq_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="c1"># numbers after the closing quote (names can have spaces): start, nb_images, nb_selected, fixed_len, ref</span>
+    <span class="n">nums</span> <span class="o">=</span> <span class="n">s_line</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="n">nb</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">nums</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">nums</span><span class="p">[</span><span class="mi">4</span><span class="p">])</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">mats</span><span class="p">)</span> <span class="o">!=</span> <span class="n">nb</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seq_path</span><span class="si">}</span><span class="s2"> has </span><span class="si">{</span><span class="n">nb</span><span class="si">}</span><span class="s2"> images but </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">mats</span><span class="p">)</span><span class="si">}</span><span class="s2"> registration entries"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">ref</span> <span class="o">&lt;</span> <span class="n">nb</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"reference image </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> is not set or out of range (0..</span><span class="si">{</span><span class="n">nb</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mats</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"reference image </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> (0-based) is not registered"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rebase</span><span class="p">:</span>
+        <span class="n">to_ref</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">mats</span><span class="p">[</span><span class="n">ref</span><span class="p">])</span>
+        <span class="n">mats</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span> <span class="k">if</span> <span class="n">h</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">g</span> <span class="o">:=</span> <span class="n">to_ref</span> <span class="o">@</span> <span class="n">h</span><span class="p">)</span> <span class="o">/</span> <span class="n">g</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">mats</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">mats</span><span class="p">[</span><span class="n">ref</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"reference image </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> (0-based) is not the identity: matrices are relative to "</span>
+            <span class="s2">"another frame. Use `setref` before `register`, or `register -2pass`; "</span>
+            <span class="s2">"`rebase=True` if you ran `setref` after `register -2pass`."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">top_down_files</span><span class="p">:</span>
+        <span class="n">flip</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">height</span> <span class="o">-</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]],</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">mats</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span> <span class="k">if</span> <span class="n">h</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">flip</span> <span class="o">@</span> <span class="n">h</span> <span class="o">@</span> <span class="n">flip</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">mats</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">mats</span></div>
+
+
+
+<div class="viewcode-block" id="wrong_matches">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.wrong_matches">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">wrong_matches</span><span class="p">(</span><span class="n">mats</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">tol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MATCH_TOL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Indices of matrices that cannot be a shifted and turned view of the reference by the same optics.</span>
+
+<span class="sd">    mats: from `read_registration` (None = not registered, skipped). shape: (rows, columns) of a frame.</span>
+<span class="sd">    In the centre and the corners the scale must be within `tol` of 1 in every direction, and the image</span>
+<span class="sd">    must not be mirrored. A count of matched stars does not show this: a fit that shrinks the frame to</span>
+<span class="sd">    one point matches every star. Raise `tol` for subs from different focal lengths."""</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">mats</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_check</span><span class="o">.</span><span class="n">matrix3</span><span class="p">(</span><span class="sa">f</span><span class="s2">"mats[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">]"</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span>
+    <span class="n">h</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="n">shape</span>
+    <span class="n">bad</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">mats</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="p">((</span><span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">h</span><span class="p">),</span> <span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">h</span><span class="p">)):</span>
+            <span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">m</span> <span class="o">@</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">m</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="ow">or</span> <span class="n">d</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">bad</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+                <span class="k">break</span>
+            <span class="n">jac</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="p">[:</span><span class="mi">2</span><span class="p">,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">((</span><span class="n">u</span> <span class="o">/</span> <span class="n">d</span><span class="p">,</span> <span class="n">v</span> <span class="o">/</span> <span class="n">d</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]))</span> <span class="o">/</span> <span class="n">d</span>  <span class="c1"># local scale and turn at (x, y)</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">det</span><span class="p">(</span><span class="n">jac</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">jac</span><span class="p">,</span> <span class="n">compute_uv</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">tol</span><span class="p">:</span>
+                <span class="n">bad</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+                <span class="k">break</span>
+    <span class="k">return</span> <span class="n">bad</span></div>
+
+
+
+<div class="viewcode-block" id="disk_guard">
+<a class="viewcode-back" href="../../api.html#rawsky.siril.disk_guard">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">disk_guard</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">min_free_gb</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MIN_FREE_GB</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise OSError if the drive holding path has less than min_free_gb free."""</span>
+    <span class="n">free</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">disk_usage</span><span class="p">(</span><span class="n">path</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">free</span> <span class="o">&lt;</span> <span class="n">min_free_gb</span> <span class="o">*</span> <span class="mf">1e9</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">OSError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"only </span><span class="si">{</span><span class="n">free</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e9</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> GB free at </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">, need </span><span class="si">{</span><span class="n">min_free_gb</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">)</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, rawsky contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

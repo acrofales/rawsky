@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rawsky.stars.gaia &#8212; rawsky  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="../../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+  
+  
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/rawsky/stars/gaia';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="../../../_static/favicon.png"/>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/logo-light.png" class="logo__image only-light" alt="rawsky  documentation - Home"/>
+    <img src="../../../_static/logo-dark.png" class="logo__image only-dark pst-js-only" alt="rawsky  documentation - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../quickstart.html">
+    Quickstart
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../auto_examples/index.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../guides.html">
+    Guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/acrofales/rawsky" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">rawsky.stars.gaia</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for rawsky.stars.gaia</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This Source Code Form is subject to the terms of the Mozilla Public</span>
+<span class="c1"># License, v. 2.0. If a copy of the MPL was not distributed with this</span>
+<span class="c1"># file, You can obtain one at https://mozilla.org/MPL/2.0/.</span>
+
+<span class="sd">"""Everything Gaia: the star catalogue on the image, and the Gaia-specific numbers used to judge its colours.</span>
+
+<span class="sd">`stars` fetches Gaia DR3 stars (ESA Gaia archive, via ``astroquery``; or a cache file) and moves them to the image's</span>
+<span class="sd">date and pixels. `blended` flags stars whose Gaia BP-RP is itself mixed by a neighbour, so they are not used as a</span>
+<span class="sd">colour yardstick. Every constant here is a property of Gaia DR3 or a published calibration of it.</span>
+
+<span class="sd">Gaia only places stars and measures results: rawsky never paints a colour from it.</span>
+
+<span class="sd">Where it fails: the positions are only as good as the image's plate solution (without one, `stars` raises; off by a</span>
+<span class="sd">pixel or more, `rawsky.stars.photometry.StarFit` warns). Stars with no Gaia proper motion (two-parameter solutions)</span>
+<span class="sd">stay where Gaia put them at its epoch. A cache that does not record its depth and sky circle, or holds another</span>
+<span class="sd">field, raises: delete it and it is fetched again.</span>
+
+<span class="sd">Usage</span>
+<span class="sd">-----</span>
+<span class="sd">&gt;&gt;&gt; stars = gaia.stars(header, img.shape, g_max=16, epoch=2026.95, cache="gaia.ecsv")  # header from read_fits</span>
+<span class="sd">&gt;&gt;&gt; mixed = gaia.blended(stars, pixel_scale=1.9)  # Gaia's own colour is not a yardstick for these</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">astropy.table</span><span class="w"> </span><span class="kn">import</span> <span class="n">Table</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.polynomial.polynomial</span><span class="w"> </span><span class="kn">import</span> <span class="n">polyval</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky.siril</span><span class="w"> </span><span class="kn">import</span> <span class="n">plate_solution</span><span class="p">,</span> <span class="n">world_to_pixel</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rawsky.stars.psf</span><span class="w"> </span><span class="kn">import</span> <span class="n">PsfSettings</span><span class="p">,</span> <span class="n">_isolated</span>
+
+<span class="n">GAIA_EPOCH</span> <span class="o">=</span> <span class="mf">2016.0</span>
+<span class="sd">"""Gaia DR3 reference epoch (Gaia Collaboration, Vallenari et al. 2023)."""</span>
+<span class="n">_CACHE_TOLERANCE_DEG</span> <span class="o">=</span> <span class="mf">1e-9</span>
+<span class="sd">"""A cached circle still covers a frame that overshoots it by this much: float error in recomputing the separation.</span>
+<span class="sd">The stored circle is the one queried (centre rounded to 1e-6 deg as sent, radius rounded up to cover that)."""</span>
+<span class="n">SUN_BP_RP</span> <span class="o">=</span> <span class="mf">0.82</span>
+<span class="sd">"""Gaia DR3 BP-RP of the Sun (Casagrande &amp; VandenBerg 2018, MNRAS 479, L102). White in a balanced image."""</span>
+
+<span class="n">_C_STAR_PIECES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.154360</span><span class="p">,</span> <span class="mf">0.033772</span><span class="p">,</span> <span class="mf">0.032277</span><span class="p">)),</span>
+    <span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.162004</span><span class="p">,</span> <span class="mf">0.011464</span><span class="p">,</span> <span class="mf">0.049255</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.005879</span><span class="p">)),</span>
+    <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.057572</span><span class="p">,</span> <span class="mf">0.140537</span><span class="p">)),</span>
+<span class="p">)</span>
+<span class="sd">"""Expected ``phot_bp_rp_excess_factor`` of a clean, isolated star as a function of x = BP-RP (Riello et al. 2021,</span>
+<span class="sd">A&amp;A 649, A3, eq. 6 and Table 2): one polynomial per piece, (upper bound of x, coefficients a0, a1, ... of x^0, x^1, ...).</span>
+<span class="sd">The measured excess minus this is the corrected excess C*, about 0 for clean photometry. A property of Gaia DR3: a new</span>
+<span class="sd">calibration means a new version of this module, not a parameter."""</span>
+<span class="n">_C_STAR_SIGMA</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0059898</span><span class="p">,</span> <span class="mf">8.817481e-12</span><span class="p">,</span> <span class="mf">7.618399</span><span class="p">)</span>
+<span class="sd">"""1 sigma scatter of C* for clean stars at magnitude G: a + b * G**c (Riello et al. 2021, eq. 18), as (a, b, c)."""</span>
+<span class="n">_BLEND_WINDOW_ARCSEC</span> <span class="o">=</span> <span class="mf">3.5</span>
+<span class="sd">"""Gaia's BP/RP window is 3.5 x 2.1 arcsec (Riello et al. 2021). Its angle on the sky changes from scan to scan, so</span>
+<span class="sd">any neighbour within the long side counts."""</span>
+
+<span class="n">BLEND_SIGMA</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="sd">"""Default cut: ``|C*|`` beyond this many sigma_C*(G) = BP/RP photometry blended or contaminated. Riello et al. 2021 leave</span>
+<span class="sd">the multiple to the user (their examples use 1, 3 and 5); 3 is the usual choice."""</span>
+<span class="n">BLEND_DMAG</span> <span class="o">=</span> <span class="mf">2.5</span>
+<span class="sd">"""Default: a neighbour at most this much fainter (&gt;= 10 % of the star's flux) mixes the star's colour."""</span>
+
+
+<div class="viewcode-block" id="stars">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.gaia.stars">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">stars</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">g_max</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">epoch</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">margin</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">PsfSettings</span><span class="p">()</span><span class="o">.</span><span class="n">radius</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Gaia DR3 stars on the image, moved from Gaia's epoch to the image's by their proper motion.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    header : astropy.io.fits.Header</span>
+<span class="sd">        The image's header from `rawsky.siril.read_fits`, with its plate solution (Siril writes one): x, y come out</span>
+<span class="sd">        in the pixels of the array `read_fits` returns, whichever way the file stores its rows.</span>
+<span class="sd">    shape : (H, W, ...)</span>
+<span class="sd">        Image shape.</span>
+<span class="sd">    g_max : float</span>
+<span class="sd">        Faintest G magnitude. For `rawsky.stars.photometry.StarFit` this is the scored depth plus its `fit_depth`.</span>
+<span class="sd">    epoch : float or astropy.time.Time</span>
+<span class="sd">        Date of the image (decimal year, or a Time from the header's DATE-OBS).</span>
+<span class="sd">    cache : path, optional</span>
+<span class="sd">        ECSV file. Read when it exists; otherwise the query result is written to it, with its `g_max` and the sky</span>
+<span class="sd">        circle it covers (``meta``: ``g_max``, ``ra``, ``dec``, ``radius`` in deg). A cache written to a shallower</span>
+<span class="sd">        `g_max`, for a circle that does not hold this frame and its margin (another target, another framing), or</span>
+<span class="sd">        without these records (by hand, or by rawsky before it recorded the circle) raises: it could silently lack</span>
+<span class="sd">        stars. Without a cache, every</span>
+<span class="sd">        call queries the ESA Gaia archive (needs ``astroquery``: ``pip install rawsky[gaia]``).</span>
+<span class="sd">    margin : float</span>
+<span class="sd">        Stars up to this many px outside the frame are kept: their halos reach into it. Default: the PSF radius</span>
+<span class="sd">        (`rawsky.stars.psf.PsfSettings.radius`), as far as the fit models a star's light.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    Table with ``x``, ``y`` (px, 0-based, top-down as `rawsky.siril.read_fits` arrays), ``g``, ``bp_rp`` (NaN when Gaia has none), ``excess``</span>
+<span class="sd">    (``phot_bp_rp_excess_factor``), plus the raw columns.</span>
+
+<span class="sd">    Example</span>
+<span class="sd">    -------</span>
+<span class="sd">    &gt;&gt;&gt; s = stars(header, img.shape, g_max=16, epoch=Time(header["DATE-OBS"]), cache="gaia.ecsv")</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+    <span class="kn">import</span><span class="w"> </span><span class="nn">astropy.units</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">u</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">astropy.coordinates</span><span class="w"> </span><span class="kn">import</span> <span class="n">SkyCoord</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">astropy.time</span><span class="w"> </span><span class="kn">import</span> <span class="n">Time</span>
+
+    <span class="n">wcs</span> <span class="o">=</span> <span class="n">plate_solution</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>  <span class="c1"># the query box is symmetric, so the file's row order does not change it</span>
+    <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">c0</span> <span class="o">=</span> <span class="n">wcs</span><span class="o">.</span><span class="n">pixel_to_world</span><span class="p">((</span><span class="n">W</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="n">H</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>  <span class="c1"># 0-based pixel centres: the frame spans -0.5 to W - 0.5</span>
+    <span class="n">lo_x</span><span class="p">,</span> <span class="n">hi_x</span><span class="p">,</span> <span class="n">lo_y</span><span class="p">,</span> <span class="n">hi_y</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">-</span> <span class="n">margin</span><span class="p">,</span> <span class="n">W</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">+</span> <span class="n">margin</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">-</span> <span class="n">margin</span><span class="p">,</span> <span class="n">H</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">+</span> <span class="n">margin</span>
+    <span class="n">rad</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">c0</span><span class="o">.</span><span class="n">separation</span><span class="p">(</span><span class="n">wcs</span><span class="o">.</span><span class="n">pixel_to_world</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span><span class="o">.</span><span class="n">deg</span> <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="p">((</span><span class="n">lo_x</span><span class="p">,</span> <span class="n">lo_y</span><span class="p">),</span> <span class="p">(</span><span class="n">hi_x</span><span class="p">,</span> <span class="n">hi_y</span><span class="p">),</span> <span class="p">(</span><span class="n">lo_x</span><span class="p">,</span> <span class="n">hi_y</span><span class="p">),</span> <span class="p">(</span><span class="n">hi_x</span><span class="p">,</span> <span class="n">lo_y</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">Table</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">{</span><span class="s2">"g_max"</span><span class="p">,</span> <span class="s2">"ra"</span><span class="p">,</span> <span class="s2">"dec"</span><span class="p">,</span> <span class="s2">"radius"</span><span class="p">}</span> <span class="o">&lt;=</span> <span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the cache </span><span class="si">{</span><span class="n">cache</span><span class="si">}</span><span class="s2"> does not say what it holds (its G depth and sky circle): delete it"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"g_max"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">g_max</span><span class="p">:</span>  <span class="c1"># written by an earlier call, to a shallower depth</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the cache </span><span class="si">{</span><span class="n">cache</span><span class="si">}</span><span class="s2"> holds G &lt;= </span><span class="si">{</span><span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s1">'g_max'</span><span class="p">]</span><span class="si">}</span><span class="s2">, asked for G &lt;= </span><span class="si">{</span><span class="n">g_max</span><span class="si">}</span><span class="s2">: delete it or pass another path"</span><span class="p">)</span>
+        <span class="n">held</span> <span class="o">=</span> <span class="n">SkyCoord</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"ra"</span><span class="p">],</span> <span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"dec"</span><span class="p">],</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"deg"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">c0</span><span class="o">.</span><span class="n">separation</span><span class="p">(</span><span class="n">held</span><span class="p">)</span><span class="o">.</span><span class="n">deg</span> <span class="o">+</span> <span class="n">rad</span> <span class="o">&gt;</span> <span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"radius"</span><span class="p">]</span> <span class="o">+</span> <span class="n">_CACHE_TOLERANCE_DEG</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"the cache </span><span class="si">{</span><span class="n">cache</span><span class="si">}</span><span class="s2"> holds the stars within </span><span class="si">{</span><span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s1">'radius'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> deg of RA </span><span class="si">{</span><span class="n">held</span><span class="o">.</span><span class="n">ra</span><span class="o">.</span><span class="n">deg</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, "</span>
+                <span class="sa">f</span><span class="s2">"Dec </span><span class="si">{</span><span class="n">held</span><span class="o">.</span><span class="n">dec</span><span class="o">.</span><span class="n">deg</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, which does not cover this frame and its margin: pass another path"</span>
+            <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">astroquery.gaia</span><span class="w"> </span><span class="kn">import</span> <span class="n">Gaia</span>
+        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span><span class="s2">"querying the Gaia archive needs astroquery: pip install rawsky[gaia], or pass a cache "</span>
+                              <span class="s2">"file that already holds the stars"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+
+        <span class="n">ra0</span><span class="p">,</span> <span class="n">dec0</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">c0</span><span class="o">.</span><span class="n">ra</span><span class="o">.</span><span class="n">deg</span><span class="p">),</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">c0</span><span class="o">.</span><span class="n">dec</span><span class="o">.</span><span class="n">deg</span><span class="p">),</span> <span class="mi">6</span><span class="p">)</span>  <span class="c1"># the centre as sent</span>
+        <span class="n">rad_q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">((</span><span class="n">rad</span> <span class="o">+</span> <span class="n">SkyCoord</span><span class="p">(</span><span class="n">ra0</span><span class="p">,</span> <span class="n">dec0</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"deg"</span><span class="p">)</span><span class="o">.</span><span class="n">separation</span><span class="p">(</span><span class="n">c0</span><span class="p">)</span><span class="o">.</span><span class="n">deg</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1e5</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1e5</span>  <span class="c1"># covers the frame</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"SELECT ra, dec, pmra, pmdec, phot_g_mean_mag, bp_rp, phot_bp_rp_excess_factor FROM gaiadr3.gaia_source "</span>
+            <span class="sa">f</span><span class="s2">"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', </span><span class="si">{</span><span class="n">ra0</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">dec0</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">rad_q</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2">)) "</span>
+            <span class="sa">f</span><span class="s2">"AND phot_g_mean_mag &lt;= </span><span class="si">{</span><span class="n">g_max</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">Gaia</span><span class="o">.</span><span class="n">launch_job_async</span><span class="p">(</span><span class="n">q</span><span class="p">)</span><span class="o">.</span><span class="n">get_results</span><span class="p">()</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">Table</span><span class="p">({</span><span class="n">n</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ma</span><span class="o">.</span><span class="n">filled</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">n</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">ma</span><span class="o">.</span><span class="n">isMaskedArray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">n</span><span class="p">])</span> <span class="k">else</span> <span class="n">t</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">t</span><span class="o">.</span><span class="n">colnames</span><span class="p">})</span>
+        <span class="n">t</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">g_max</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">g_max</span><span class="p">),</span> <span class="n">ra</span><span class="o">=</span><span class="n">ra0</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="n">dec0</span><span class="p">,</span> <span class="n">radius</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">rad_q</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">t</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"phot_g_mean_mag"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">g_max</span><span class="p">]</span>
+    <span class="n">pmra</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"pmra"</span><span class="p">],</span> <span class="nb">float</span><span class="p">))</span>
+    <span class="n">pmdec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"pmdec"</span><span class="p">],</span> <span class="nb">float</span><span class="p">))</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">SkyCoord</span><span class="p">(</span>
+        <span class="n">ra</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"ra"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="n">u</span><span class="o">.</span><span class="n">deg</span><span class="p">,</span>
+        <span class="n">dec</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"dec"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="n">u</span><span class="o">.</span><span class="n">deg</span><span class="p">,</span>
+        <span class="n">pm_ra_cosdec</span><span class="o">=</span><span class="n">pmra</span> <span class="o">*</span> <span class="n">u</span><span class="o">.</span><span class="n">mas</span> <span class="o">/</span> <span class="n">u</span><span class="o">.</span><span class="n">yr</span><span class="p">,</span>
+        <span class="n">pm_dec</span><span class="o">=</span><span class="n">pmdec</span> <span class="o">*</span> <span class="n">u</span><span class="o">.</span><span class="n">mas</span> <span class="o">/</span> <span class="n">u</span><span class="o">.</span><span class="n">yr</span><span class="p">,</span>
+        <span class="n">obstime</span><span class="o">=</span><span class="n">Time</span><span class="p">(</span><span class="n">GAIA_EPOCH</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"jyear"</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">when</span> <span class="o">=</span> <span class="n">epoch</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">epoch</span><span class="p">,</span> <span class="n">Time</span><span class="p">)</span> <span class="k">else</span> <span class="n">Time</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">epoch</span><span class="p">),</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"jyear"</span><span class="p">)</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">erfa</span><span class="w"> </span><span class="kn">import</span> <span class="n">ErfaWarning</span>
+
+    <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">ErfaWarning</span><span class="p">)</span>  <span class="c1"># no parallax given: ERFA assumes a distant star, as wanted</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">apply_space_motion</span><span class="p">(</span><span class="n">new_obstime</span><span class="o">=</span><span class="n">when</span><span class="p">)</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">world_to_pixel</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">H</span><span class="p">)</span>
+    <span class="n">on</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">&gt;</span> <span class="o">-</span><span class="n">margin</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y</span> <span class="o">&gt;</span> <span class="o">-</span><span class="n">margin</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">x</span> <span class="o">&lt;</span> <span class="n">W</span> <span class="o">+</span> <span class="n">margin</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y</span> <span class="o">&lt;</span> <span class="n">H</span> <span class="o">+</span> <span class="n">margin</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="n">on</span><span class="p">]</span>
+    <span class="n">out</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">on</span><span class="p">],</span> <span class="n">y</span><span class="p">[</span><span class="n">on</span><span class="p">]</span>
+    <span class="n">out</span><span class="p">[</span><span class="s2">"g"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"phot_g_mean_mag"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">[</span><span class="s2">"bp_rp"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"bp_rp"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">[</span><span class="s2">"excess"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"phot_bp_rp_excess_factor"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="blended">
+<a class="viewcode-back" href="../../../api.html#rawsky.stars.gaia.blended">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">blended</span><span class="p">(</span><span class="n">stars</span><span class="p">:</span> <span class="n">Table</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">pixel_scale</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">n_sigma</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">BLEND_SIGMA</span><span class="p">,</span> <span class="n">dmag</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">BLEND_DMAG</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Flag Gaia stars whose BP-RP is itself mixed: excess flux in BP+RP beyond `n_sigma` of the corrected C*</span>
+<span class="sd">    (Riello et al. 2021, eq. 6 and 18), or a neighbour within Gaia's BP/RP window that is bright enough to matter.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    stars : table</span>
+<span class="sd">        Columns ``x``, ``y`` (px), ``g``, ``bp_rp`` and ``excess`` (``phot_bp_rp_excess_factor``), as</span>
+<span class="sd">        `stars` returns them.</span>
+<span class="sd">    pixel_scale : float</span>
+<span class="sd">        Image scale, arcsec/px.</span>
+<span class="sd">    n_sigma : float</span>
+<span class="sd">        ``|C*|`` beyond this many sigma_C*(G) flags the star.</span>
+<span class="sd">    dmag : float</span>
+<span class="sd">        A neighbour inside the window at most this much fainter flags the star (a brighter one always does).</span>
+
+<span class="sd">    Example</span>
+<span class="sd">    -------</span>
+<span class="sd">    &gt;&gt;&gt; keep = ~blended(stars, pixel_scale=1.9)</span>
+<span class="sd">    """</span>
+    <span class="n">_check</span><span class="o">.</span><span class="n">columns</span><span class="p">(</span><span class="n">stars</span><span class="p">,</span> <span class="p">[</span><span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">,</span> <span class="s2">"bp_rp"</span><span class="p">,</span> <span class="s2">"excess"</span><span class="p">])</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"bp_rp"</span><span class="p">],</span> <span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"g"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">x</span> <span class="o">&lt;</span> <span class="n">hi</span> <span class="k">for</span> <span class="n">hi</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_C_STAR_PIECES</span><span class="p">],</span> <span class="p">[</span><span class="n">polyval</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_C_STAR_PIECES</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+    <span class="p">)</span>
+    <span class="n">c_star</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"excess"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-</span> <span class="n">expected</span>
+    <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">_C_STAR_SIGMA</span>
+    <span class="n">sigma</span> <span class="o">=</span> <span class="n">a</span> <span class="o">+</span> <span class="n">b</span> <span class="o">*</span> <span class="n">g</span><span class="o">**</span><span class="n">c</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">c_star</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">n_sigma</span> <span class="o">*</span> <span class="n">sigma</span>
+    <span class="n">xy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">stars</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="nb">float</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">out</span> <span class="o">|</span> <span class="o">~</span><span class="n">_isolated</span><span class="p">(</span><span class="n">xy</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">_BLEND_WINDOW_ARCSEC</span> <span class="o">/</span> <span class="n">pixel_scale</span><span class="p">,</span> <span class="n">dmag</span><span class="p">)</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, rawsky contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>
