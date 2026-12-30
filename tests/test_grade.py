@@ -504,3 +504,23 @@ def test_write_csv_without_verdicts(tmp_path):
     assert row["verdict"] == "" and row["why"] == "" and "transparency" not in row
     with pytest.raises(ValueError):
         grade.write_csv(p, ["a.RW2", "b.RW2"], [stats(np.zeros((2, 2)), np.ones(2))])
+
+
+@pytest.mark.parametrize("name", ["border", "border_width"])
+def test_measure_passes_the_border_under_either_photutils_name(monkeypatch, name):
+    """photutils 3.2 renamed find_peaks' border_width to border (the old name warns, and goes in 4.0); >= 2.3 is
+    supported, so measure passes whichever name the installed photutils takes: stamp_px + 1 (8 + 1)."""
+    pytest.importorskip("photutils")
+    import photutils.detection as det
+
+    got = {}
+
+    def new(data, threshold, box_size=3, border=None):
+        got["border"] = border
+
+    def old(data, threshold, box_size=3, border_width=None):
+        got["border_width"] = border_width
+
+    monkeypatch.setattr(det, "find_peaks", new if name == "border" else old)
+    grade.measure(star_field()[0])  # no peaks from the fake: a frame without stars, no warning
+    assert got == {name: 9}

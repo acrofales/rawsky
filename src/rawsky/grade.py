@@ -90,6 +90,7 @@ night in ``tests/data/grade`` was graded with, which `judge` reproduces exactly.
 """
 
 import csv
+import inspect
 import warnings
 from dataclasses import dataclass
 from enum import StrEnum
@@ -424,10 +425,12 @@ def measure(image, *, saturated=None, dark=None, exclude=None, settings: Measure
     s = g - bg
     sigma = float(mad_std(s[::SKY_SIGMA_STEP, ::SKY_SIGMA_STEP]))
     half = st.stamp_px
+    # photutils 3.2 renamed border_width to border (the old name warns, and goes in 4.0); >= 2.3 is supported
+    border = "border" if "border" in inspect.signature(find_peaks).parameters else "border_width"
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", NoDetectionsWarning)  # a frame without stars: nstars 0, not a warning
         peaks = find_peaks(ndi.gaussian_filter(s, DETECT_SMOOTH_PX), st.detect_sigma * sigma, box_size=st.peak_box,
-                           border_width=half + 1)
+                           **{border: half + 1})
     xs = np.asarray(peaks["x_peak"]) if peaks is not None else np.zeros(0, int)
     ys = np.asarray(peaks["y_peak"]) if peaks is not None else np.zeros(0, int)
     if len(xs) > 1:

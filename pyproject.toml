@@ -74,4 +74,6 @@ only-include = ["src", "tests", "docs", "examples", "LICENSE", "README.md", "CIT
 packages = ["src/rawsky"]
 
 [tool.pytest.ini_options]
+# Every warning fails a test, in CI too: a deprecation in a new dependency release shows here, not first on a user's screen.
+filterwarnings = ["error"]
 markers = ["siril: needs a Siril install (RAWSKY_SIRIL)", "slow: takes 2 s or more; skip with -m \"not slow\" while working, CI runs them"]
