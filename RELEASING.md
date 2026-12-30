@@ -48,11 +48,6 @@ Steps 1 and 2 need the `dev` extra installed (`pip install -e ".[dev]"`, which b
    from the branch `gh-pages`, folder `/ (root)`). A clean checkout matters: sphinx-gallery reuses an example's old
    figures when its source has not changed.
 
-The first release (0.1.0) runs in another order: merge the release PR, publish the docs from `origin/main` (step 3
-with `origin/main` for `vX.Y.Z`), then tag that same commit, `git tag v0.1.0 <commit the docs were built from>`, and
-push the tag (step 2). The version is already set, so step 1 is skipped. The docs are built first
-so the Documentation link on PyPI works from the start.
-
 PyPI publishes through a trusted publisher, set on PyPI under project `rawsky`, Publishing: owner `andrew-koster`,
 repository `rawsky`, workflow `release.yml`, environment `pypi`. The repository needs that environment (Settings,
 Environments, `pypi`: deployments only from tags `v*`, the maintainer as required reviewer).
