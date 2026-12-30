@@ -1,7 +1,8 @@
 name: release
 # On a version tag (set on main after the release PR merges, see CONTRIBUTING): build, check, publish to PyPI.
 # Trusted publishing: PyPI accepts the upload because it comes from this workflow and environment; no token is stored.
-# One-time setup on PyPI: a pending trusted publisher (first release) for andrew-koster/rawsky, workflow release.yml, environment pypi.
+# PyPI's trusted publisher for this: owner andrew-koster, repository rawsky, workflow release.yml, environment pypi.
+# PyPI matches the owner's name: after renaming the account or the repository, change the publisher on PyPI.
 on:
   push:
     tags: ["v*"]

@@ -72,9 +72,13 @@ Steps 1 and 2 need the `dev` extra installed (`pip install -e ".[dev]"`, which b
 
 The first release (0.1.0) runs in another order: merge the release PR, publish the docs from `origin/main` (step 3
 with `origin/main` for `vX.Y.Z`), then tag that same commit, `git tag v0.1.0 <commit the docs were built from>`, and
-push the tag (step 2). The version is already set, so step 1 is skipped. PyPI needs a
-*pending* trusted publisher before the first upload (PyPI account, Publishing: project `rawsky`, owner `andrew-koster`,
-repository `rawsky`, workflow `release.yml`, environment `pypi`). The repository needs that environment (Settings,
+push the tag (step 2). The version is already set, so step 1 is skipped.
+
+PyPI publishes through a trusted publisher, set on PyPI under project `rawsky`, Publishing: owner `andrew-koster`,
+repository `rawsky`, workflow `release.yml`, environment `pypi`. (0.1.0 went out through a *pending* publisher, made
+before the first upload, under the account's old name `acrofales`.) PyPI matches the owner's name as well as its ID,
+so renaming the GitHub account, or the repository, breaks publishing with `invalid-publisher` until the publisher on
+PyPI is changed to the new name. The repository needs that environment (Settings,
 Environments, `pypi`: deployments only from tags `v*`, the maintainer as required reviewer). And the docs are built
 first so the Documentation link on PyPI works from the start.
 
