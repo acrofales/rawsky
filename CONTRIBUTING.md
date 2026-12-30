@@ -75,8 +75,7 @@ with `origin/main` for `vX.Y.Z`), then tag that same commit, `git tag v0.1.0 <co
 push the tag (step 2). The version is already set, so step 1 is skipped.
 
 PyPI publishes through a trusted publisher, set on PyPI under project `rawsky`, Publishing: owner `andrew-koster`,
-repository `rawsky`, workflow `release.yml`, environment `pypi`. (0.1.0 went out through a *pending* publisher, made
-before the first upload, under the account's old name `acrofales`.) PyPI matches the owner's name as well as its ID,
+repository `rawsky`, workflow `release.yml`, environment `pypi`. PyPI matches the owner's name as well as its ID,
 so renaming the GitHub account, or the repository, breaks publishing with `invalid-publisher` until the publisher on
 PyPI is changed to the new name. The repository needs that environment (Settings,
 Environments, `pypi`: deployments only from tags `v*`, the maintainer as required reviewer). And the docs are built
