@@ -103,7 +103,7 @@ The :doc:`gallery <auto_examples/index>` shows this and the other corrections wi
 Building these pages
 --------------------
 
-From a clone of the repository (https://github.com/acrofales/rawsky):
+From a clone of the repository (https://github.com/andrew-koster/rawsky):
 
 .. code-block:: text
 

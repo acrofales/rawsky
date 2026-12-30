@@ -32,7 +32,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-DATA_URL = "https://github.com/acrofales/rawsky/releases/download/data-v1/"
+DATA_URL = "https://github.com/andrew-koster/rawsky/releases/download/data-v1/"
 """Where the zips are: the rawsky release that holds the example data."""
 # One line per dataset, ``<name>.zip <sha256>``; ``#`` starts a comment. A comment, not a docstring: autodoc would
 # print the installed path on the docs site.

@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/acrofales/rawsky/main/docs/_static/rawsky-hex.png" alt="rawsky logo" width="180" align="right">
+<img src="https://raw.githubusercontent.com/andrew-koster/rawsky/main/docs/_static/rawsky-hex.png" alt="rawsky logo" width="180" align="right">
 
 # rawsky
 
@@ -103,7 +103,7 @@ siril.write_fits("m_db_pp_light_00001.fit", masked, header, expect_zeros=True)
 ## Documentation
 
 A quickstart, a gallery of worked examples on small real datasets, one guide per
-problem, a glossary and the API reference: https://acrofales.github.io/rawsky/. To build them yourself, in a clone of
+problem, a glossary and the API reference: https://andrew-koster.github.io/rawsky/. To build them yourself, in a clone of
 the repository:
 
 ```
