@@ -12,7 +12,7 @@ jobs:
             floors: "numpy==2.0.* astropy==6.1.* photutils==2.3.* scipy==1.13.*"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       # pinned: golden literals depend on this OpenCV build
