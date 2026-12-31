@@ -611,9 +611,10 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     An earlier check against a merge of the recipes' own night stacks (unscaled subs weighted by 1 / (FWHM^2 x sigma^2),
     3-sigma clipped) read 0.30, 0.69 and 0.011 against weigh's 0.32, 0.67 and 0.014. The clear nights' gap came from
     weighing every 4th-5th sub only. On 26 Dec, the only night whose transparency varied much (0.59-0.97), those
-    unscaled weights reach 0.946 of weigh's depth; the rest depends on how the stacks' noise is read: the same three
-    stacks give 26 Dec 0.011 by that merge's estimate and 0.017 by `measure`'s sigma, which on a deep stack is mostly
-    nebula. A merge's shares are no sharper test of the weights than that. Scaling 26 Dec's stack by a fit to the
+    unscaled weights reach 0.946 of weigh's depth, so weigh predicts 0.013 for that stack; the rest was how the stacks'
+    noise was read. The same three stacks give 26 Dec 0.011 by that merge's estimate and 0.017 by `measure`'s sigma,
+    which on a deep stack is mostly nebula; read on the emptiest sky every sub covers, they give 0.31, 0.67 and 0.015.
+    Scaling 26 Dec's stack by a fit to the
     nebula's brightness instead of its stars read its light 2.3x too bright.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
