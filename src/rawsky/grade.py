@@ -561,6 +561,9 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     reference's, is the weight: half the starlight or twice the noise makes a quarter of a reference sub, and a
     clouded-out sub (transparency 0) weighs nothing.
 
+    Measure every sub's transparency and sigma against one reference sub, the same one for every night to be compared.
+    Within one stack the choice cancels (it scales every weight alike); it sets the unit, which makes nights comparable.
+
     Other ISO or exposure: the weight has no units, so subs of another ISO compare directly, and that ISO's read noise
     shows up through their measured sigma. A longer exposure gathers more light (flux x t, sky noise x sqrt(t)), and its
     weight grows as t, which is its real worth. Against a reference of another exposure, though, `transparency` is no
