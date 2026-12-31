@@ -609,9 +609,8 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     `weigh` function, and measured again independently using weights extracted from the noise of a stack made with
     them, agreed to within 0.012 (0.301 against 0.289 at worst).
 
-    The same M42 nights show what it is for: the merge as first made gave the moonlit 26 Dec 5 % of the total, which
-    looked worth stacking. weigh gave 1.4 %, and the gap traced to the merge's scale, a fit to the nebula's brightness
-    that read 26 Dec's light 2.3x too bright. At 1.4 %, those 41 subs are not worth the effort.
+    The same M42 nights show what it is for: it was unclear whether the moonlit 26 Dec subs were worth stacking. weigh
+    put their contribution at 1.4 % of the three nights' depth, which is not worth the effort.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
