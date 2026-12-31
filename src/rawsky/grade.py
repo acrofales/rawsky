@@ -75,6 +75,13 @@ subs of a clear night (10 Dec 2026, 0.87 to 1.00), the ratio of the two within 0
 of a cloudy one (Ager, Nov 2026, 0.28 to 1.00), correlation 0.9997, robust spread 0.36 %, one sub 8.8 % high. The one
 sub the frozen measure left out matched nothing here either (NaN).
 
+`weigh` turns transparency and sky noise into each sub's worth to a stack, counted in reference subs: (transparency x
+reference sigma / sigma)^2, the inverse variance of the sub once scaled to the reference sub's light. Their sum is a
+stack's depth, so a night, or the subs a grading keeps, can be valued before stacking, and nights of another ISO or
+exposure compare as long as one reference sub serves them all. It assumes sky-limited faint detail and says nothing
+about sharpness. Measured outside the test suite on three M42 nights: their shares of the depth matched a noise-weighted
+merge of their stacks to within 0.02 (details in `weigh`).
+
 Usage
 -----
 >>> rules = GradeRules(soft=1.30, defocused=1.6, cloud_hfr=3.0, cloud_stars=0.05, thin_stars=0.35,
@@ -554,7 +561,8 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
 
     The sum of a stack's weights is its depth: a weighted mean has the reference sub's noise over sqrt(sum), and a
     night's share of a merge is its sum over the total. Measured against the same reference sub, nights compare
-    before any stacking. An unmeasured transparency (NaN) gives a NaN weight; `np.nansum` leaves it out.
+    before any stacking. An unmeasured transparency or sigma (NaN) gives a NaN weight; `np.nansum` leaves it out.
+    A zero, negative or infinite sigma raises ValueError.
 
     Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise; it says nothing about
     sharpness (`judge` and `layer` choose which subs go in).
@@ -576,6 +584,9 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     _check.one_length(transparency=t, sigma=sigma)
     if not (np.isfinite(reference_sigma) and reference_sigma > 0):
         raise ValueError(f"reference_sigma must be a positive noise, got {reference_sigma}")
+    bad = ~np.isnan(sigma) & ~(np.isfinite(sigma) & (sigma > 0))
+    if bad.any():
+        raise ValueError(f"each sub's sigma must be a positive noise (NaN when unmeasured), got {sigma[bad][0]} for sub {np.flatnonzero(bad)[0]}")
     return (t * reference_sigma / sigma) ** 2
 
 

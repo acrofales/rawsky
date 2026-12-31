@@ -567,3 +567,15 @@ def test_weigh_needs_a_reference_noise(ref):
 def test_weigh_rejects_mismatched_lengths():
     with pytest.raises(ValueError, match="transparency, sigma"):
         grade.weigh([1.0, 1.0], [1.0], reference_sigma=1.0)
+
+
+@pytest.mark.parametrize("sigma", [0.0, -2.0, np.inf])
+def test_weigh_needs_each_sub_noise_positive(sigma):
+    """A sub's sky noise is positive: zero would weigh infinitely, a negative one would pass as positive once squared."""
+    with pytest.raises(ValueError, match="sigma"):
+        grade.weigh([1.0, 1.0], [2.0, sigma], reference_sigma=2.0)
+
+
+def test_weigh_leaves_a_sub_without_noise_unknown():
+    w = grade.weigh([1.0, 1.0], [2.0, np.nan], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
