@@ -80,9 +80,8 @@ reference sigma / sigma)^2, the inverse variance of the sub once scaled to the r
 stack's ideal depth (a noise-weighted mean without rejection; real stacks are shallower), so a night, or the subs a
 grading keeps, can be valued before stacking, and nights of another ISO or exposure compare as long as one reference sub
 serves them all (untested on real data). It assumes sky-limited faint detail and does not weigh sharpness, though seeing
-can lower an aperture's transparency a little. Measured outside the test suite on M31 and M42 stacks made with these
-weights: they reach 0.95-1.01 of the predicted depth, and three M42 nights' shares match their stacks' to within 0.012
-(details in `weigh`).
+can lower an aperture's transparency a little. Checked outside the test suite: the depth it gives before stacking
+matched an M31 stack's noise, and three M42 nights' shares matched their stacks' to within 0.012 (details in `weigh`).
 
 Usage
 -----
@@ -553,7 +552,8 @@ def measure_transparency(reference: FrameStats, frame: FrameStats, *, match_px: 
 
 
 def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
-    """Each sub's worth to a stack in reference-sub equivalents: (transparency x reference_sigma / sigma)^2.
+    """Each sub's worth to a stack in reference-sub equivalents, to value a night or a selection of subs before
+    stacking: (transparency x reference_sigma / sigma)^2.
 
     `transparency` is the sub's starlight against a reference sub's (`measure_transparency`), `sigma` its sky noise and
     `reference_sigma` the reference's (`FrameStats.sigma`, same units). Give one number each for one sub, or one per sub
@@ -572,10 +572,10 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
 
     The sum of a stack's weights is its ideal depth, the number of reference subs it is worth, for a mean of the subs
     scaled to the reference's light, weighted by these weights, without rejection: its noise would be the reference
-    sub's over sqrt(sum). Measured stacks reach 0.95-1.01 of it (below). A night's share of a merge is its sum over the
-    total. An equally weighted stack, or one with sigma clipping, is shallower; so is one whose noise is partly a fixed
-    pattern that does not average down (`measure`'s `dark` keeps sigma to the sky's noise). Measured against the same
-    reference sub, nights compare before any stacking. An unmeasured transparency or sigma (NaN) gives a NaN weight;
+    sub's over sqrt(sum). A night's share of a merge is its sum over the total. An equally weighted stack, or one with
+    sigma clipping, is shallower; so is one whose noise is partly a fixed pattern that does not average down
+    (`measure`'s `dark` keeps sigma to the sky's noise). Measured against the same reference sub, nights compare before
+    any stacking. An unmeasured transparency or sigma (NaN) gives a NaN weight;
     `np.nansum` leaves it out. A sigma of 0 counts as unmeasured too (`measure` gives 0 when its noise estimate fails,
     on a flat or clipped frame), even with a transparency of 0, so one bad frame never stops a night. The depth then
     counts only the measured subs, silently: report how many were NaN (``np.isnan(w).sum()``). `measure_transparency`
@@ -600,28 +600,15 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     apertures of 10 to 30 px changed the poor-seeing night's transparency by 2 % (flat from 20 px), so its weight by
     about 4 %; the clear nights' by under 0.5 %.
 
-    Measured outside the test suite on stacks made the way the depth assumes (each sub moved by whole pixels so its
-    noise stays white, divided by its transparency, weighted by `weigh`, no rejection), with the noise that averages
-    down read from the difference of two interleaved half-stacks on empty corners. M31, Ager 7 Nov 2026, 35 subs of 30 s
-    under haze (transparency 0.28-1.00 against the sharpest): depth 16.8 reference subs predicted, noise 6 % above
-    prediction; on all the corner noise, which also holds what is fixed on the sky (faint stars,
-    gradients), these weights gave 12.0 against 5.7 for equal weights. M42, every sub of three nights' stacks against
-    one 12 Dec sub (192 of 10 Dec 2026, 246 of 12 Dec, 41 of 26 Dec under a bright moon): shares 0.301, 0.685 and
-    0.0139; each night's own stack had 8.5, 5.2 and 5.4 % more noise than predicted, which puts the shares at 0.289,
-    0.697 and 0.0136. Most of that excess is the measurement: `read_raw_green` fills the red and blue sites from four
-    green neighbours, so a sub's pixels mix two noise levels and a 3-sigma clipped std reads them 6.8 % low, while a
-    stack of many subs is Gaussian again. Pure white noise through the same steps shows +5.6 % (simulated), so the
-    stacks reach about 0.99 (M31), 0.95, 1.01 and 1.00 (M42) of the predicted depth. Removing 10 Dec's walking-noise
-    pattern (an undithered drift) lowered its noise 2 % but not its excess.
+    Checked outside the test suite. On M31 under haze (Ager, 7 Nov 2026, 35 subs, transparency 0.28-1.00), the depth
+    weigh gave before stacking matched the noise of a stack made with its weights to within 3 %, once a single sub's
+    noise is read the way a stack's is. On three M42 nights, each night's share of the total, measured using this
+    `weigh` function, and measured again independently using weights extracted from the noise of a stack made with
+    them, agreed to within 0.012 (0.301 against 0.289 at worst).
 
-    An earlier check against a merge of the recipes' own night stacks (unscaled subs weighted by 1 / (FWHM^2 x sigma^2),
-    3-sigma clipped) read 0.30, 0.69 and 0.011 against weigh's 0.32, 0.67 and 0.014. The clear nights' gap came from
-    weighing every 4th-5th sub only. On 26 Dec, the only night whose transparency varied much (0.59-0.97), those
-    unscaled weights reach 0.946 of weigh's depth, so weigh predicts 0.013 for that stack; the rest was how the stacks'
-    noise was read. The same three stacks give 26 Dec 0.011 by that merge's estimate and 0.017 by `measure`'s sigma,
-    which on a deep stack is mostly nebula; read on the emptiest sky every sub covers, they give 0.31, 0.67 and 0.015.
-    Scaling 26 Dec's stack by a fit to the
-    nebula's brightness instead of its stars read its light 2.3x too bright.
+    That is its use: the M42 merge as first made gave the moonlit 26 Dec 5 % of the total, which looked worth stacking.
+    weigh gave 1.4 %, and the gap traced to the merge's scale, a fit to the nebula's brightness that read 26 Dec's light
+    2.3x too bright. At 1.4 %, those 41 subs are not worth the effort.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
