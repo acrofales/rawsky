@@ -287,7 +287,7 @@ to cloud by comparing its stars' brightness with a reference sub's, and :func:`~
 reference subs, so nights compare before stacking. It is the weight Siril's noise weighting means to give subs scaled
 by :func:`rawsky.transparency.scales`, with the default additive normalisation (``-norm=add``): on one hazy M31 night
 the two agreed to 1.8 % before registration. Siril measures the noise after registration, which lowers it unevenly,
-so its own weights cost that stack about 5 % of its depth.
+so its own weights may cost the stack depth.
 
 **Example.** :ref:`sphx_glr_auto_examples_plot_grade.py` grades another night of M42 (10 Dec 2026, 20 s subs): each sub's star size, star
 count and elongation through the night, which subs are rejected and why, and one star in the sharpest, the softest
