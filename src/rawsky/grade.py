@@ -81,7 +81,7 @@ stack's ideal depth (a noise-weighted mean without rejection; real stacks are sh
 grading keeps, can be valued before stacking, and nights of another ISO or exposure compare as long as one reference sub
 serves them all (untested on real data). It assumes sky-limited faint detail and does not weigh sharpness, though seeing
 can lower an aperture's transparency a little. Measured outside the test suite on M31 and M42 stacks made with these
-weights: they reach 0.85-0.90 of the predicted depth, and three M42 nights' shares match their stacks' to within 0.012
+weights: they reach 0.95-1.01 of the predicted depth, and three M42 nights' shares match their stacks' to within 0.012
 (details in `weigh`).
 
 Usage
@@ -569,7 +569,7 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
 
     The sum of a stack's weights is its ideal depth, the number of reference subs it is worth, for a mean of the subs
     scaled to the reference's light, weighted by these weights, without rejection: its noise would be the reference
-    sub's over sqrt(sum). Measured stacks reach 0.85-0.90 of it (below). A night's share of a merge is its sum over the
+    sub's over sqrt(sum). Measured stacks reach 0.95-1.01 of it (below). A night's share of a merge is its sum over the
     total. An equally weighted stack, or one with sigma clipping, is shallower; so is one whose noise is partly a fixed
     pattern that does not average down (`measure`'s `dark` keeps sigma to the sky's noise). Measured against the same
     reference sub, nights compare before any stacking. An unmeasured transparency or sigma (NaN) gives a NaN weight;
@@ -601,12 +601,15 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     noise stays white, divided by its transparency, weighted by `weigh`, no rejection), with the noise that averages
     down read from the difference of two interleaved half-stacks on empty corners. M31, Ager 7 Nov 2026, 35 subs of 30 s
     under haze (transparency 0.28-1.00 against the sharpest): depth 16.8 reference subs predicted, noise 6 % above
-    prediction, so about 0.88 of it; on all the corner noise, which also holds what is fixed on the sky (faint stars,
+    prediction; on all the corner noise, which also holds what is fixed on the sky (faint stars,
     gradients), these weights gave 12.0 against 5.7 for equal weights. M42, every sub of three nights' stacks against
     one 12 Dec sub (192 of 10 Dec 2026, 246 of 12 Dec, 41 of 26 Dec under a bright moon): shares 0.301, 0.685 and
-    0.0139, and each night's own stack reached 0.85, 0.90 and 0.90 of its predicted depth, which puts the shares at
-    0.289, 0.697 and 0.0136. The 5-8 % of noise above prediction is the same on every night and both targets: likely a
-    fixed pattern or noise correlated between pixels.
+    0.0139; each night's own stack had 8.5, 5.2 and 5.4 % more noise than predicted, which puts the shares at 0.289,
+    0.697 and 0.0136. Most of that excess is the measurement: `read_raw_green` fills the red and blue sites from four
+    green neighbours, so a sub's pixels mix two noise levels and a 3-sigma clipped std reads them 6.8 % low, while a
+    stack of many subs is Gaussian again. Pure white noise through the same steps shows +5.6 % (simulated), so the
+    stacks reach about 0.99 (M31), 0.95, 1.01 and 1.00 (M42) of the predicted depth. Removing 10 Dec's walking-noise
+    pattern (an undithered drift) lowered its noise 2 % but not its excess.
 
     An earlier check against a merge of the recipes' own night stacks (unscaled subs weighted by 1 / (FWHM^2 x sigma^2),
     3-sigma clipped) read 0.30, 0.69 and 0.011 against weigh's 0.32, 0.67 and 0.014. The clear nights' gap came from
