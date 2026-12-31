@@ -589,10 +589,11 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     of the scaled sub), the stacking path the guide recommends: on M31 (below), Siril's noise of the calibrated, scaled
     subs before registration gave weights within 1.8 % of these. Siril weighs the registered subs, though, and
     interpolation lowers each sub's noise by 0-36 % with its sub-pixel shift (the reference not at all), so the weights
-    its stack used scattered 18 % against these, which may cost it depth. Use the same reference sub for both. This holds with `siril.stack_command`'s default
-    additive normalisation (``-norm=add``); ``-norm=addscale`` rescales each sub by its own spread, and the noise
-    weights are then no longer these. `measure_transparency` matches stars between unregistered subs from `measure`;
-    `transparency.measure(...).rel` does the same on subs Siril has registered, so either can supply `transparency`.
+    its stack used scattered 18 % against these, which may cost it depth. Use the same reference sub for both. This
+    holds with `siril.stack_command`'s default additive normalisation (``-norm=add``); ``-norm=addscale`` rescales each
+    sub by its own spread, and the noise weights are then no longer these. `measure_transparency` matches stars between
+    unregistered subs from `measure`; `transparency.measure(...).rel` does the same on subs Siril has registered, so
+    either can supply `transparency`.
 
     Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise. `measure`'s sigma is the
     noise of the whole frame after its background is removed, so a bright target's own light and structure enter it; on
