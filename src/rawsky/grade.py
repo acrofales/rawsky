@@ -604,13 +604,13 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     about 4 %; the clear nights' by under 0.5 %.
 
     Sanity checks, outside the test suite. M31 under haze (Ager, 7 Nov 2026, 35 subs, transparency 0.28-1.00): Siril's
-    noise weights for the same subs, scaled by `transparency.scales` and read before registration, matched weigh's to
-    within 1.8 % (correlation 0.9992). Three M42 nights: each night's share of the total, measured using this
+    noise weights for the same subs, scaled by `transparency.scales` and read before registration, matched `weigh`'s
+    to within 1.8 % (correlation 0.9992). Three M42 nights: each night's share of the total, measured using this
     `weigh` function, and measured again independently using weights extracted from the noise of a stack made with
     them, agreed to within 0.012 (0.301 against 0.289 at worst).
 
-    The same M42 nights show what it is for: it was unclear whether the moonlit 26 Dec subs were worth stacking. weigh
-    put their contribution at 1.4 % of the three nights' depth, which is not worth the effort.
+    The same M42 nights show what it is for: it was unclear whether the moonlit 26 Dec subs were worth stacking.
+    `weigh` put their contribution at 1.4 % of the three nights' depth, which is not worth the effort.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
