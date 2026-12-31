@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**08:46.065** total execution time for 7 files **from auto_examples**:
+**45:34.847** total execution time for 7 files **from auto_examples**:
 
 .. container::
 
@@ -32,24 +32,24 @@ Computation times
    * - Example
      - Time
      - Mem (MB)
-   * - :ref:`sphx_glr_auto_examples_plot_double_cluster.py` (``plot_double_cluster.py``)
-     - 02:18.562
+   * - :ref:`sphx_glr_auto_examples_plot_horsehead.py` (``plot_horsehead.py``)
+     - 17:16.281
      - 0.0
    * - :ref:`sphx_glr_auto_examples_plot_grade.py` (``plot_grade.py``)
-     - 02:15.215
+     - 14:02.012
      - 0.0
-   * - :ref:`sphx_glr_auto_examples_plot_m42.py` (``plot_m42.py``)
-     - 02:13.532
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_plot_pleiades.py` (``plot_pleiades.py``)
-     - 01:02.991
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_plot_horsehead.py` (``plot_horsehead.py``)
-     - 00:36.849
+   * - :ref:`sphx_glr_auto_examples_plot_double_cluster.py` (``plot_double_cluster.py``)
+     - 03:54.924
      - 0.0
    * - :ref:`sphx_glr_auto_examples_plot_m42_hdr.py` (``plot_m42_hdr.py``)
-     - 00:11.511
+     - 03:39.901
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_plot_m42.py` (``plot_m42.py``)
+     - 02:45.306
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_plot_pleiades.py` (``plot_pleiades.py``)
+     - 02:13.717
      - 0.0
    * - :ref:`sphx_glr_auto_examples_plot_m33.py` (``plot_m33.py``)
-     - 00:07.404
+     - 01:42.706
      - 0.0
