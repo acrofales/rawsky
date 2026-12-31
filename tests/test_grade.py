@@ -569,9 +569,9 @@ def test_weigh_rejects_mismatched_lengths():
         grade.weigh([1.0, 1.0], [1.0], reference_sigma=1.0)
 
 
-@pytest.mark.parametrize("sigma", [0.0, -2.0, np.inf])
+@pytest.mark.parametrize("sigma", [-2.0, np.inf])
 def test_weigh_needs_each_sub_noise_positive(sigma):
-    """A sub's sky noise is positive: zero would weigh infinitely, a negative one would pass as positive once squared."""
+    """A negative sky noise would pass as positive once squared; an infinite one is no measurement."""
     with pytest.raises(ValueError, match="sigma"):
         grade.weigh([1.0, 1.0], [2.0, sigma], reference_sigma=2.0)
 
@@ -610,3 +610,14 @@ def test_weigh_leaves_an_unmeasured_sub_unknown_whatever_its_noise():
 def test_weigh_grows_with_exposure():
     """Twice the exposure: twice the starlight, sqrt(2) the sky noise, so twice the weight."""
     np.testing.assert_allclose(grade.weigh([2.0], [np.sqrt(2.0)], reference_sigma=1.0), [2.0])
+
+
+def test_weigh_counts_a_zero_noise_as_unmeasured():
+    """measure gives sigma 0 when its noise estimate fails (a flat or clipped frame): that sub is unknown, not an error."""
+    w = grade.weigh([1.0, 0.9], [2.0, 0.0], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
+
+
+def test_weigh_needs_one_value_per_sub():
+    with pytest.raises(ValueError, match="one value per sub"):
+        grade.weigh([[1.0, 0.5]], [[2.0, 2.0]], reference_sigma=2.0)
