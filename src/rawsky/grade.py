@@ -80,8 +80,9 @@ reference sigma / sigma)^2, the inverse variance of the sub once scaled to the r
 stack's ideal depth (a noise-weighted mean without rejection; real stacks are shallower), so a night, or the subs a
 grading keeps, can be valued before stacking, and nights of another ISO or exposure compare as long as one reference sub
 serves them all (untested on real data). It assumes sky-limited faint detail and does not weigh sharpness, though seeing
-can lower an aperture's transparency a little. Checked outside the test suite: the depth it gives before stacking
-matched an M31 stack's noise, and three M42 nights' shares matched their stacks' to within 0.012 (details in `weigh`).
+can lower an aperture's transparency a little. Sanity checks outside the test suite: on a hazy M31 night it matched
+Siril's noise weights read before registration to 1.8 %, and three M42 nights' shares matched their stacks' to within
+0.012 (details in `weigh`).
 
 Usage
 -----
@@ -584,10 +585,12 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     negative or infinite transparency, a negative or infinite sigma, input that is not one value per sub, or a
     reference_sigma that is not one positive number raises ValueError.
 
-    In principle it is proportional to the weight Siril's ``-weight=noise`` gives subs already scaled by
-    `transparency.scales` (1 / sigma^2 of the scaled sub), the stacking path the guide recommends, as long as Siril's
-    noise estimate (on calibrated, registered data) is a fixed multiple of this sigma (raw green) for every sub; not yet
-    checked against a Siril stack. Use the same reference sub for both. This holds with `siril.stack_command`'s default
+    It is the weight Siril's ``-weight=noise`` means to give subs already scaled by `transparency.scales` (1 / sigma^2
+    of the scaled sub), the stacking path the guide recommends: on M31 (below), Siril's noise of the calibrated, scaled
+    subs before registration gave weights within 1.8 % of these. Siril weighs the registered subs, though, and
+    interpolation lowers each sub's noise by 0-36 % with its sub-pixel shift (the reference not at all), so the weights
+    its stack used scattered 18 % against these and cost it about 5 % of its depth. Use the same reference sub for
+    both. This holds with `siril.stack_command`'s default
     additive normalisation (``-norm=add``); ``-norm=addscale`` rescales each sub by its own spread, and the noise
     weights are then no longer these. `measure_transparency` matches stars between unregistered subs from `measure`;
     `transparency.measure(...).rel` does the same on subs Siril has registered, so either can supply `transparency`.
@@ -600,15 +603,15 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     apertures of 10 to 30 px changed the poor-seeing night's transparency by 2 % (flat from 20 px), so its weight by
     about 4 %; the clear nights' by under 0.5 %.
 
-    Checked outside the test suite. On M31 under haze (Ager, 7 Nov 2026, 35 subs, transparency 0.28-1.00), the depth
-    weigh gave before stacking matched the noise of a stack made with its weights to within 3 %, once a single sub's
-    noise is read the way a stack's is. On three M42 nights, each night's share of the total, measured using this
+    Sanity checks, outside the test suite. M31 under haze (Ager, 7 Nov 2026, 35 subs, transparency 0.28-1.00): Siril's
+    noise weights for the same subs, scaled by `transparency.scales` and read before registration, matched weigh's to
+    within 1.8 % (correlation 0.9992). Three M42 nights: each night's share of the total, measured using this
     `weigh` function, and measured again independently using weights extracted from the noise of a stack made with
     them, agreed to within 0.012 (0.301 against 0.289 at worst).
 
-    That is its use: the M42 merge as first made gave the moonlit 26 Dec 5 % of the total, which looked worth stacking.
-    weigh gave 1.4 %, and the gap traced to the merge's scale, a fit to the nebula's brightness that read 26 Dec's light
-    2.3x too bright. At 1.4 %, those 41 subs are not worth the effort.
+    The same M42 nights show what it is for: the merge as first made gave the moonlit 26 Dec 5 % of the total, which
+    looked worth stacking. weigh gave 1.4 %, and the gap traced to the merge's scale, a fit to the nebula's brightness
+    that read 26 Dec's light 2.3x too bright. At 1.4 %, those 41 subs are not worth the effort.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
