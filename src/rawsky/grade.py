@@ -81,8 +81,8 @@ stack's ideal depth (a noise-weighted mean without rejection; real stacks are sh
 grading keeps, can be valued before stacking, and nights of another ISO or exposure compare as long as one reference sub
 serves them all (untested on real data). It assumes sky-limited faint detail and does not weigh sharpness, though seeing
 can lower an aperture's transparency a little. Measured outside the test suite on three M42 nights: against a
-noise-weighted merge of their stacks, the two clear nights' ratio is 10 % off (0.48 against 0.43) and the poor night's
-share 27 % high (0.014 against 0.011), both unexplained (details in `weigh`).
+noise-weighted merge of their stacks, the two clear nights' ratio is about 10 % off (0.48 against 0.43) and the poor
+night's share about 25 % high (0.014 against 0.011), both unexplained (details in `weigh`).
 
 Usage
 -----
@@ -574,10 +574,13 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     shallower; so is one whose noise is partly a fixed pattern that does not average down (`measure`'s `dark` keeps
     sigma to the sky's noise). Measured against the same reference sub, nights compare before any stacking. An
     unmeasured transparency or sigma (NaN) gives a NaN weight; `np.nansum` leaves it out. A sigma of 0 counts as
-    unmeasured too (`measure` gives 0 when its noise estimate fails, on a flat or clipped frame), and so does any sub
-    without a transparency, so one bad frame never stops a night. A negative or infinite transparency, a negative or
-    infinite sigma, input that is not one value per sub, or a reference_sigma that is not one positive number raises
-    ValueError.
+    unmeasured too (`measure` gives 0 when its noise estimate fails, on a flat or clipped frame), even with a
+    transparency of 0, so one bad frame never stops a night. The depth then counts only the measured subs, silently:
+    report how many were NaN (``np.isnan(w).sum()``). `measure_transparency` gives NaN when too few stars match the
+    reference, so a night framed differently from the reference's night (another framing, a meridian flip) may come out
+    mostly NaN, and its nansum of 0 then means unmeasured, not worthless. A negative or infinite transparency, a
+    negative or infinite sigma, input that is not one value per sub, or a reference_sigma that is not one positive
+    number raises ValueError.
 
     In principle it is proportional to the weight Siril's ``-weight=noise`` gives subs already scaled by
     `transparency.scales` (1 / sigma^2 of the scaled sub), the stacking path the guide recommends, as long as Siril's
@@ -599,16 +602,16 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     of 26 Dec, under a bright moon and poor seeing; one 12 Dec sub as the reference): shares of the depth 0.32, 0.67 and
     0.014. Those nights' stacks (the recipes' own stacker, not Siril: a two-pass 3-sigma clipped mean with each sub
     weighted by 1 / (FWHM^2 x sigma^2)), merged by their measured noise after scaling each to the reference stack's
-    light, took 0.30, 0.69 and 0.011 (the clear nights' ratio 0.48 against the merge's 0.43, 10 % off, and 26 Dec's
-    share 27 % high; neither is explained: the aperture accounts for about 4 % on 26 Dec; candidates for the rest are
-    the clipping, the stacker's FWHM weights and the nebula's light in each sub's sigma, which lowers the clear nights'
-    weights more), with the scale from the stacks' star fluxes (`measure_transparency` on the stacks: 0.611 and 0.773 of
-    12 Dec). That check uses the same aperture flux as `weigh`, so it would share a seeing bias; the aperture test above
-    bounds that bias at a few percent. The merge as first made scaled by a fit to the nebula's brightness instead, which
-    agreed for 10 Dec (0.610) but read 26 Dec's light 2.3x too bright and gave it 0.05: far more than the aperture can
-    explain. The sky noise was checked three ways (this sigma, the difference of each Bayer cell's two greens, a 2 px
-    high-pass): all three give 26 Dec the same share, 0.014, but all three keep the nebula's shot noise, so they cannot
-    rule that out.
+    light, took 0.30, 0.69 and 0.011 (the clear nights' ratio 0.48 against the merge's 0.43, about 10 % off, and 26
+    Dec's share about 25 % high, from shares rounded to two figures, which alone allow 17-38 %; neither is explained.
+    Candidates are the clipping, the stacker's FWHM weights and the nebula's light in each sub's sigma, which lowers the
+    clear nights' weights more), with the scale from the stacks' star fluxes (`measure_transparency` on the stacks:
+    0.611 and 0.773 of 12 Dec). That check uses the same aperture flux as `weigh`, so a seeing bias would mostly cancel
+    between them and cannot explain the gap; the aperture test above bounds the bias of the weight itself at a few
+    percent. The merge as first made scaled by a fit to the nebula's brightness instead, which agreed for 10 Dec (0.610)
+    but read 26 Dec's light 2.3x too bright and gave it 0.05: far more than the aperture can explain. The sky noise was
+    checked three ways (this sigma, the difference of each Bayer cell's two greens, a 2 px high-pass): all three give 26
+    Dec the same share, 0.014, but all three keep the nebula's shot noise, so they cannot rule that out.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
@@ -622,14 +625,13 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     ref = np.asarray(reference_sigma, float)
     if ref.ndim or not (np.isfinite(ref) and ref > 0):
         raise ValueError(f"reference_sigma must be one positive noise, got {reference_sigma}")
-    sigma = np.where((sigma == 0) | np.isnan(t), np.nan, sigma)  # a failed noise estimate, or no transparency: unknown
-    sigma_ok = np.isfinite(sigma) & (sigma > 0)
-    checks = (("transparency", t, np.isfinite(t) & (t >= 0)), ("sigma", sigma, sigma_ok))
+    checks = (("transparency", t, np.isfinite(t) & (t >= 0)), ("sigma", sigma, np.isfinite(sigma) & (sigma >= 0)))
     for name, v, ok in checks:
         bad = ~np.isnan(v) & ~ok
         if bad.any():
             i = np.flatnonzero(bad)[0]
             raise ValueError(f"sub {i}: {name} {v[i]} is not allowed (NaN marks an unmeasured sub)")
+    sigma = np.where(sigma == 0, np.nan, sigma)  # measure's noise estimate failed: unmeasured
     return (t * float(ref) / sigma) ** 2
 
 

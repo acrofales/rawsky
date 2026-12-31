@@ -601,10 +601,11 @@ def test_weigh_needs_one_reference_noise():
         grade.weigh([1.0], [1.0], reference_sigma=np.array([1.0, 2.0]))
 
 
-def test_weigh_leaves_an_unmeasured_sub_unknown_whatever_its_noise():
-    """measure can give sigma 0 on a flat or clipped frame; with no transparency either, that sub is just unknown."""
-    w = grade.weigh([1.0, np.nan], [2.0, 0.0], reference_sigma=2.0)
-    assert w[0] == 1.0 and np.isnan(w[1])
+@pytest.mark.parametrize("sigma", [-2.0, np.inf])
+def test_weigh_refuses_a_bad_noise_even_without_transparency(sigma):
+    """A negative or infinite sigma is a caller's bug whether or not the sub's transparency was measured."""
+    with pytest.raises(ValueError, match="sigma"):
+        grade.weigh([1.0, np.nan], [2.0, sigma], reference_sigma=2.0)
 
 
 def test_weigh_grows_with_exposure():
@@ -621,3 +622,8 @@ def test_weigh_counts_a_zero_noise_as_unmeasured():
 def test_weigh_needs_one_value_per_sub():
     with pytest.raises(ValueError, match="one value per sub"):
         grade.weigh([[1.0, 0.5]], [[2.0, 2.0]], reference_sigma=2.0)
+
+
+def test_weigh_counts_a_failed_noise_as_unmeasured_even_when_clouded_out():
+    w = grade.weigh([0.0], [0.0], reference_sigma=2.0)
+    assert np.isnan(w[0])
