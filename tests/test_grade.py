@@ -558,7 +558,7 @@ def test_weighted_mean_reaches_the_predicted_noise():
     assert mean.std() == pytest.approx(1 / np.sqrt(1.41), rel=0.01)
 
 
-@pytest.mark.parametrize("ref", [0.0, -1.0, np.nan])
+@pytest.mark.parametrize("ref", [0.0, -1.0, np.nan, np.inf])
 def test_weigh_needs_a_reference_noise(ref):
     with pytest.raises(ValueError, match="reference_sigma"):
         grade.weigh([1.0], [1.0], reference_sigma=ref)
@@ -579,3 +579,23 @@ def test_weigh_needs_each_sub_noise_positive(sigma):
 def test_weigh_leaves_a_sub_without_noise_unknown():
     w = grade.weigh([1.0, 1.0], [2.0, np.nan], reference_sigma=2.0)
     assert w[0] == 1.0 and np.isnan(w[1])
+
+
+@pytest.mark.parametrize("t", [-0.5, np.inf])
+def test_weigh_needs_each_transparency_finite_and_not_negative(t):
+    """A negative transparency would pass as positive once squared; an infinite one would swamp np.nansum."""
+    with pytest.raises(ValueError, match="transparency"):
+        grade.weigh([1.0, t], [2.0, 2.0], reference_sigma=2.0)
+
+
+def test_weigh_gives_a_clouded_out_sub_no_weight():
+    np.testing.assert_array_equal(grade.weigh([0.0], [2.0], reference_sigma=2.0), [0.0])
+
+
+def test_weigh_takes_one_sub_as_numbers():
+    np.testing.assert_allclose(grade.weigh(0.5, 2.0, reference_sigma=2.0), [0.25])
+
+
+def test_weigh_needs_one_reference_noise():
+    with pytest.raises(ValueError, match="reference_sigma"):
+        grade.weigh([1.0], [1.0], reference_sigma=np.array([1.0, 2.0]))
