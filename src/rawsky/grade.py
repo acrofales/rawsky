@@ -560,10 +560,11 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     reference's, is the weight: half the starlight or twice the noise makes a quarter of a reference sub, and a
     clouded-out sub (transparency 0) weighs nothing.
 
-    Other ISO or exposure: flux and noise both scale with the gain, so another ISO leaves the weights alone. A longer
-    exposure gathers more light (flux x t, sky noise x sqrt(t)), and its weight grows as t, which is its real worth.
-    Against a reference of another exposure, though, `transparency` is no longer the light lost to cloud (it can exceed
-    1), so do not pass those values to `judge`. Weighing across ISO or exposure is not tested on real data.
+    Other ISO or exposure: the weight has no units, so subs of another ISO compare directly, and that ISO's read noise
+    shows up through their measured sigma. A longer exposure gathers more light (flux x t, sky noise x sqrt(t)), and its
+    weight grows as t, which is its real worth. Against a reference of another exposure, though, `transparency` is no
+    longer the light lost to cloud (it can exceed 1), so do not pass those values to `judge`. Weighing across ISO or
+    exposure is not tested on real data.
 
     The sum of a stack's weights is its ideal depth, the number of reference subs it is worth, for a mean of the subs
     scaled to the reference's light, weighted by these weights, without rejection: its noise would be the reference
@@ -578,27 +579,32 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
 
     It is proportional to the weight Siril's ``-weight=noise`` gives subs already scaled by `transparency.scales` (1 /
     sigma^2 of the scaled sub), the stacking path the guide recommends; not yet checked against a Siril stack. Use the
-    same reference sub for both. `measure_transparency` matches stars between unregistered subs from `measure`;
-    `transparency.measure` does the same on registered subs, so either can supply `transparency`.
+    same reference sub for both. This holds with `siril.stack_command`'s default additive normalisation (``-norm=add``);
+    ``-norm=addscale`` rescales each sub by its own spread, and the noise weights are then no longer these.
+    `measure_transparency` matches stars between unregistered subs from `measure`; `transparency.measure(...).rel` does
+    the same on subs Siril has registered, so either can supply `transparency`.
 
-    Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise. It does not weigh sharpness
-    (`judge` and `layer` choose which subs go in), but seeing can lower the transparency read from a fixed aperture
-    (`transparency.R_AP`, 10 px) as a blurred star spreads light past it. On the three night stacks below, apertures of
-    10 to 30 px changed the poor-seeing night's transparency by 2 % (flat from 20 px), so its weight by about 4 %; the
-    clear nights' by under 0.5 %.
+    Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise. `measure`'s sigma is the
+    noise of the whole frame after its background is removed, so a bright target's own light and structure enter it: on
+    a large nebula it reads high, most on dark clear nights, where the target is a larger share of the noise. It does
+    not weigh sharpness (`judge` and `layer` choose which subs go in), but seeing can lower the transparency read from a
+    fixed aperture (`transparency.R_AP`, 10 px) as a blurred star spreads light past it. On the three night stacks
+    below, apertures of 10 to 30 px changed the poor-seeing night's transparency by 2 % (flat from 20 px), so its weight
+    by about 4 %; the clear nights' by under 0.5 %.
 
     Measured outside the test suite, on three nights of M42 deep subs (every 4th-5th sub of 10 and 12 Dec 2026, all 41
     of 26 Dec, under a bright moon and poor seeing; one 12 Dec sub as the reference): shares of the depth 0.32, 0.67 and
     0.014. Those nights' stacks (the recipes' own stacker, not Siril: a two-pass 3-sigma clipped mean with each sub
     weighted by 1 / (FWHM^2 x sigma^2)), merged by their measured noise after scaling each to the reference stack's
     light, took 0.30, 0.69 and 0.011 (so within 0.02 absolute, but 26 Dec's share is 27 % high, which is not explained:
-    the aperture accounts for about 4 %, and clipping and the stacker's FWHM weights may account for some of the rest),
-    with the scale from the stacks' star fluxes (`measure_transparency` on the stacks: 0.611 and 0.773 of 12 Dec). That
-    check uses the same aperture flux as `weigh`, so it would share a seeing bias; the aperture test above bounds that
-    bias at a few percent. The merge as first made scaled by a fit to the nebula's brightness instead, which agreed for
-    10 Dec (0.610) but read 26 Dec's light 2.3x too bright and gave it 0.05: far more than the aperture can explain. The
-    sky noise was checked three ways (this sigma, the difference of each Bayer cell's two greens, a 2 px high-pass): all
-    three give 26 Dec the same share, 0.014.
+    the aperture accounts for about 4 %; candidates for the rest are the clipping, the stacker's FWHM weights and the
+    nebula's light in each sub's sigma, which lowers the clear nights' weights more), with the scale from the stacks'
+    star fluxes (`measure_transparency` on the stacks: 0.611 and 0.773 of 12 Dec). That check uses the same aperture
+    flux as `weigh`, so it would share a seeing bias; the aperture test above bounds that bias at a few percent. The
+    merge as first made scaled by a fit to the nebula's brightness instead, which agreed for 10 Dec (0.610) but read 26
+    Dec's light 2.3x too bright and gave it 0.05: far more than the aperture can explain. The sky noise was checked
+    three ways (this sigma, the difference of each Bayer cell's two greens, a 2 px high-pass): all three give 26 Dec the
+    same share, 0.014, but all three keep the nebula's shot noise, so they cannot rule that out.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)

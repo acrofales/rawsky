@@ -536,7 +536,7 @@ def test_weigh_in_reference_sub_equivalents():
 
 
 def test_weigh_is_the_same_in_any_units():
-    """Flux and noise scale together with the gain (ISO), so a gain change leaves the weights alone."""
+    """The weight has no units: rescaling both noises (another unit, or a gain) leaves it alone."""
     np.testing.assert_allclose(grade.weigh([0.8], [3.0], reference_sigma=1.5), [0.16])
     np.testing.assert_allclose(grade.weigh([0.8], [6.0], reference_sigma=3.0), [0.16])
 
