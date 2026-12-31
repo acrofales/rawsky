@@ -81,7 +81,7 @@ stack's depth, so a night, or the subs a grading keeps, can be valued before sta
 exposure compare as long as one reference sub serves them all (untested on real data). It assumes sky-limited faint
 detail and does not weigh sharpness, though seeing can lower an aperture's transparency a little. Measured outside
 the test suite on three M42 nights: their shares of the depth matched a noise-weighted merge of their stacks to
-within 0.02 (details in `weigh`).
+within 0.02, though the poor night's 0.014 against 0.011 is 27 % high, unexplained (details in `weigh`).
 
 Usage
 -----
@@ -554,45 +554,55 @@ def measure_transparency(reference: FrameStats, frame: FrameStats, *, match_px: 
 def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     """Each sub's worth to a stack in reference-sub equivalents: (transparency x reference_sigma / sigma)^2.
 
-    `transparency` is the sub's starlight against a reference sub's (`measure_transparency`), `sigma` its sky noise
-    and `reference_sigma` the reference's (`FrameStats.sigma`, same units); one number or one per sub. A sub scaled
-    to the reference's light has noise sigma / transparency, so its inverse variance, against the reference's, is the
-    weight: half the starlight or twice the noise makes a quarter of a reference sub, and a clouded-out sub
-    (transparency 0) weighs nothing.
+    `transparency` is the sub's starlight against a reference sub's (`measure_transparency`), `sigma` its sky noise and
+    `reference_sigma` the reference's (`FrameStats.sigma`, same units). Give one number each for one sub, or one per sub
+    for both. A sub scaled to the reference's light has noise sigma / transparency, so its inverse variance, against the
+    reference's, is the weight: half the starlight or twice the noise makes a quarter of a reference sub, and a
+    clouded-out sub (transparency 0) weighs nothing.
 
     Other ISO or exposure: flux and noise both scale with the gain, so another ISO leaves the weights alone. A longer
     exposure gathers more light (flux x t, sky noise x sqrt(t)), and its weight grows as t, which is its real worth.
-    Against a reference of another exposure, though, `transparency` is no longer the light lost to cloud (it can
-    exceed 1), so do not pass those values to `judge`. Weighing across ISO or exposure is not tested on real data.
+    Against a reference of another exposure, though, `transparency` is no longer the light lost to cloud (it can exceed
+    1), so do not pass those values to `judge`. Weighing across ISO or exposure is not tested on real data.
 
-    The sum of a stack's weights is its depth, the number of reference subs it is worth, for a mean of the subs
-    scaled to the reference's light, weighted by these weights, without rejection: its noise is the reference sub's
-    over sqrt(sum). A night's share of a merge is its sum over the total. An equally weighted stack, or one with sigma
-    clipping, is shallower; so is one whose noise is partly a fixed pattern that does not average down (`measure`'s
-    `dark` keeps sigma to the sky's noise). Measured against the same reference sub, nights compare before any
-    stacking. An unmeasured transparency or sigma (NaN) gives a NaN weight; `np.nansum` leaves it out. A negative or
-    infinite transparency, a zero, negative or infinite sigma, or a reference_sigma that is not one positive number
-    raises ValueError.
+    The sum of a stack's weights is its ideal depth, the number of reference subs it is worth, for a mean of the subs
+    scaled to the reference's light, weighted by these weights, without rejection: its noise would be the reference
+    sub's over sqrt(sum). Only shares of the depth have been checked on real data (below), not the depth itself. A
+    night's share of a merge is its sum over the total. An equally weighted stack, or one with sigma clipping, is
+    shallower; so is one whose noise is partly a fixed pattern that does not average down (`measure`'s `dark` keeps
+    sigma to the sky's noise). Measured against the same reference sub, nights compare before any stacking. An
+    unmeasured transparency or sigma (NaN) gives a NaN weight; `np.nansum` leaves it out. A sub with no transparency is
+    unknown whatever its sigma (`measure` gives sigma 0 on a flat or clipped frame). A negative or infinite
+    transparency, a zero, negative or infinite sigma, or a reference_sigma that is not one positive number raises
+    ValueError.
 
-    Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise. It does not weigh
-    sharpness (`judge` and `layer` choose which subs go in), but seeing can lower the transparency read from a fixed
-    aperture (`transparency.R_AP`, 10 px) as a blurred star spreads light past it. On the three night stacks below,
-    apertures of 10 to 30 px changed the poor-seeing night's transparency by 2 % (flat from 20 px), so its weight by
-    about 4 %; the clear nights' by under 0.5 %.
+    It is proportional to the weight Siril's ``-weight=noise`` gives subs already scaled by `transparency.scales` (1 /
+    sigma^2 of the scaled sub), the stacking path the guide recommends; not yet checked against a Siril stack. Use the
+    same reference sub for both. `measure_transparency` matches stars between unregistered subs from `measure`;
+    `transparency.measure` does the same on registered subs, so either can supply `transparency`.
 
-    Measured outside the test suite, on three nights of M42 deep subs (every 4th-5th sub of 10 and 12 Dec 2026, all
-    41 of 26 Dec, under a bright moon and poor seeing; one 12 Dec sub as the reference): shares of the depth 0.32,
-    0.67 and 0.014. Those nights' stacks, merged by their measured noise after scaling each to the reference stack's
-    light, took 0.30, 0.69 and 0.011, with the scale from the stacks' star fluxes (`measure_transparency` on the
-    stacks: 0.611 and 0.773 of 12 Dec). That check uses the same aperture flux as `weigh`, so it would share a seeing
-    bias; the aperture test above bounds that bias at a few percent. The merge as first made scaled by a fit to the
-    nebula's brightness instead, which agreed for 10 Dec (0.610) but read 26 Dec's light 2.3x too bright and gave it
-    0.05: far more than the aperture can explain. The sky noise was checked three ways (this sigma, the difference of
-    each Bayer cell's two greens, a 2 px high-pass): all three give 26 Dec the same share, 0.014.
+    Assumes sky-limited faint detail, where the noise in the stack is the subs' sky noise. It does not weigh sharpness
+    (`judge` and `layer` choose which subs go in), but seeing can lower the transparency read from a fixed aperture
+    (`transparency.R_AP`, 10 px) as a blurred star spreads light past it. On the three night stacks below, apertures of
+    10 to 30 px changed the poor-seeing night's transparency by 2 % (flat from 20 px), so its weight by about 4 %; the
+    clear nights' by under 0.5 %.
+
+    Measured outside the test suite, on three nights of M42 deep subs (every 4th-5th sub of 10 and 12 Dec 2026, all 41
+    of 26 Dec, under a bright moon and poor seeing; one 12 Dec sub as the reference): shares of the depth 0.32, 0.67 and
+    0.014. Those nights' stacks (the recipes' own stacker, not Siril: a two-pass 3-sigma clipped mean with each sub
+    weighted by 1 / (FWHM^2 x sigma^2)), merged by their measured noise after scaling each to the reference stack's
+    light, took 0.30, 0.69 and 0.011 (so within 0.02 absolute, but 26 Dec's share is 27 % high, which is not explained:
+    the aperture accounts for about 4 %, and clipping and the stacker's FWHM weights may account for some of the rest),
+    with the scale from the stacks' star fluxes (`measure_transparency` on the stacks: 0.611 and 0.773 of 12 Dec). That
+    check uses the same aperture flux as `weigh`, so it would share a seeing bias; the aperture test above bounds that
+    bias at a few percent. The merge as first made scaled by a fit to the nebula's brightness instead, which agreed for
+    10 Dec (0.610) but read 26 Dec's light 2.3x too bright and gave it 0.05: far more than the aperture can explain. The
+    sky noise was checked three ways (this sigma, the difference of each Bayer cell's two greens, a 2 px high-pass): all
+    three give 26 Dec the same share, 0.014.
 
     >>> t = [measure_transparency(stats[ref], s) for s in stats]
     >>> w = weigh(t, [s.sigma for s in stats], reference_sigma=stats[ref].sigma)
-    >>> night = [s.night == "26 Dec" for s in subs]  # which subs are one night's
+    >>> night = np.array(night_of_each_sub) == "26 Dec"
     >>> depth, share = np.nansum(w), np.nansum(w[night]) / np.nansum(w)
     """
     t, sigma = (np.atleast_1d(np.asarray(a, float)) for a in (transparency, sigma))
@@ -600,7 +610,8 @@ def weigh(transparency, sigma, *, reference_sigma: float) -> np.ndarray:
     ref = np.asarray(reference_sigma, float)
     if ref.ndim or not (np.isfinite(ref) and ref > 0):
         raise ValueError(f"reference_sigma must be one positive noise, got {reference_sigma}")
-    checks = (("transparency", t, np.isfinite(t) & (t >= 0)), ("sigma", sigma, np.isfinite(sigma) & (sigma > 0)))
+    sigma_ok = np.isfinite(sigma) & (sigma > 0) | np.isnan(t)  # a sub with no transparency is unknown anyway
+    checks = (("transparency", t, np.isfinite(t) & (t >= 0)), ("sigma", sigma, sigma_ok))
     for name, v, ok in checks:
         bad = ~np.isnan(v) & ~ok
         if bad.any():

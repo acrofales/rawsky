@@ -599,3 +599,14 @@ def test_weigh_takes_one_sub_as_numbers():
 def test_weigh_needs_one_reference_noise():
     with pytest.raises(ValueError, match="reference_sigma"):
         grade.weigh([1.0], [1.0], reference_sigma=np.array([1.0, 2.0]))
+
+
+def test_weigh_leaves_an_unmeasured_sub_unknown_whatever_its_noise():
+    """measure can give sigma 0 on a flat or clipped frame; with no transparency either, that sub is just unknown."""
+    w = grade.weigh([1.0, np.nan], [2.0, 0.0], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
+
+
+def test_weigh_grows_with_exposure():
+    """Twice the exposure: twice the starlight, sqrt(2) the sky noise, so twice the weight."""
+    np.testing.assert_allclose(grade.weigh([2.0], [np.sqrt(2.0)], reference_sigma=1.0), [2.0])
