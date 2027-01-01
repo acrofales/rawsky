@@ -10,8 +10,8 @@ reads a sequence's 3x3 matrices for the same arrays, `wrong_matches` flags matri
 `stack_command` builds a stack line, and `run` runs a script with siril-cli and raises when Siril fails or logs that
 it ignored a flag.
 
-Where it fails: row order, BAYERPAT and the registration matrices were measured on Siril 1.4.5 only (run the tests
-marked ``siril``, with RAWSKY_SIRIL set, on another version). The matrices need ``setref`` before ``register``, or
+Where it fails: row order, BAYERPAT and the registration matrices were measured on Siril 1.4.5, and the tests
+marked ``siril`` also pass on 1.4.6 (run them, with RAWSKY_SIRIL set, on another version). The matrices need ``setref`` before ``register``, or
 ``register -2pass`` (otherwise `read_registration` raises); frames stored top-down need ``top_down_files=True``.
 `run` retries only Siril's access-violation crash on Windows.
 
@@ -45,6 +45,12 @@ ZERO_WARN = 0.001
 float data has almost no exact zeros, while a mask or a clipped frame has many."""
 MIN_FREE_GB = 6.0
 """`disk_guard` default. A judgment, not measured: room for a stack's temporary files with a margin."""
+WEIGHT_UNIT = 10_000
+"""The STACKCNT `write_fits` stores for a sub of weight 1. Siril reads STACKCNT as a whole number, so this sets the
+finest step between weights: 0.0001 of a reference sub, 1 % of a sub that is worth only 0.01."""
+WEIGHT_MAX = 1000.0
+"""`write_fits` refuses a larger weight. Siril adds the subs' STACKCNT up into the stack's own, and a 32-bit count holds
+2.1e9: 200 subs of this weight. A sub worth 1000 reference subs is a mistake in the weights anyway."""
 MATCH_TOL = 0.05
 """`wrong_matches` default. None of 192 real registrations of one M42 night (same optics) is flagged at it; a matrix
 that shrinks the frame or mirrors it is far outside it."""
@@ -64,7 +70,7 @@ def find_siril() -> Path:
     return Path(found)
 
 
-def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None, expect_zeros=False) -> None:
+def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None, expect_zeros=False, *, weight: float | None = None) -> None:
     """Write float data (top-down (H,W) or (H,W,3), as `read_fits` returns it) as a Siril FITS, channels first.
 
     Rows are stored bottom-up, as Siril writes them; but a `header` whose ROWORDER says TOP-DOWN (a file from
@@ -74,6 +80,13 @@ def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None,
     top-down image (measured with Siril 1.4.5 and its default debayer settings, on a bottom-up file of even height:
     tests/test_siril_integration). RGB data drops a BAYERPAT carried over in `header`. expect_zeros: no warning for
     more than `ZERO_WARN` exact zeros (a masked frame).
+
+    weight: what this sub counts for in ``stack_command(..., weight="nbstack")``, in any unit as long as every sub of
+    the stack has one, for example from `grade.weigh`. It goes in the header as STACKCNT (weight x `WEIGHT_UNIT`),
+    the number of images behind a frame, which is what Siril's ``nbstack`` weighs by. Siril keeps it through registration, and a
+    frame read and written again with its header keeps it too. The finished stack's STACKCNT is the sum over its
+    subs, not a number of subs. Leave a sub worth nothing (or NaN, unmeasured) out of the stack: Siril has no weight 0
+    here, so it raises ValueError, as does a weight above `WEIGHT_MAX`.
 
     >>> img, hdr = read_fits("db_pp_light_00001.fit")
     >>> write_fits("m_db_pp_light_00001.fit", img * 1.04, hdr)  # the header, plate solution included, kept
@@ -88,6 +101,11 @@ def write_fits(path, data, header=None, bayer: BayerPattern | str | None = None,
             f"more than {ZERO_WARN:.1%} exact zeros: Siril treats them as masked", UserWarning, stacklevel=2
         )
     hdr = fits.Header() if header is None else header.copy()
+    if weight is not None:
+        count = round(weight * WEIGHT_UNIT) if 0 < weight <= WEIGHT_MAX else 0  # NaN fails the comparison
+        if count < 1:
+            raise ValueError(f"weight must be from {1 / WEIGHT_UNIT:g} to {WEIGHT_MAX:g}, got {weight}: leave the sub out instead")
+        hdr["STACKCNT"] = count
     top_down = not flipped(hdr)  # a top-down file's header (and plate solution) stays top-down
     out = (data if top_down else data[::-1]).astype(np.float32)
     if out.ndim == 3:
@@ -210,13 +228,17 @@ def stack_command(
     `rejection`: a `Rejection` (or its letter). `rej_params` (low, high): its two numbers, as Siril reads them: sigmas
     for sigma, MAD, median, winsorized and linear fit; fractions for percentile; significance and outlier fraction
     for generalized ESD, both of these strictly between 0 and 1 (Siril refuses others). Ignored for none. Default
-    `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated. `weight`: see
-    `rawsky.transparency.scales`. `normalisation`: a `Normalisation` (or its name); default additive, with which the
+    `REJ_DEFAULTS`: winsorized 3 3, with which the M31, M33 and M42 stacks were validated.
+    `weight`: "noise", Siril's own, from each sub's noise after registration, which also depends on how far between
+    pixels the sub landed (measured under `rawsky.transparency.scales`); "nbstack", the weight each sub was written with
+    (`write_fits`'s `weight`; without one in any sub, all weigh the same). `normalisation`: a `Normalisation` (or its name); default additive, with which the
     same stacks were validated: the frames are already scaled to one transparency (`rawsky.transparency.scales`),
     so only their sky levels differ. On one M31 night's subs, so scaled, additive stacking was within 1 % of the
     optimal weighted mean and Siril's usual ``-norm=addscale`` 12 % worse.
 
     >>> run(stack_command("r_m_db_pp_light_", "stack", rejection=Rejection.LINEAR, rej_params=(5, 5)), workdir)
+    >>> write_fits("s_00001.fit", sub * factor, header, weight=w)  # every sub, w from grade.weigh; then register s_
+    >>> run(stack_command("r_s_", "stack", weight="nbstack"), workdir)
     """
     try:
         normalisation = Normalisation(str(normalisation).lower())

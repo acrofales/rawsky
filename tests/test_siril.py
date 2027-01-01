@@ -560,3 +560,26 @@ def test_stack_command_takes_the_normalisations_name_in_any_case():
     from rawsky import siril
 
     assert " -norm=mulscale " in siril.stack_command("r_", "out", normalisation="MULSCALE")
+
+
+def test_write_fits_weight_is_the_image_count_siril_weighs_by(tmp_path):
+    from rawsky import siril
+
+    img = np.full((8, 8), 0.1, np.float32)
+    siril.write_fits(tmp_path / "a.fit", img, weight=0.25)
+    data, header = siril.read_fits(tmp_path / "a.fit")
+    assert header["STACKCNT"] == 2500
+    siril.write_fits(tmp_path / "b.fit", data, header)  # rewritten with its header (a masked sub): the weight stays
+    assert siril.read_fits(tmp_path / "b.fit")[1]["STACKCNT"] == 2500
+    siril.write_fits(tmp_path / "c.fit", data, header, weight=1)
+    assert siril.read_fits(tmp_path / "c.fit")[1]["STACKCNT"] == 10000
+    assert header["STACKCNT"] == 2500  # the caller's header is not changed
+
+
+@pytest.mark.parametrize("weight", [0, -1, float("nan"), float("inf"), 0.00001, 1e6])
+def test_write_fits_refuses_a_weight_siril_cannot_hold(tmp_path, weight):
+    from rawsky import siril
+
+    with pytest.raises(ValueError, match="weight"):
+        siril.write_fits(tmp_path / "a.fit", np.full((8, 8), 0.1, np.float32), weight=weight)
+    assert not (tmp_path / "a.fit").exists()
