@@ -131,3 +131,39 @@ def test_siril_stacks_with_each_normalisation(tmp_path, norm):
         write_fits(tmp_path / f"s{i + 1:05d}.fit", (0.2 + 0.01 * rng.standard_normal((64, 64, 3))).astype(np.float32))
     siril.run("link s -out=.\n" + siril.stack_command("s_", "o", normalisation=norm) + "\n", tmp_path, retries=0)
     assert (tmp_path / "o.fit").is_file()
+
+
+@pytest.mark.parametrize("colour", [False, True])
+def test_siril_weighs_registered_subs_by_write_fits_weight(tmp_path, colour):
+    """Each sub alone carries a bright square, so the stack shows the weight Siril gave it. The subs are equally noisy
+    and shifted by part-pixels: Siril's own noise weights, read after registration, are then far from equal."""
+    from rawsky import siril
+
+    rng = np.random.default_rng(1)
+    h, w = 300, 700
+    want = np.array([1.0, 0.17, 0.65, 0.059, 0.333])
+    shifts = [(0, 0), (0.5, 0.5), (3.25, -2.5), (-4.5, 1.1), (7.5, 6.5)]
+    px, py = 100 + 120 * np.arange(5), 150
+    stars = np.c_[rng.uniform(20, w - 20, 120), rng.uniform(20, h - 20, 120), 10 ** rng.uniform(-1.3, -0.3, 120)]
+    stars = stars[np.hypot(stars[:, :1] - px, stars[:, 1:2] - py).min(1) > 45]
+    y, x = np.mgrid[:h, :w]
+    for i, (dx, dy) in enumerate(shifts):
+        img = 0.02 + rng.normal(0, 0.001, (h, w))
+        for sx, sy, f in stars:
+            img += f * np.exp(-((x - sx - dx) ** 2 + (y - sy - dy) ** 2) / (2 * 1.6**2))
+        img[(abs(x - px[i] - dx) < 20) & (abs(y - py - dy) < 20)] += 0.05
+        img = (np.stack([img] * 3, -1) if colour else img).astype(np.float32)
+        write_fits(tmp_path / f"s_{i + 1:05d}.fit", img, weight=want[i])
+    siril.run("register s_ -2pass\nsetref s_ 1\nseqapplyreg s_ -prefix=r_ -framing=current\n"
+              + stack_command("r_s_", "given", weight="nbstack", rejection="n") + "\n"
+              + stack_command("r_s_", "noise", rejection="n") + "\n", tmp_path)
+
+    def weights(name):
+        out = read_fits(tmp_path / f"{name}.fit")[0]
+        out = out[..., 1] if colour else out
+        v = np.array([np.median(out[py - 8 : py + 9, c - 8 : c + 9]) for c in px]) - np.median(out)
+        return v / v.sum()
+
+    np.testing.assert_allclose(weights("given"), want / want.sum(), atol=0.005)
+    noise = weights("noise")
+    assert noise.max() / noise.min() > 2  # equal subs: if Siril reads the noise before registration one day, use it

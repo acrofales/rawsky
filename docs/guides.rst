@@ -90,6 +90,9 @@ length and ISO, and tabulates what other sub lengths would cost. As a rule of th
 (14 % of the time is lost to the extra read noise).
 :mod:`rawsky.transparency` measures each sub's stars against a reference sub and gives each sub the scale factor that
 puts it on one brightness scale, so that Siril's noise weighting weighs hazy subs down.
+Siril reads that noise after aligning the subs, which changes it a little from sub to sub; to set the weights
+yourself, write each sub with its :func:`rawsky.grade.weigh` weight (:func:`rawsky.siril.write_fits`, ``weight=``)
+and stack with ``stack_command(..., weight="nbstack")``.
 
 *How.* Subtracting two lights of the same length removes everything they share (sky glow, stars, the sensor's fixed
 pattern) and leaves the noise of both, sqrt(2) times one light's; two darks give the read noise the same way. The noise is a robust

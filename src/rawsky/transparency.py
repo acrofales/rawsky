@@ -7,8 +7,8 @@
 Each sub's stars are measured at the reference stars' positions (mapped with Siril's registration) and
 compared with the same stars in the reference sub: the median flux ratio (`Transparency.rel`) holds both the
 exposure ratio and the transparency (haze, thin cloud, extinction). `scales` turns it into the factor that puts
-every sub on the flux of the longest exposure through clear sky, so Siril's noise weights then weigh hazy subs
-down. Measure on the green channel of calibrated, debayered subs.
+every sub on the flux of the longest exposure through clear sky; what is left of the haze is extra noise, which the
+stack's weights then weigh down. Measure on the green channel of calibrated, debayered subs.
 
 Photometry: `star_flux`, photutils' aperture photometry (aperture sum minus the background ring's mean). It costs
 about 0.16 s per sub for 1000 stars on a 20 Mpx frame (10x the earlier hand-rolled sum, same result to 1e-9).
@@ -36,7 +36,7 @@ reference sub; no ``seqapplyreg`` needed), find reference stars on the reference
 >>> factors, left_out = scales(res, exposures, reference=names[6])
 
 Then multiply each calibrated sub by its factor, write it with `rawsky.siril.write_fits`, and stack with
-``siril.stack_command(seq, out)`` (noise weights).
+``siril.stack_command(seq, out)`` (Siril's noise weights), or with weights of your own: see `scales`.
 """
 
 from dataclasses import dataclass
@@ -171,7 +171,14 @@ def scales(results: dict, exposures: dict, reference: str) -> tuple[dict, list]:
     Stack the scaled subs with Siril's own ``-weight=noise`` (its default). Measured on four M31 sets against the
     old stacker: noise weights pass on all four (8x8 noise -1.0 to -15 %, half-flux radius within 1.6 %); ``wfwhm``
     missed (+7 % noise on 10 Dec) and no weights only matched. The scale already undoes the dimming, so a thin-cloud
-    sub is left with its extra noise only, which is exactly what noise weighting down-weights.
+    sub is left with its extra noise only, which noise weighting down-weights.
+
+    Siril reads that noise after registration, though, and interpolation lowers it by an amount that depends on how
+    far between pixels the sub landed, not on its worth: equal subs with different part-pixel shifts got weights up to
+    4.7x apart (synthetic subs, Siril 1.4.5). To give it the right weights instead, write each scaled sub with
+    ``siril.write_fits(..., weight=w)``, w from `grade.weigh`, and stack with ``weight="nbstack"``. The gain on real
+    subs is small: on 35 hazy M31 subs (Ager, 7 Nov 2026; noise of the weighted mean in 8x8 px blocks) Siril's weights
+    reached 0.995 of the depth of `grade.weigh`'s in one registration and 0.981 in another; equal weights, 0.61.
 
     One number per sub is ill-defined under patchy cloud (stars dimmed unevenly): there the result depends on
     which stars were measured. Check ``Transparency.scatter``; above ~0.1 the sub was cloudy."""
