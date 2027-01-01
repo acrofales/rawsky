@@ -524,3 +524,106 @@ def test_measure_passes_the_border_under_either_photutils_name(monkeypatch, name
     monkeypatch.setattr(det, "find_peaks", new if name == "border" else old)
     grade.measure(star_field()[0])  # no peaks from the fake: a frame without stars, no warning
     assert got == {name: 9}
+
+
+# --- weigh ------------------------------------------------------------------------------------------------------------
+
+
+def test_weigh_in_reference_sub_equivalents():
+    """Half the starlight is a quarter of the weight; twice the sky noise is a quarter too."""
+    w = grade.weigh([1.0, 0.5, 1.0, 0.5], [2.0, 2.0, 4.0, 1.0], reference_sigma=2.0)
+    np.testing.assert_allclose(w, [1.0, 0.25, 0.25, 1.0])
+
+
+def test_weigh_is_the_same_in_any_units():
+    """The weight has no units: rescaling both noises (another unit, or a gain) leaves it alone."""
+    np.testing.assert_allclose(grade.weigh([0.8], [3.0], reference_sigma=1.5), [0.16])
+    np.testing.assert_allclose(grade.weigh([0.8], [6.0], reference_sigma=3.0), [0.16])
+
+
+def test_weigh_leaves_an_unmeasured_sub_unknown():
+    w = grade.weigh([1.0, np.nan], [2.0, 2.0], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
+
+
+def test_weighted_mean_reaches_the_predicted_noise():
+    """The weights are inverse variances: a mean of subs scaled to the reference's light, weighted by them, has the
+    reference sub's noise over sqrt(sum of weights)."""
+    rng = np.random.default_rng(3)
+    t, sigma = np.array([1.0, 0.5, 0.8]), np.array([1.0, 1.0, 2.0])
+    w = grade.weigh(t, sigma, reference_sigma=1.0)
+    subs = 100.0 * t[:, None] + sigma[:, None] * rng.standard_normal((3, 400_000))
+    mean = np.sum(w[:, None] * subs / t[:, None], 0) / w.sum()
+    assert w.sum() == pytest.approx(1.41)
+    assert mean.std() == pytest.approx(1 / np.sqrt(1.41), rel=0.01)
+
+
+@pytest.mark.parametrize("ref", [0.0, -1.0, np.nan, np.inf])
+def test_weigh_needs_a_reference_noise(ref):
+    with pytest.raises(ValueError, match="reference_sigma"):
+        grade.weigh([1.0], [1.0], reference_sigma=ref)
+
+
+def test_weigh_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="transparency, sigma"):
+        grade.weigh([1.0, 1.0], [1.0], reference_sigma=1.0)
+
+
+@pytest.mark.parametrize("sigma", [-2.0, np.inf])
+def test_weigh_needs_each_sub_noise_positive(sigma):
+    """A negative sky noise would pass as positive once squared; an infinite one is no measurement."""
+    with pytest.raises(ValueError, match="sigma"):
+        grade.weigh([1.0, 1.0], [2.0, sigma], reference_sigma=2.0)
+
+
+def test_weigh_leaves_a_sub_without_noise_unknown():
+    w = grade.weigh([1.0, 1.0], [2.0, np.nan], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
+
+
+@pytest.mark.parametrize("t", [-0.5, np.inf])
+def test_weigh_needs_each_transparency_finite_and_not_negative(t):
+    """A negative transparency would pass as positive once squared; an infinite one would swamp np.nansum."""
+    with pytest.raises(ValueError, match="transparency"):
+        grade.weigh([1.0, t], [2.0, 2.0], reference_sigma=2.0)
+
+
+def test_weigh_gives_a_clouded_out_sub_no_weight():
+    np.testing.assert_array_equal(grade.weigh([0.0], [2.0], reference_sigma=2.0), [0.0])
+
+
+def test_weigh_takes_one_sub_as_numbers():
+    np.testing.assert_allclose(grade.weigh(0.5, 2.0, reference_sigma=2.0), [0.25])
+
+
+def test_weigh_needs_one_reference_noise():
+    with pytest.raises(ValueError, match="reference_sigma"):
+        grade.weigh([1.0], [1.0], reference_sigma=np.array([1.0, 2.0]))
+
+
+@pytest.mark.parametrize("sigma", [-2.0, np.inf])
+def test_weigh_refuses_a_bad_noise_even_without_transparency(sigma):
+    """A negative or infinite sigma is a caller's bug whether or not the sub's transparency was measured."""
+    with pytest.raises(ValueError, match="sigma"):
+        grade.weigh([1.0, np.nan], [2.0, sigma], reference_sigma=2.0)
+
+
+def test_weigh_grows_with_exposure():
+    """Twice the exposure: twice the starlight, sqrt(2) the sky noise, so twice the weight."""
+    np.testing.assert_allclose(grade.weigh([2.0], [np.sqrt(2.0)], reference_sigma=1.0), [2.0])
+
+
+def test_weigh_counts_a_zero_noise_as_unmeasured():
+    """measure gives sigma 0 when its noise estimate fails (a flat or clipped frame): that sub is unknown, not an error."""
+    w = grade.weigh([1.0, 0.9], [2.0, 0.0], reference_sigma=2.0)
+    assert w[0] == 1.0 and np.isnan(w[1])
+
+
+def test_weigh_needs_one_value_per_sub():
+    with pytest.raises(ValueError, match="one value per sub"):
+        grade.weigh([[1.0, 0.5]], [[2.0, 2.0]], reference_sigma=2.0)
+
+
+def test_weigh_counts_a_failed_noise_as_unmeasured_even_when_clouded_out():
+    w = grade.weigh([0.0], [0.0], reference_sigma=2.0)
+    assert np.isnan(w[0])
